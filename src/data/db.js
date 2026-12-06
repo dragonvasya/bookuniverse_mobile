@@ -1053,7 +1053,7 @@ const SEED = {
         {
             id: 'b_sok_moscow_anna_karenina', title: 'Анна Каренина', author: 'Лев Толстой',
             clubId: 'cl1', color: '#bb44ff', year: 2026,
-            coverUrl: 'https://cdn.litres.ru/pub/c/cover/172100.jpg',
+            coverUrl: 'https://www.troykaonline.com/files/product/large/RU1498153_539908.jpg',
             meetingDate: '2026-12-24', meetingTime: '19:00',
             location: 'SOK Рыбаков Тауэр, конференц-зал',
             registerUrl: 'https://my.sok.works/uu/#/booking/coworking-events',
