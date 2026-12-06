@@ -481,6 +481,20 @@ const SEED = {
             location: 'Библиотека 16, Новоспасский пер., 5',
             registerUrl: 'https://booksevents.ru/#schedule',
         },
+        {
+            id: 'b_book_events_magic_mountain', title: 'Волшебная гора', author: 'Томас Манн',
+            clubId: 'cl23', color: '#f5a2b3', year: 2026,
+            meetingDate: '2026-12-13', meetingTime: '12:00 и 15:00',
+            location: 'Библиотека 16, Новоспасский пер., 5',
+            registerUrl: 'https://booksevents.ru/',
+        },
+        {
+            id: 'b_book_events_nechistaya_sila', title: 'Нечистая сила', author: 'Валентин Пикуль',
+            clubId: 'cl23', color: '#f5a2b3', year: 2026,
+            meetingDate: '2026-12-17', meetingTime: '19:00',
+            location: 'Библиотека 16, Новоспасский пер., 5',
+            registerUrl: 'https://booksevents.ru/',
+        },
         // SOK real books with cover images
         {
             id: 'b1', title: 'Граф Монте-Кристо. Том 1', author: 'А. Дюма', clubId: 'cl1', color: '#8B0000', year: 2025,
@@ -2893,7 +2907,11 @@ function applyMigrations(db) {
             allowedCl23Ids.add('b' + i);
         }
         // Also allow new 2026 Book Events
-        ['b826','b827','b828','b829','b830','b831','b832','b961','b962','b963','b1005','b1006','b1007'].forEach(id => allowedCl23Ids.add(id));
+        [
+            'b826', 'b827', 'b828', 'b829', 'b830', 'b831', 'b832',
+            'b961', 'b962', 'b963', 'b1005', 'b1006', 'b1007',
+            'b_book_events_magic_mountain', 'b_book_events_nechistaya_sila',
+        ].forEach(id => allowedCl23Ids.add(id));
         db.books = db.books.filter(book => {
             if (book.clubId === 'cl23') {
                 return allowedCl23Ids.has(book.id);
