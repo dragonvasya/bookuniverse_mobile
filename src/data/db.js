@@ -1687,6 +1687,14 @@ const SEED = {
         },
         // ── SOK Екатеринбург (cl7) ────────────────────────────────
         {
+            id: 'b_sok_ekb_secret_santa', title: 'Тайный Санта',
+            clubId: 'cl7', color: '#cc2200', year: 2026,
+            coverUrl: '/cover-lama-secret-santa.webp',
+            meetingDate: '2026-12-16',
+            genreRibbon: 'Спецформат',
+            registerUrl: 'https://t.me/dedushka_santa_bot?start=dWks0mgTPGv4hr-05R9p-T8JvEnekWuG',
+        },
+        {
             id: 'b602',
             title: 'Омон Ра', author: 'Виктор Пелевин',
             clubId: 'cl7', color: '#cc2200', year: 2026,
