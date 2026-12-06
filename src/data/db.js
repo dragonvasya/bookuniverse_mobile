@@ -1713,6 +1713,14 @@ const SEED = {
         },
         // ── Лама (cl24, Москва) ───────────────────────────────────
         {
+            id: 'b_lama_wind_in_the_willows', title: 'Ветер в ивах', author: 'Кеннет Грэм',
+            clubId: 'cl24', color: '#7ba7d4', year: 2026,
+            coverUrl: '/cover-lama-wind-in-the-willows.jpg',
+            meetingDate: '2026-12-10', meetingTime: '20:00',
+            price: '2 000 ₽',
+            registerUrl: 'https://lamabookclub.ru/10-12',
+        },
+        {
             id: 'b_lama_secret_santa',
             title: 'Тайный Санта',
             clubId: 'cl24', color: '#7ba7d4', year: 2026,
