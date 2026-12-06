@@ -1534,6 +1534,16 @@ const SEED = {
         { id: 'b316', title: 'Невьянская башня', author: 'Алексей Иванов', clubId: 'cl22', color: '#886644', year: 2025, coverUrl: 'https://cdn.litres.ru/pub/c/cover/183714.jpg', rating: 8.6 },
         // События 2026
         {
+            id: 'b_chityli_secret_santa',
+            title: 'Тайный Санта',
+            clubId: 'cl22', color: '#ff8c69', year: 2026,
+            coverUrl: '/cover-lama-secret-santa.webp',
+            meetingDate: '2026-12-10',
+            location: 'Отправка подарков до 10 декабря',
+            genreRibbon: 'Спецформат',
+            registerUrl: 'https://t.me/Lenuchcha',
+        },
+        {
             id: 'b317', title: 'Вера и Доверие: как расслабиться и позволить Жизни заботиться о тебе', author: 'Ирина Захарченко',
             clubId: 'cl22', color: '#aa8855', year: 2026,
             meetingDate: '2026-04-02', meetingTime: '19:30',
