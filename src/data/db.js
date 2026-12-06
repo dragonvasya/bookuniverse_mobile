@@ -1689,6 +1689,14 @@ const SEED = {
         },
         // ── Лама (cl24, Москва) ───────────────────────────────────
         {
+            id: 'b_lama_secret_santa',
+            title: 'Тайный Санта',
+            clubId: 'cl24', color: '#7ba7d4', year: 2026,
+            meetingDate: '2026-12-24',
+            genreRibbon: 'Спецформат',
+            registerUrl: 'https://lamabookclub.ru/24-12',
+        },
+        {
             id: 'b1003',
             title: 'Чайка по имени Джонатан Ливингстон', author: 'Ричард Бах',
             clubId: 'cl24', color: '#5ebbe6', year: 2026,
