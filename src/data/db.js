@@ -2583,6 +2583,14 @@ const SEED = {
             registerUrl: 'http://t.me/bookchecklistbot/hub',
             genreRibbon: 'Фантастика',
         },
+        {
+            id: 'b_dubai_talented_mr_ripley', title: 'Талантливый мистер Рипли', author: 'Патриция Хайсмит',
+            clubId: 'cl27', color: '#d4a853', year: 2027,
+            coverUrl: '/cover-dubai-talented-mr-ripley.jpg',
+            meetingDate: '2027-01-09',
+            location: 'Дубай',
+            registerUrl: 'https://t.me/bookchecklistbot/polka',
+        },
     
         // Переделкино — событие 2026 и архив прочитанных книг
         {
