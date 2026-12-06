@@ -1692,6 +1692,7 @@ const SEED = {
             id: 'b_lama_secret_santa',
             title: 'Тайный Санта',
             clubId: 'cl24', color: '#7ba7d4', year: 2026,
+            coverUrl: '/cover-lama-secret-santa.webp',
             meetingDate: '2026-12-24',
             genreRibbon: 'Спецформат',
             registerUrl: 'https://lamabookclub.ru/24-12',
