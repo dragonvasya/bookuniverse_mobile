@@ -58,12 +58,14 @@ document.getElementById('nav-clubs').addEventListener('click', () => {
 
 // ── Init all modules ──────────────────────────────────────────────────
 
-initEvents();
+initEvents(initTrends(), () => {
+    switchTab('trends');
+    document.getElementById('nav-trends').focus();
+});
 initClubs();
 initQuiz();
 initSearch();
 initStats();
-initTrends();
 initProfile();
 
 // ── Telegram WebApp (Mini App) initialization ────────────────────────

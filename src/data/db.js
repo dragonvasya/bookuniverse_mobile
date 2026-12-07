@@ -161,7 +161,7 @@ const SEED = {
         {
             id: 'b_career_hard_to_be_a_god', title: 'Трудно быть богом', author: 'Аркадий и Борис Стругацкие',
             clubId: 'cl13', color: '#aa4466', year: 2026,
-            coverUrl: 'https://cdn.litres.ru/pub/c/cover/127578.jpg',
+            coverUrl: '/cover-hard-to-be-a-god.jpg',
             meetingDate: '2026-12-27', meetingTime: '12:00–14:00',
             price: '700 рублей',
             registerUrl: 'https://career-university.ru/reading_club',

@@ -5,6 +5,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_LABEL = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric', month: 'short', timeZone: 'UTC',
 });
+const MONTH_LABEL = new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: 'UTC' });
 const DAY_FORMS = ['день', 'дня', 'дней'];
 const MEETING_FORMS = ['встреча', 'встречи', 'встреч'];
 
@@ -32,10 +33,10 @@ const TRENDS = [
     },
 ];
 
-function renderTrend(db, trend, today) {
+function getTrendMeetings(db, trend) {
     const titleKey = normalizeTitle(trend.title);
-    const meetings = db.books
-        .filter(book => !book.statsOnly && normalizeTitle(book.title) === titleKey)
+    return db.books
+        .filter(book => !book.statsOnly && !book.eventOnly && normalizeTitle(book.title) === titleKey)
         .map(book => {
             const dateKey = book.meetingDate?.split(' ')[0];
             const club = db.clubs.find(item => item.id === book.clubId);
@@ -44,7 +45,22 @@ function renderTrend(db, trend, today) {
         })
         .filter(({ club, dateKey, date }) => club && Number.isFinite(date) && dateKey >= trend.from && dateKey <= trend.to)
         .sort((a, b) => a.date - b.date);
+}
 
+function formatTrendPeriod(start, end) {
+    const first = new Date(start);
+    const last = new Date(end);
+    const firstMonth = MONTH_LABEL.format(first);
+    const lastMonth = MONTH_LABEL.format(last);
+    const firstYear = first.getUTCFullYear();
+    const lastYear = last.getUTCFullYear();
+    if (firstYear !== lastYear) return `${firstMonth} ${firstYear} — ${lastMonth} ${lastYear}`;
+    if (firstMonth !== lastMonth) return `${firstMonth} — ${lastMonth} ${lastYear}`;
+    return `${lastMonth} ${lastYear}`;
+}
+
+function renderTrend(trend, meetings, today) {
+    const period = formatTrendPeriod(meetings[0]?.dateKey ?? trend.from, meetings.at(-1)?.dateKey ?? trend.to);
     const cover = meetings.find(({ book }) => book.coverUrl && !book.coverUrl.startsWith('data:'))?.book.coverUrl;
     const title = escapeHtml(trend.title);
     const meetingUnit = pluralize(meetings.length, MEETING_FORMS);
@@ -89,6 +105,7 @@ function renderTrend(db, trend, today) {
             </div>
             <p class="m-trend-author">${escapeHtml(trend.author)}</p>
             <h3>${title}</h3>
+            <p class="m-trend-period">${period}</p>
             <p class="m-trend-summary">${summary}</p>
             ${trend.strength ? `<strong class="m-trend-strength">${escapeHtml(trend.strength)}</strong>` : ''}
             ${rows ? `<details class="m-trend-clubs">
@@ -105,13 +122,19 @@ function renderTrend(db, trend, today) {
 }
 
 export function initTrends() {
+    const trendingBooks = new Set();
     const container = document.getElementById('trends-content');
-    if (!container) return;
+    if (!container) return trendingBooks;
     const db = getDB();
     const now = new Date();
     const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    container.innerHTML = TRENDS.map(trend => renderTrend(db, trend, today)).join('');
+    container.innerHTML = TRENDS.map(trend => {
+        const meetings = getTrendMeetings(db, trend);
+        meetings.forEach(({ book }) => trendingBooks.add(book));
+        return renderTrend(trend, meetings, today);
+    }).join('');
     container.querySelectorAll('.m-trend-cover').forEach(image => {
         image.addEventListener('error', () => image.remove(), { once: true });
     });
+    return trendingBooks;
 }

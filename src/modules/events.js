@@ -96,18 +96,11 @@ export function makeGoogleCalendarUrl(book, club, city) {
 
 // ── Card builder (адаптирован из events-panel.js buildRow) ───────────
 
-function buildCard(book, club, city) {
+function buildCard(book, club, city, isTrending) {
     const soon = isSoon(book);
-    const hasReg = !!book.registerUrl;
 
-    // Outer link или div
-    const card = document.createElement(hasReg ? 'a' : 'div');
+    const card = document.createElement('article');
     card.className = 'm-ev-card' + (soon ? ' is-soon' : '');
-    if (hasReg) {
-        card.href = book.registerUrl;
-        card.target = '_blank';
-        card.rel = 'noopener noreferrer';
-    }
 
     // ── Date stripe ──
     const dateCol = document.createElement('div');
@@ -191,10 +184,14 @@ function buildCard(book, club, city) {
         meta.appendChild(locEl);
     }
 
-    if (hasReg) {
-        const regEl = document.createElement('div');
+    if (book.registerUrl) {
+        const regEl = document.createElement('a');
         regEl.className = 'm-ev-register';
-        regEl.innerHTML = `<i class="ph ph-arrow-right"></i> Записаться`;
+        regEl.href = book.registerUrl;
+        regEl.target = '_blank';
+        regEl.rel = 'noopener noreferrer';
+        regEl.setAttribute('aria-label', `Записаться на обсуждение «${book.title}»`);
+        regEl.innerHTML = '<i class="ph ph-arrow-right" aria-hidden="true"></i> Записаться';
         meta.appendChild(regEl);
     }
 
@@ -203,6 +200,14 @@ function buildCard(book, club, city) {
         priceEl.className = 'm-ev-price';
         priceEl.textContent = book.price;
         meta.appendChild(priceEl);
+    }
+
+    if (isTrending) {
+        const trendBtn = document.createElement('button');
+        trendBtn.type = 'button';
+        trendBtn.className = 'm-ev-trend';
+        trendBtn.innerHTML = '<i class="ph-fill ph-fire" aria-hidden="true"></i> Тренд';
+        meta.appendChild(trendBtn);
     }
 
     info.appendChild(meta);
@@ -218,9 +223,7 @@ function buildCard(book, club, city) {
         ? '<i class="ph-fill ph-check-circle"></i>'
         : (status === 'want' ? '<i class="ph-fill ph-bookmark-simple"></i>' : '<i class="ph ph-bookmark-simple"></i>');
 
-    bookmarkBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+    bookmarkBtn.addEventListener('click', () => {
         openBookStatusPicker(book);
     });
     card.appendChild(bookmarkBtn);
@@ -250,11 +253,14 @@ function formatMonthOption(key) {
 
 // ── Main init ────────────────────────────────────────────────────────
 
-export function initEvents() {
+export function initEvents(trendingBooks, openTrends) {
     const db = getDB();
     const listEl = document.getElementById('events-list');
     const citySelect = document.getElementById('filter-city');
     const dateRangeInput = document.getElementById('filter-date-range');
+    listEl.addEventListener('click', (e) => {
+        if (e.target.closest('.m-ev-trend')) openTrends();
+    });
 
     // All upcoming events sorted by date
     const allEvents = db.books
@@ -395,7 +401,7 @@ export function initEvents() {
         filtered.forEach(book => {
             const club = db.clubs.find(c => c.id === book.clubId);
             const city = club ? db.cities.find(c => c.id === club.cityId) : null;
-            listEl.appendChild(buildCard(book, club, city));
+            listEl.appendChild(buildCard(book, club, city, trendingBooks.has(book)));
         });
     }
 
