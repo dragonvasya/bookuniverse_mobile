@@ -2474,6 +2474,13 @@ const SEED = {
             meetingDate: '2026-11-28',
             registerUrl: 'http://bookzclub.ru/',
         },
+        {
+            id: 'b_bookz_paradise_lost', title: 'Потерянный рай', author: 'Джон Мильтон',
+            clubId: 'cl26', color: '#c4a99a', year: 2026,
+            coverUrl: 'https://content.img-gorod.ru/pim/products/images/5e/a6/0198e3df-e99b-71c1-8f69-ce298b5c5ea6.jpg',
+            meetingDate: '2026-12-23',
+            registerUrl: 'https://bookzclub.ru/',
+        },
             {
             id: 'b945', title: 'Лавр', author: 'Евгений Водолазкин',
             clubId: 'cl9', color: '#55aaff',
