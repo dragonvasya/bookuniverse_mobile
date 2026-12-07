@@ -145,6 +145,7 @@ html, body {
 }
 .m-nav-btn {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -171,6 +172,64 @@ html, body {
   color: var(--accent);
   filter: drop-shadow(0 0 6px rgba(167,139,250,0.5));
 }
+
+@media (max-width: 380px) {
+  .m-nav-btn { font-size: 9px; letter-spacing: 0; padding-inline: 0; }
+}
+
+/* Trends */
+.m-trends-content { padding: 16px; display: grid; gap: 16px; }
+.m-trend-card, .m-trend-context {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: clamp(12px, 4vw, 20px);
+}
+.m-trend-intro { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.m-trend-intro p { color: var(--accent); font-size: 12px; font-weight: 650; margin: 0 0 6px; }
+.m-trend-intro h3 { font-size: clamp(25px, 7vw, 36px); line-height: 1.05; margin: 0 0 8px; }
+.m-trend-intro span, .m-trend-caption { color: var(--text2); font-size: 12px; }
+.m-trend-metrics { display: grid; grid-template-columns: 1fr 1fr 1.65fr; gap: 6px; margin: 12px 0 18px; }
+.m-trend-metrics div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 9px; background: var(--surface2); border-radius: 8px; }
+.m-trend-metrics dd { margin: 0; color: var(--accent3); font-size: 27px; font-weight: 750; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.m-trend-metrics dt { color: var(--text2); font-size: 11px; line-height: 1.3; }
+.m-trend-intervals h4 { font-size: 13px; margin: 0 0 8px; }
+.m-trend-gap-bar { display: flex; gap: 4px; list-style: none; padding: 0; margin: 0 0 14px; }
+.m-trend-gap {
+  flex: var(--days) 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  padding: 6px 2px;
+  background: var(--surface2);
+  color: var(--text2);
+  border-top: 3px solid var(--accent);
+  border-radius: 6px;
+  font-size: 10px;
+}
+.m-trend-gap strong { color: var(--text); font-size: 17px; }
+.m-trend-timeline { list-style: none; margin: 0; padding: 0; }
+.m-trend-meeting {
+  display: grid;
+  grid-template-columns: 53px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.m-trend-meeting time { color: var(--accent3); font-variant-numeric: tabular-nums; font-weight: 650; }
+.m-trend-meeting div span { display: block; color: var(--text2); font-size: 11px; margin-top: 3px; }
+.m-trend-status { font-size: 10px; color: var(--text2); white-space: nowrap; }
+.m-trend-meeting.is-upcoming .m-trend-status { color: var(--accent); font-weight: 700; }
+.m-trend-caption { margin: 8px 0 0; line-height: 1.4; }
+.m-trend-context h3 { font-size: 16px; margin: 0 0 12px; }
+.m-trend-context dl, .m-trend-context dd { margin: 0; }
+.m-trend-context dl { display: grid; gap: 12px; }
+.m-trend-context dt { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.m-trend-context dd { font-size: 12px; color: var(--text2); line-height: 1.5; }
+.m-trend-context a { color: var(--accent); }
+.m-club-past-events summary { display: list-item; cursor: pointer; }
 .m-nav-badge {
   position: absolute;
   top: 5px;
@@ -1518,6 +1577,18 @@ html, body {
   letter-spacing: 0.5px;
 }
 .m-stats-section { margin-bottom: 24px; }
+.m-stats-author-sort { display: flex; gap: 6px; margin: 0 0 10px; }
+.m-stats-author-sort button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  border-radius: 999px;
+  padding: 7px 11px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.m-stats-author-sort button[aria-pressed="true"] { color: var(--accent3); border-color: var(--accent); }
 .m-stats-section-title {
   font-size: 13px;
   font-weight: 700;
@@ -2069,9 +2140,22 @@ html, body {
 /* Контейнер карты — растягивается на всё свободное место */
 #map-container {
   flex: 1;
-  min-height: 0;
+  min-height: 180px;
   background: var(--bg2);
 }
+
+#map-container.m-map-error {
+  flex: none;
+  min-height: 0;
+  color: var(--text2);
+  padding: 10px 16px;
+  font-size: 12px;
+}
+.m-map-meetings { padding: 10px 16px; background: var(--bg); border-top: 1px solid var(--border); }
+.m-map-meetings summary { cursor: pointer; color: var(--accent3); font-size: 13px; font-weight: 650; }
+.m-map-meeting-venues { display: grid; gap: 8px; padding-top: 10px; max-height: 36vh; overflow-y: auto; }
+.m-map-error + .m-map-meetings .m-map-meeting-venues { max-height: none; }
+.m-map-meeting-venues article { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--surface); }
 
 /* Кнопки фильтра городов */
 .m-map-city-filter {

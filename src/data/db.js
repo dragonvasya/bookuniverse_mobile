@@ -202,6 +202,14 @@ const SEED = {
             meetingDate: '2026-11-08',
             registerUrl: 'https://t.me/alla_chitaet',
         },
+        {
+            id: 'b_alla_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
+            clubId: 'cl31', color: '#d8b98b', year: 2026,
+            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            meetingDate: '2026-12-06',
+            location: 'Pronto, ул. Езника Кохбаци, 16',
+            venueId: 'pronto_evn',
+        },
 {
             id: 'b_shrift_wellness', title: 'Велнесс', author: 'Нейтан Хилл',
             clubId: 'cl30', color: '#ffffff', year: 2026,
@@ -289,6 +297,13 @@ const SEED = {
             year: 2026,
             coverUrl: '/cover-thorns.jpg',
             meetingDate: '2026-10-25',
+            location: 'Алматы',
+        },
+        {
+            id: 'b_almaty_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
+            clubId: 'cl33', color: '#e63946', year: 2026,
+            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            meetingDate: '2026-12-13',
             location: 'Алматы',
         },
         { id: 'bq1', title: 'Маленький принц', author: 'Антуан де Сент-Экзюпери', color: '#1a2a5e' },
@@ -856,6 +871,14 @@ const SEED = {
             registerUrl: 'https://online.synchronize.ru/literature/literaryclub',
         },
         // Шалость удалась (Москва)
+        {
+            id: 'b_shalost_east_of_eden_november', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
+            clubId: 'cl16', color: '#d8bc98', year: 2026,
+            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            meetingDate: '2026-11-21', meetingTime: '13:00',
+            location: 'Кафе «Санто Джованни», ул. Петровка, 34',
+            venueId: 'santo_giovanni',
+        },
         {
             id: 'b60', title: 'Собиратели ракушек', author: 'Р. Пилчер', clubId: 'cl16', color: '#5599aa', year: 2026,
             coverUrl: 'https://ir.ozone.ru/s3/multimedia-1-k/wc1000/7402967480.jpg',
@@ -1677,6 +1700,21 @@ const SEED = {
         },
         // ── На чердаке (cl19, Москва) ─────────────────────────────
         {
+            id: 'b_cherdak_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
+            clubId: 'cl19', color: '#f3b6c2', year: 2026,
+            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            meetingDate: '2026-11-29', meetingTime: '18:30',
+            location: 'Chère Maman, Трубная ул., 26, корп. 1',
+            venueId: 'chere_maman',
+        },
+        {
+            id: 'b_cherdak_anna_karenina', title: 'Анна Каренина', author: 'Лев Толстой',
+            clubId: 'cl19', color: '#f3b6c2', year: 2026,
+            coverUrl: 'https://www.troykaonline.com/files/product/large/RU1498153_539908.jpg',
+            meetingDate: '2026-12-26',
+            registerUrl: 'https://t.me/ariadna_by',
+        },
+        {
             id: 'b601',
             title: 'Поющие в терновнике', author: 'Колин Маккалоу',
             clubId: 'cl19', color: '#8B1A1A', year: 2026,
@@ -1728,6 +1766,12 @@ const SEED = {
             registerUrl: 'https://my.sok.works/uu/#/booking/coworking-events'
         },
         // ── Лама (cl24, Москва) ───────────────────────────────────
+        {
+            id: 'b_lama_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
+            clubId: 'cl24', color: '#7ba7d4', year: 2026,
+            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            meetingDate: '2026-11-24', meetingTime: '20:00',
+        },
         {
             id: 'b_lama_wind_in_the_willows', title: 'Ветер в ивах', author: 'Кеннет Грэм',
             clubId: 'cl24', color: '#7ba7d4', year: 2026,
@@ -2995,6 +3039,7 @@ function applyMigrations(db) {
             if (seedBook.meetingTime) existing.meetingTime = seedBook.meetingTime;
             if (seedBook.registerUrl) existing.registerUrl = seedBook.registerUrl;
             if (seedBook.location) existing.location = seedBook.location;
+            if (seedBook.venueId) existing.venueId = seedBook.venueId;
             if (seedBook.host) existing.host = seedBook.host;
             if (seedBook.selectedDate) existing.selectedDate = seedBook.selectedDate;
             if (seedBook.genreRibbon) existing.genreRibbon = seedBook.genreRibbon;

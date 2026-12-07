@@ -9,6 +9,7 @@ import { initClubs } from './modules/clubs.js';
 import { initQuiz } from './modules/quiz.js';
 import { initSearch } from './modules/search.js';
 import { initStats } from './modules/stats.js';
+import { initTrends } from './modules/trends.js';
 import { initMap } from './modules/map.js';
 import { initProfile, renderProfile, checkAndSyncSession } from './modules/profile.js';
 
@@ -62,6 +63,7 @@ initClubs();
 initQuiz();
 initSearch();
 initStats();
+initTrends();
 initProfile();
 
 // ── Telegram WebApp (Mini App) initialization ────────────────────────

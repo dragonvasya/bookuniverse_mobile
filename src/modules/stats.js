@@ -15,7 +15,7 @@ TODAY.setHours(0, 0, 0, 0);
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-function pluralize(count, forms) {
+export function pluralize(count, forms) {
     const n = Math.abs(count) % 100;
     const n1 = n % 10;
     if (n > 10 && n < 20) return forms[2];
@@ -57,7 +57,7 @@ function formatDateFull(dateStr, timeStr) {
     return s;
 }
 
-function escapeHtml(str) {
+export function escapeHtml(str) {
     if (!str) return '';
     return String(str)
         .replace(/&/g, '&amp;')
@@ -67,7 +67,7 @@ function escapeHtml(str) {
         .replace(/'/g, '&#039;');
 }
 
-function normalizeTitle(title) {
+export function normalizeTitle(title) {
     if (!title) return '';
     let norm = title.trim().toLowerCase()
         .replace(/ё/g, 'е')
@@ -141,7 +141,10 @@ const AUTHOR_CANONICAL = {
     'м.ю. лермонтов': 'М.Ю. Лермонтов',
     'толстой': 'Л.Н. Толстой',
     'лев толстой': 'Л.Н. Толстой',
+    'лёв толстой': 'Л.Н. Толстой',
     'л.н. толстой': 'Л.Н. Толстой',
+    'л. н. толстой': 'Л.Н. Толстой',
+    'лев николаевич толстой': 'Л.Н. Толстой',
 };
 
 function normalizeAuthorName(author) {
@@ -150,7 +153,8 @@ function normalizeAuthorName(author) {
     return AUTHOR_CANONICAL[key] || author.trim();
 }
 
-function calculateOverlaps(db) {
+function calculateOverlaps(db, sortBy) {
+    const byClubs = sortBy === 'clubs';
     const authorMap = {};
     db.books.forEach(book => {
         const rawAuthor = book.author ? book.author.trim() : '';
@@ -167,12 +171,13 @@ function calculateOverlaps(db) {
     const result = [];
     for (const author in authorMap) {
         const { clubs, books } = authorMap[author];
-        if (books.size > 1) {
+        if (byClubs ? clubs.size > 1 : books.size > 1) {
             result.push({ author, totalClubs: clubs.size, totalBooks: books.size, clubs: Array.from(clubs) });
         }
     }
-    // Ranking is by number of discussed books (totalBooks), secondary by totalClubs!
-    return result.sort((a, b) => b.totalBooks !== a.totalBooks ? b.totalBooks - a.totalBooks : b.totalClubs - a.totalClubs);
+    const primary = byClubs ? 'totalClubs' : 'totalBooks';
+    const secondary = byClubs ? 'totalBooks' : 'totalClubs';
+    return result.sort((a, b) => b[primary] - a[primary] || b[secondary] - a[secondary]);
 }
 
 function calculatePopularBooks(db) {
@@ -499,17 +504,18 @@ function renderCounters(db) {
     </div>`;
 }
 
-function renderTopAuthors(db) {
-    const sorted = calculateOverlaps(db);
+function renderTopAuthors(db, sortBy = 'books') {
+    const sorted = calculateOverlaps(db, sortBy);
     let cutoff = 10;
     if (sorted.length > 10) {
-        const thresholdBooks = sorted[9].totalBooks;
-        while (cutoff < sorted.length && sorted[cutoff].totalBooks === thresholdBooks) {
+        const metric = sortBy === 'clubs' ? 'totalClubs' : 'totalBooks';
+        const threshold = sorted[9][metric];
+        while (cutoff < sorted.length && sorted[cutoff][metric] === threshold) {
             cutoff++;
         }
     }
     const list = sorted.slice(0, cutoff);
-    if (list.length === 0) return '';
+    if (list.length === 0) return '<p>Пока нет авторов для этой подборки.</p>';
 
     const items = list.map((item, i) => {
         const clubWord = pluralize(item.totalClubs, ['клуб', 'клуба', 'клубов']);
@@ -532,11 +538,7 @@ function renderTopAuthors(db) {
         </li>`;
     }).join('');
 
-    return `
-    <section class="m-stats-section">
-        <h3 class="m-stats-section-title"><i class="ph ph-trend-up"></i> Топ авторов</h3>
-        <ul class="m-stats-author-list">${items}</ul>
-    </section>`;
+    return `<ul class="m-stats-author-list">${items}</ul>`;
 }
 
 function openBookModal(db, item) {
@@ -735,21 +737,29 @@ export function initStats() {
 
     container.innerHTML =
         renderCounters(db) +
-        renderTopAuthors(db) +
+        `<section class="m-stats-section" id="stats-authors">
+            <h3 class="m-stats-section-title"><i class="ph ph-trend-up"></i> Топ авторов</h3>
+            <div class="m-stats-author-sort" role="group" aria-label="Сортировка авторов">
+                <button type="button" data-author-sort="books" aria-pressed="true">По книгам</button>
+                <button type="button" data-author-sort="clubs" aria-pressed="false">По клубам</button>
+            </div>
+            <div id="stats-author-results">${renderTopAuthors(db)}</div>
+        </section>` +
         renderTopBooks(db);
 
-    // Event delegation for author clicks
-    const authorList = container.querySelector('.m-stats-author-list');
-    if (authorList) {
-        authorList.addEventListener('click', (e) => {
-            const btn = e.target.closest('.m-stats-books-link') || e.target.closest('.m-stats-author-item');
-            if (!btn) return;
-            const author = btn.dataset.author;
-            if (author) {
-                openAuthorModal(db, author);
-            }
-        });
-    }
+    const authors = container.querySelector('#stats-authors');
+    const sortButtons = authors.querySelectorAll('[data-author-sort]');
+    const authorResults = authors.querySelector('#stats-author-results');
+    authors.addEventListener('click', (e) => {
+        const sortButton = e.target.closest('[data-author-sort]');
+        if (sortButton) {
+            sortButtons.forEach(button => button.setAttribute('aria-pressed', String(button === sortButton)));
+            authorResults.innerHTML = renderTopAuthors(db, sortButton.dataset.authorSort);
+            return;
+        }
+        const author = e.target.closest('[data-author]')?.dataset.author;
+        if (author) openAuthorModal(db, author);
+    });
 
     // Event delegation for book clicks
     const bookList = container.querySelector('.m-stats-book-list');

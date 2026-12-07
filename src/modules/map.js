@@ -4,6 +4,7 @@
  */
 
 import { getDB } from '@db';
+import { escapeHtml } from './stats.js';
 
 const YANDEX_API_KEY = 'd101f5c4-678b-423e-aee2-54dd8b6250c3';
 
@@ -119,6 +120,23 @@ const VENUES = [
         clubIds: ['cl31'],
     },
     {
+        id: 'pronto_evn', name: 'Pronto', address: 'Ереван, ул. Езника Кохбаци, 16',
+        lat: 40.180295, lng: 44.509807, clubIds: ['cl31'], city: 'evn', eventOnly: true,
+        websiteUrl: 'https://www.instagram.com/pronto_evn/',
+    },
+    {
+        id: 'santo_giovanni', name: 'Санто Джованни', address: 'Москва, ул. Петровка, 34, стр. 1',
+        lat: 55.768704, lng: 37.613332, clubIds: ['cl16'], city: 'msk', eventOnly: true,
+    },
+    {
+        id: 'chere_maman', name: 'Chère Maman', address: 'Москва, Трубная ул., 26, корп. 1',
+        lat: 55.770736, lng: 37.625585, clubIds: ['cl19'], city: 'msk', eventOnly: true,
+    },
+    {
+        id: 'almaty_city', name: 'Алматы', address: 'Площадка уточняется',
+        lat: 43.2389, lng: 76.8897, clubIds: ['cl33'], city: 'ala', cityOnly: true,
+    },
+    {
         id: 'noda',
         name: 'Noda Space',
         address: 'Kralja Milana 4, Beograd',
@@ -201,24 +219,23 @@ function formatEventDate(dateStr, timeStr) {
 
 // ── Загрузка Яндекс Карты ─────────────────────────────────────────────
 
-let ymapsReady = false;
-let ymapsCallbacks = [];
-
 function loadYmaps() {
-    return new Promise((resolve) => {
-        if (ymapsReady) { resolve(); return; }
-        ymapsCallbacks.push(resolve);
-        if (document.getElementById('ymaps-script')) return; // уже грузится
-
+    return new Promise((resolve, reject) => {
+        const fail = () => {
+            clearTimeout(timeout);
+            reject(new Error('Yandex Maps did not load'));
+        };
+        const timeout = setTimeout(fail, 8000);
         const script = document.createElement('script');
         script.id = 'ymaps-script';
         script.src = `https://api-maps.yandex.ru/2.1/?apikey=${YANDEX_API_KEY}&lang=ru_RU`;
+        script.onerror = fail;
         script.onload = () => {
-            ymaps.ready(() => {
-                ymapsReady = true;
-                ymapsCallbacks.forEach(cb => cb());
-                ymapsCallbacks = [];
-            });
+            if (!window.ymaps) return fail();
+            window.ymaps.ready(() => {
+                clearTimeout(timeout);
+                resolve(window.ymaps);
+            }, fail);
         };
         document.head.appendChild(script);
     });
@@ -266,36 +283,39 @@ function buildPopup(venue, clubs, db) {
         .map(id => clubs.find(c => c.id === id))
         .filter(Boolean);
 
-    // Ближайшее событие для каждого клуба
-    const upcomingByClub = venueClubs.map(club => {
-        const next = db.books
-            .filter(b => b.clubId === club.id && b.meetingDate && !isPast(b.meetingDate))
-            .sort((a, b) => (a.meetingDate || '').localeCompare(b.meetingDate || ''))[0];
-        return { club, next };
-    });
-
-    const clubsHtml = upcomingByClub.map(({ club, next }) => {
+    const clubsHtml = venueClubs.map(club => {
+        const books = db.books
+            .filter(book => book.clubId === club.id && book.meetingDate && !book.statsOnly)
+            .filter(book => book.venueId ? book.venueId === venue.id : !venue.eventOnly && !isPast(book.meetingDate))
+            .sort((a, b) => a.meetingDate.localeCompare(b.meetingDate));
+        const meetings = venue.eventOnly ? books : books.slice(0, 1);
         const dot = `<span class="m-map-popup-dot" style="background:${club.color}"></span>`;
-        const eventHtml = next
-            ? `<div class="m-map-popup-event">
-                 <span class="m-map-popup-date">${formatEventDate(next.meetingDate, next.meetingTime)}</span>
-                 <span class="m-map-popup-book">«${next.title}»</span>
-               </div>
-               ${next.registerUrl
-                 ? `<a class="m-map-popup-btn" href="${next.registerUrl}" target="_blank" rel="noopener">Записаться →</a>`
-                 : ''}`
-            : `<div class="m-map-popup-noevents">Нет ближайших событий</div>`;
+        const eventHtml = meetings.map(book => {
+            const past = isPast(book.meetingDate);
+            return `<div class="m-map-popup-event">
+                <span class="m-map-popup-date">${escapeHtml(formatEventDate(book.meetingDate, book.meetingTime))}</span>
+                <span class="m-map-popup-book">«${escapeHtml(book.title)}»${past ? ' · прошла' : ''}</span>
+                ${!past && book.registerUrl ? `<a class="m-map-popup-btn" href="${escapeHtml(book.registerUrl)}" target="_blank" rel="noopener noreferrer">Записаться →</a>` : ''}
+            </div>`;
+        }).join('');
 
         return `<div class="m-map-popup-club">
-            <div class="m-map-popup-clubname">${dot}${club.name}</div>
-            ${eventHtml}
+            <div class="m-map-popup-clubname">${dot}${escapeHtml(club.name)}</div>
+            ${eventHtml || '<div class="m-map-popup-noevents">Нет ближайших событий</div>'}
           </div>`;
     }).join('');
+
+    const mapUrl = `https://yandex.com/maps/?text=${encodeURIComponent(venue.cityOnly ? venue.name : venue.address)}`;
+    const actions = venue.eventOnly || venue.cityOnly ? `<div class="m-map-popup-actions">
+        <a class="m-map-popup-btn" href="${mapUrl}" target="_blank" rel="noopener noreferrer">Открыть на карте ↗</a>
+        ${venue.websiteUrl ? `<a class="m-map-popup-btn" href="${venue.websiteUrl}" target="_blank" rel="noopener noreferrer">Страница площадки ↗</a>` : ''}
+    </div>` : '';
 
     return `<div class="m-map-popup">
         <div class="m-map-popup-venue">${venue.name}</div>
         <div class="m-map-popup-addr">${venue.address}${venue.room ? ' · ' + venue.room : ''}</div>
         <div class="m-map-popup-clubs">${clubsHtml}</div>
+        ${actions}
       </div>`;
 }
 
@@ -348,31 +368,55 @@ function buildPlacemarkHtml(club, venue) {
 
 // ── Инициализация ─────────────────────────────────────────────────────
 
-let mapInstance = null;
+let mapInitialization;
 
-export async function initMap() {
-    // Грузим API только при первом открытии вкладки
-    await loadYmaps();
+export function initMap() {
+    mapInitialization ??= renderMap();
+    return mapInitialization;
+}
 
-    if (mapInstance) return; // уже инициализировали
-
+async function renderMap() {
     const container = document.getElementById('map-container');
     if (!container) return;
 
     const db = getDB();
     const clubs = db.clubs;
+    const directory = document.getElementById('map-meetings');
+    const list = document.getElementById('map-meeting-venues');
+    list.innerHTML = VENUES.filter(venue => venue.eventOnly || venue.cityOnly).map(venue =>
+        `<article data-meeting-city="${venue.city}">${buildPopup(venue, clubs, db)}</article>`
+    ).join('');
+
+    let map;
+    initCityFilter(city => {
+        list.querySelectorAll('[data-meeting-city]').forEach(item => {
+            item.hidden = Boolean(city && item.dataset.meetingCity !== city);
+        });
+        directory.hidden = Boolean(city && !list.querySelector(`[data-meeting-city="${city}"]`));
+        if (map) map.setCenter(CITY_VIEWS[city].slice(0, 2), CITY_VIEWS[city][2], { duration: 400 });
+    });
+
+    let maps;
+    try {
+        maps = await loadYmaps();
+    } catch {
+        container.classList.add('m-map-error');
+        container.textContent = 'Интерактивная карта недоступна.';
+        directory.open = true;
+        return;
+    }
 
     // Центр карты — Москва по умолчанию
-    const map = new ymaps.Map('map-container', {
-        center: [55.7522, 37.6156],
-        zoom: 5,
+    const city = document.querySelector('.m-map-city-btn.active').dataset.city;
+    const [lat, lng, zoom] = CITY_VIEWS[city];
+    map = new maps.Map('map-container', {
+        center: [lat, lng],
+        zoom,
         controls: ['zoomControl', 'geolocationControl'],
     }, {
         suppressMapOpenBlock: true,
         yandexMapDisablePoiInteractivity: true,
     });
-
-    mapInstance = map;
 
     // Стилизация под тёмную тему
     map.panes.get('ground').getElement().style.filter = 'invert(1) hue-rotate(180deg) brightness(0.85) saturate(1.2)';
@@ -385,11 +429,11 @@ export async function initMap() {
         const primaryClub = venueClubs[0];
 
         // Кастомный layout
-        const PinLayout = ymaps.templateLayoutFactory.createClass(
+        const PinLayout = maps.templateLayoutFactory.createClass(
             buildPlacemarkHtml(primaryClub, venue)
         );
 
-        const placemark = new ymaps.Placemark(
+        const placemark = new maps.Placemark(
             [venue.lat, venue.lng],
             {
                 hintContent: venue.name,
@@ -406,43 +450,29 @@ export async function initMap() {
         map.geoObjects.add(placemark);
     });
 
-    // Кнопки фильтра городов
-    initCityFilter(map, clubs);
 }
 
 // ── Фильтр по городам ─────────────────────────────────────────────────
 
-function initCityFilter(map, clubs) {
+const CITY_VIEWS = {
+    '': [55.7522, 37.6156, 5],
+    msk: [55.7697, 37.6220, 12],
+    reading: [55.7562, 37.6170, 13],
+    spb: [59.9288, 30.3413, 13],
+    ekb: [56.8389, 60.5951, 13],
+    bel: [44.8043, 20.4644, 13],
+    evn: [40.1831, 44.5089, 14],
+    ala: [43.2389, 76.8897, 11],
+};
+
+function initCityFilter(onSelect) {
     const btns = document.querySelectorAll('.m-map-city-btn');
     btns.forEach(btn => {
         btn.addEventListener('click', () => {
             btns.forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
 
-            const city = btn.dataset.city;
-            if (!city) {
-                // Показать всё
-                map.setCenter([55.7522, 37.6156], 5, { duration: 400 });
-                return;
-            }
-
-            if (city === 'reading') {
-                map.setCenter([55.7562, 37.6170], 13, { duration: 400 });
-                return;
-            }
-
-            // Найти первый venue в нужном городе и центрировать
-            const target = VENUES.find(v => {
-                if (city === 'msk') return v.id === 'sok_msk' || v.id === 'tower_a' || v.id === 'lib172' || v.id === 'lib16' || v.id === 'skolkovo' || v.id === 'lama' || v.id === 'investoro' || v.id === 'chekhov' || v.id === 'gromko' || v.id === 'sarenok' || v.id === 'ozero' || v.id === 'peredelkino';
-                if (city === 'spb') return v.id === 'sok_spb' || v.id === 'seno';
-                if (city === 'ekb') return v.id === 'ekb';
-                if (city === 'bel') return v.id === 'noda';
-                if (city === 'evn') return v.id === 'georges';
-                return false;
-            });
-            if (target) {
-                map.setCenter([target.lat, target.lng], 13, { duration: 400 });
-            }
+            onSelect(btn.dataset.city);
         });
     });
 }

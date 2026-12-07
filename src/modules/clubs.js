@@ -143,6 +143,46 @@ function buildClubCard(club, city, hasUpcoming) {
 
 // ── Render club detail ───────────────────────────────────────────────
 
+function buildClubMeetings(books, allowRegistration) {
+    const list = document.createElement('div');
+    list.className = 'm-club-events';
+    books.forEach(book => {
+        const url = allowRegistration && book.registerUrl;
+        const row = document.createElement(url ? 'a' : 'div');
+        row.className = 'm-mini-event';
+        if (url) {
+            row.href = url;
+            row.target = '_blank';
+            row.rel = 'noopener noreferrer';
+        }
+
+        const date = document.createElement('div');
+        date.className = 'm-mini-event-date';
+        date.textContent = formatDateFull(book.meetingDate, book.meetingTime);
+        const info = document.createElement('div');
+        info.className = 'm-mini-event-info';
+        const title = document.createElement('div');
+        title.className = 'm-mini-event-title';
+        title.textContent = book.title;
+        info.appendChild(title);
+        if (book.location) {
+            const location = document.createElement('div');
+            location.className = 'm-mini-event-location';
+            location.textContent = book.location;
+            info.appendChild(location);
+        }
+        row.append(date, info);
+        if (url) {
+            const arrow = document.createElement('i');
+            arrow.className = 'ph ph-arrow-right m-mini-event-arrow';
+            arrow.setAttribute('aria-hidden', 'true');
+            row.appendChild(arrow);
+        }
+        list.appendChild(row);
+    });
+    return list;
+}
+
 function buildClubDetail(club, db) {
     const container = document.getElementById('club-detail-content');
     container.innerHTML = '';
@@ -151,6 +191,8 @@ function buildClubDetail(club, db) {
     const books = db.books.filter(b => b.clubId === club.id);
     const upcomingBooks = books.filter(b => b.meetingDate && !isPast(b.meetingDate))
         .sort((a, b) => (a.meetingDate || '').localeCompare(b.meetingDate || ''));
+    const pastBooks = books.filter(b => b.meetingDate && !b.statsOnly && isPast(b.meetingDate))
+        .sort((a, b) => b.meetingDate.localeCompare(a.meetingDate));
 
     // Hero
     const hero = document.createElement('div');
@@ -249,36 +291,17 @@ function buildClubDetail(club, db) {
         const secTitle = document.createElement('div');
         secTitle.className = 'm-section-title';
         secTitle.innerHTML = `<i class="ph ph-calendar-check"></i> Предстоящие встречи`;
-        container.appendChild(secTitle);
+        container.append(secTitle, buildClubMeetings(upcomingBooks, true));
+    }
 
-        const eventsWrap = document.createElement('div');
-        eventsWrap.className = 'm-club-events';
-        upcomingBooks.forEach(book => {
-            const link = document.createElement(book.registerUrl ? 'a' : 'div');
-            link.className = 'm-mini-event';
-            if (book.registerUrl) {
-                link.href = book.registerUrl;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-            }
-            const dateEl = document.createElement('div');
-            dateEl.className = 'm-mini-event-date';
-            dateEl.textContent = formatDateFull(book.meetingDate, book.meetingTime);
-            link.appendChild(dateEl);
-
-            const infoEl = document.createElement('div');
-            infoEl.className = 'm-mini-event-info';
-            infoEl.innerHTML = `
-                <div class="m-mini-event-title">${book.title}</div>
-                ${book.location ? `<div class="m-mini-event-location">${book.location}</div>` : ''}`;
-            link.appendChild(infoEl);
-
-            const arrow = document.createElement('i');
-            arrow.className = 'ph ph-arrow-right m-mini-event-arrow';
-            link.appendChild(arrow);
-            eventsWrap.appendChild(link);
-        });
-        container.appendChild(eventsWrap);
+    if (pastBooks.length > 0) {
+        const archive = document.createElement('details');
+        archive.className = 'm-club-past-events';
+        const summary = document.createElement('summary');
+        summary.className = 'm-section-title';
+        summary.textContent = 'Прошедшие встречи';
+        archive.append(summary, buildClubMeetings(pastBooks, false));
+        container.appendChild(archive);
     }
 
     // Book list
