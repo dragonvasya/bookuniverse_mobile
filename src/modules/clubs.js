@@ -72,7 +72,7 @@ function getLogoSrc(club) {
         cl33: '/almaty-logo.jpg',
         cl34: '/peredelkino-logo.png',    // Book club Алматы
     };
-    return logoMap[club.id] || null;
+    return club.logoUrl || logoMap[club.id] || null;
 }
 
 // ── Render club list ─────────────────────────────────────────────────

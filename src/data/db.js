@@ -108,6 +108,7 @@ const SEED = {
             { id: 'cl32', name: 'Чехов и компания', cityId: 'c1', members: 6000, color: '#888888', year: 2026, hasLogo: true },
             { id: 'cl33', name: 'Book club Алматы', cityId: 'c13', members: 1122, color: '#e63946', memberLabel: 'подписчиков', year: 2026, hasLogo: true },
         { id: 'cl34', name: 'Переделкино', cityId: 'c1', members: 50000, color: '#2b2d42', memberLabel: 'подписчиков', address: 'Москва, посёлок ДСК «Мичуринец», ул. Погодина, 4', hasLogo: true },
+        { id: 'cl35', name: 'Книжный джем', cityId: 'c1', members: 1000, memberLabel: 'подписчиков', color: '#6c9694', hasLogo: true, logoUrl: '/book-jam-logo.jpg' },
     ],
     books: [
                 
@@ -1751,6 +1752,13 @@ const SEED = {
             registerUrl: 'https://t.me/ariadna_by',
         },
         {
+            id: 'b_book_jam_anna_karenina', title: 'Анна Каренина', author: 'Лев Толстой',
+            clubId: 'cl35', color: '#6c9694', year: 2026,
+            coverUrl: 'https://www.troykaonline.com/files/product/large/RU1498153_539908.jpg',
+            meetingDate: '2026-11-22', meetingTime: '17:00',
+            location: 'Гастролофт Penta, ул. Новый Арбат, 15',
+        },
+        {
             id: 'b601',
             title: 'Поющие в терновнике', author: 'Колин Маккалоу',
             clubId: 'cl19', color: '#8B1A1A', year: 2026,
@@ -3063,10 +3071,13 @@ function applyMigrations(db) {
     if (b1017) {
         b1017.meetingDate = '2026-10-29';
     }
-    // Ensure cl34 (Переделкино) exists
-    if (!db.clubs.find(c => c.id === 'cl34')) {
-        const seedCl34 = SEED.clubs.find(c => c.id === 'cl34');
-        if (seedCl34) db.clubs.push(JSON.parse(JSON.stringify(seedCl34)));
+    // Add catalog clubs introduced after the local data was saved.
+    for (const clubId of ['cl34', 'cl35']) {
+        const seedClub = SEED.clubs.find(club => club.id === clubId);
+        if (!seedClub) continue;
+        const existing = db.clubs.find(club => club.id === clubId);
+        if (!existing) db.clubs.push(JSON.parse(JSON.stringify(seedClub)));
+        else if (clubId === 'cl35') existing.members = seedClub.members;
     }
     // Sync any new books from SEED that are missing from cached DB
     SEED.books.forEach(seedBook => {
