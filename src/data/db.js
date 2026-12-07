@@ -191,6 +191,14 @@ const SEED = {
             price: '900 рублей',
             registerUrl: 'https://chekhov-and-company.timepad.ru/',
         },
+        {
+            id: 'b_chekhov_tristram_shandy', title: 'Жизнь и мнения Тристрама Шенди, джентльмена', author: 'Лоренс Стерн',
+            clubId: 'cl32', color: '#888888', year: 2026,
+            coverUrl: 'https://cdn.litres.ru/pub/c/cover/141964.jpg',
+            meetingDate: '2026-12-12', meetingTime: '18:00',
+            location: 'Москва, Гончарная ул., 26, корп. 1',
+            registerUrl: 'https://t.me/chekhovandcompany/2569',
+        },
 {
             id: 'b_alla_1', title: 'Люблю, мама', author: 'Илиана Ксандер',
             clubId: 'cl31', color: '#d8b98b', year: 2026,
