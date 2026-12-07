@@ -283,6 +283,14 @@ const SEED = {
             registerUrl: 'https://t.me/bookclubsok_spb',
         },
         {
+            id: 'b_sok_spb_bolshaya_sueta', title: 'Большая суета', author: 'Ислам Ханипаев',
+            clubId: 'cl18', color: '#bb44ff', year: 2026,
+            coverUrl: '/cover-bolshaya-sueta.jpg',
+            meetingDate: '2026-12-23',
+            location: '2 этаж, 201 переговорная',
+            registerUrl: 'https://t.me/bookclubsok_spb',
+        },
+        {
             id: 'b_gogol_leo', title: 'Герой со станции Фридрихштрассе', author: 'Максим Лео',
             clubId: 'cl29', color: '#e63946', year: 2026,
             coverUrl: 'https://ir.ozone.ru/s3/multimedia-1-y/wc1000/6955225126.jpg',
