@@ -109,6 +109,7 @@ const SEED = {
             { id: 'cl33', name: 'Book club Алматы', cityId: 'c13', members: 1122, color: '#e63946', memberLabel: 'подписчиков', year: 2026, hasLogo: true },
         { id: 'cl34', name: 'Переделкино', cityId: 'c1', members: 50000, color: '#2b2d42', memberLabel: 'подписчиков', address: 'Москва, посёлок ДСК «Мичуринец», ул. Погодина, 4', hasLogo: true },
         { id: 'cl35', name: 'Книжный джем', cityId: 'c1', members: 1000, memberLabel: 'подписчиков', color: '#6c9694', hasLogo: true, logoUrl: '/book-jam-logo.jpg' },
+        { id: 'cl36', name: 'В ожидании Кафки', cityId: 'c1', members: 139, memberLabel: 'подписчиков', color: '#56758f', hasLogo: true, logoUrl: '/waiting-for-kafka-logo.jpg' },
     ],
     books: [
                 
@@ -1759,6 +1760,18 @@ const SEED = {
             location: 'Гастролофт Penta, ул. Новый Арбат, 15',
         },
         {
+            id: 'b_waiting_for_kafka_anna_karenina', title: 'Анна Каренина', author: 'Лев Толстой',
+            clubId: 'cl36', color: '#56758f', year: 2026,
+            coverUrl: 'https://www.troykaonline.com/files/product/large/RU1498153_539908.jpg',
+            meetingDate: '2026-10-05',
+        },
+        {
+            id: 'b_waiting_for_kafka_beetle', title: 'Жук в муравейнике', author: 'Аркадий и Борис Стругацкие',
+            clubId: 'cl36', color: '#56758f', year: 2026,
+            coverUrl: 'https://cdn.litres.ru/pub/c/cover/123492.jpg',
+            meetingDate: '2026-11-30',
+        },
+        {
             id: 'b601',
             title: 'Поющие в терновнике', author: 'Колин Маккалоу',
             clubId: 'cl19', color: '#8B1A1A', year: 2026,
@@ -3072,7 +3085,7 @@ function applyMigrations(db) {
         b1017.meetingDate = '2026-10-29';
     }
     // Add catalog clubs introduced after the local data was saved.
-    for (const clubId of ['cl34', 'cl35']) {
+    for (const clubId of ['cl34', 'cl35', 'cl36']) {
         const seedClub = SEED.clubs.find(club => club.id === clubId);
         if (!seedClub) continue;
         const existing = db.clubs.find(club => club.id === clubId);

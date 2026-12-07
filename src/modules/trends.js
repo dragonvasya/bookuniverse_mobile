@@ -26,10 +26,16 @@ const TRENDS = [
     {
         title: 'Анна Каренина',
         author: 'Лев Толстой',
-        from: '2026-11-01',
+        from: '2026-10-01',
         to: '2026-12-31',
         strength: 'Слабый тренд',
-        note: 'Первое обсуждение прошло в ноябре. Две декабрьские встречи разных московских клубов разделяют два дня.',
+        context: `<section class="m-trend-context">
+            <h4>Возможные причины</h4>
+            <dl>
+                <div><dt>Возвращение к классике</dt><dd>«В ожидании Кафки» включил роман в полугодовой план в рамках эксперимента с классической литературой. <a href="https://list.tg/channel/waiting_for_kafka" target="_blank" rel="noopener noreferrer">План клуба <span aria-hidden="true">↗</span></a></dd></div>
+                <div><dt>Интерес к экранизациям</dt><dd>«Книжный джем» совместил чтение фрагментов романа с просмотром экранизаций. Кино могло стать поводом вернуться к книге. <a href="https://morepost.ru/moscow/event/knizhnyi-dzhem-rasshirennyi-format-78963" target="_blank" rel="noopener noreferrer">Анонс встречи <span aria-hidden="true">↗</span></a></dd></div>
+            </dl>
+        </section>`,
     },
 ];
 
@@ -116,7 +122,6 @@ function renderTrend(trend, meetings, today) {
                 <h4>Дни между встречами</h4>
                 <ol class="m-trend-gap-bar">${intervals}</ol>
             </section>` : ''}
-            ${trend.note ? `<p class="m-trend-note">${escapeHtml(trend.note)}</p>` : ''}
             ${trend.context || ''}
         </article>`;
 }

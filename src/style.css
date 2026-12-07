@@ -258,7 +258,6 @@ html, body {
 .m-trend-meeting time { color: var(--accent3); font-variant-numeric: tabular-nums; font-weight: 650; }
 .m-trend-meeting span { color: var(--text2); font-size: 11px; }
 .m-trend-meeting.is-upcoming .m-trend-status { color: var(--accent); font-weight: 700; }
-.m-trend-note { margin-top: 10px; color: var(--text2); font-size: 12px; line-height: 1.4; }
 .m-trend-context dl { display: grid; gap: 8px; }
 .m-trend-context dt { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
 .m-trend-context dd { font-size: 11px; color: var(--text2); line-height: 1.45; }
