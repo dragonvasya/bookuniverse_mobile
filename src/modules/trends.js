@@ -76,7 +76,7 @@ function renderTrend(trend, meetings, today) {
         const days = gaps.map(gap => gap.days);
         const shortest = Math.min(...days);
         const longest = Math.max(...days);
-        summary += ` ЗА ${span} ${pluralize(span, DAY_FORMS)}`;
+        summary += ` за ${span} ${pluralize(span, DAY_FORMS)}`;
         if (shortest !== longest) summary += `, от ${shortest} до ${longest} ${pluralize(longest, ['дня', 'дней', 'дней'])}`;
     }
 

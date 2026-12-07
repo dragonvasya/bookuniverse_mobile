@@ -163,6 +163,7 @@ const SEED = {
             clubId: 'cl13', color: '#aa4466', year: 2026,
             coverUrl: '/cover-hard-to-be-a-god.jpg',
             meetingDate: '2026-12-27', meetingTime: '12:00–14:00',
+            genreRibbon: 'Фантастика',
             price: '700 рублей',
             registerUrl: 'https://career-university.ru/reading_club',
         },
@@ -2496,7 +2497,7 @@ const SEED = {
             id: 'b_bookz_paradise_lost', title: 'Потерянный рай', author: 'Джон Мильтон',
             clubId: 'cl26', color: '#c4a99a', year: 2026,
             coverUrl: 'https://content.img-gorod.ru/pim/products/images/5e/a6/0198e3df-e99b-71c1-8f69-ce298b5c5ea6.jpg',
-            meetingDate: '2026-12-23',
+            meetingDate: '2026-12-26',
             registerUrl: 'https://bookzclub.ru/',
         },
             {
