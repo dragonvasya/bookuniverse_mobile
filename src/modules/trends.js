@@ -16,7 +16,7 @@ const TRENDS = [
         from: '2026-11-01',
         to: '2026-12-31',
         context: `<section class="m-trend-context">
-            <h4>Возможные причины</h4>
+            <h4>Драйверы</h4>
             <dl>
                 <div><dt>Новая экранизация</dt><dd>Осенью 2026 года вышел сериал Netflix. Экранизация могла напомнить читателям о романе. <a href="https://about.netflix.com/en/news/east-of-eden-adaptation-john-steinbeck-novel" target="_blank" rel="noopener noreferrer">О сериале <span aria-hidden="true">↗</span></a></dd></div>
                 <div><dt>Темы для клубного разговора</dt><dd>Семейные сценарии, соперничество братьев и свобода выбора дают разные точки входа в разговор. Семейные сценарии появились и в анонсе «Ламы». <a href="https://t.me/lamabookclub/3548" target="_blank" rel="noopener noreferrer">Анонс «Ламы» <span aria-hidden="true">↗</span></a></dd></div>
@@ -30,7 +30,7 @@ const TRENDS = [
         to: '2026-12-31',
         strength: 'Слабый тренд',
         context: `<section class="m-trend-context">
-            <h4>Возможные причины</h4>
+            <h4>Драйверы</h4>
             <dl>
                 <div><dt>Возвращение к классике</dt><dd>«В ожидании Кафки» включил роман в полугодовой план в рамках эксперимента с классической литературой. <a href="https://list.tg/channel/waiting_for_kafka" target="_blank" rel="noopener noreferrer">План клуба <span aria-hidden="true">↗</span></a></dd></div>
                 <div><dt>Интерес к экранизациям</dt><dd>«Книжный джем» совместил чтение фрагментов романа с просмотром экранизаций. Кино могло стать поводом вернуться к книге. <a href="https://morepost.ru/moscow/event/knizhnyi-dzhem-rasshirennyi-format-78963" target="_blank" rel="noopener noreferrer">Анонс встречи <span aria-hidden="true">↗</span></a></dd></div>
@@ -83,7 +83,10 @@ function renderTrend(trend, meetings, today) {
         const shortest = Math.min(...days);
         const longest = Math.max(...days);
         summary += ` за ${span} ${pluralize(span, DAY_FORMS)}`;
-        if (shortest !== longest) summary += `, от ${shortest} до ${longest} ${pluralize(longest, ['дня', 'дней', 'дней'])}`;
+        if (shortest !== longest) {
+            const longestUnit = pluralize(longest, ['дня', 'дней', 'дней']);
+            summary += `. Между встречами прошло от ${shortest} до ${longest} ${longestUnit}.`;
+        }
     }
 
     const intervals = gaps.map(({ days, dates }) => {
