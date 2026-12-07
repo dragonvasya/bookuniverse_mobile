@@ -14,9 +14,8 @@ const TRENDS = [
         author: 'Джон Стейнбек',
         from: '2026-11-01',
         to: '2026-12-31',
-        period: 'ноябрь и декабрь 2026 года',
         context: `<section class="m-trend-context">
-            <h3>Что могло усилить интерес к Стейнбеку</h3>
+            <h4>Возможные причины</h4>
             <dl>
                 <div><dt>Новая экранизация</dt><dd>Осенью 2026 года вышел сериал Netflix. Экранизация могла напомнить читателям о романе. <a href="https://about.netflix.com/en/news/east-of-eden-adaptation-john-steinbeck-novel" target="_blank" rel="noopener noreferrer">О сериале <span aria-hidden="true">↗</span></a></dd></div>
                 <div><dt>Темы для клубного разговора</dt><dd>Семейные сценарии, соперничество братьев и свобода выбора дают разные точки входа в разговор. Семейные сценарии появились и в анонсе «Ламы». <a href="https://t.me/lamabookclub/3548" target="_blank" rel="noopener noreferrer">Анонс «Ламы» <span aria-hidden="true">↗</span></a></dd></div>
@@ -28,7 +27,6 @@ const TRENDS = [
         author: 'Лев Толстой',
         from: '2026-12-01',
         to: '2026-12-31',
-        period: 'декабрь 2026 года',
         strength: 'Слабый тренд',
         note: 'Два близких по дате анонса разных московских клубов дают предварительный сигнал.',
     },
@@ -47,72 +45,63 @@ function renderTrend(db, trend, today) {
         .filter(({ club, dateKey, date }) => club && Number.isFinite(date) && dateKey >= trend.from && dateKey <= trend.to)
         .sort((a, b) => a.date - b.date);
 
-    const first = meetings[0];
-    const last = meetings[meetings.length - 1];
     const cover = meetings.find(({ book }) => book.coverUrl && !book.coverUrl.startsWith('data:'))?.book.coverUrl;
-    const span = meetings.length ? (last.date - first.date) / DAY_MS : 0;
     const title = escapeHtml(trend.title);
     const meetingUnit = pluralize(meetings.length, MEETING_FORMS);
-    const dayUnit = pluralize(span, DAY_FORMS);
-    const overview = `<article class="m-trend-book">
-        <div class="m-trend-art">
-            <i class="ph ph-book" aria-hidden="true"></i>
-            ${cover ? `<img class="m-trend-cover" src="${escapeHtml(cover)}" alt="Обложка книги «${title}»" referrerpolicy="no-referrer">` : ''}
-        </div>
-        <p class="m-trend-author">${escapeHtml(trend.author)}</p>
-        <h3>${title}</h3>
-        <p class="m-trend-summary">${meetings.length} ${meetingUnit} · ${span} ${dayUnit}</p>
-        ${trend.strength ? `<strong class="m-trend-strength">${escapeHtml(trend.strength)}</strong>` : ''}
-    </article>`;
-
-    if (meetings.length === 0) {
-        return { overview, details: `<section class="m-trend-card"><h3>${title}</h3><p>В этом периоде пока нет встреч по роману.</p></section>` };
-    }
-
-    const cities = new Set(meetings.map(({ city }) => city?.name).filter(Boolean)).size;
-
-    const intervals = meetings.slice(1).map((meeting, index) => {
+    const gaps = meetings.slice(1).map((meeting, index) => {
         const previous = meetings[index];
         const days = (meeting.date - previous.date) / DAY_MS;
-        const interval = `${DATE_LABEL.format(previous.date)} → ${DATE_LABEL.format(meeting.date)}`;
-        const unit = pluralize(days, DAY_FORMS);
-        return `<li class="m-trend-gap" style="--days: ${Math.max(1, days)}" aria-label="${interval}, ${days} ${unit}">
-            <strong>${days}</strong> ${unit}
-        </li>`;
+        const dates = `${DATE_LABEL.format(previous.date)} → ${DATE_LABEL.format(meeting.date)}`;
+        return { days, dates };
+    });
+    let summary = meetings.length ? `${meetings.length} ${meetingUnit}` : 'В этом периоде пока нет встреч.';
+    if (gaps.length) {
+        const span = (meetings.at(-1).date - meetings[0].date) / DAY_MS;
+        const days = gaps.map(gap => gap.days);
+        const shortest = Math.min(...days);
+        const longest = Math.max(...days);
+        summary += ` ЗА ${span} ${pluralize(span, DAY_FORMS)}`;
+        if (shortest !== longest) summary += `, от ${shortest} до ${longest} ${pluralize(longest, ['дня', 'дней', 'дней'])}`;
+    }
+
+    const intervals = gaps.map(({ days, dates }) => {
+        const label = `${dates}, ${days} ${pluralize(days, DAY_FORMS)}`;
+        return `<li class="m-trend-gap" style="--days: ${Math.max(1, days)}" aria-label="${label}" title="${label}">${days}</li>`;
     }).join('');
 
     const rows = meetings.map(({ book, club, city, date, dateKey }) => {
         const upcoming = date >= today;
         return `<li class="m-trend-meeting${upcoming ? ' is-upcoming' : ''}">
-            <time datetime="${dateKey}">${DATE_LABEL.format(date)}</time>
-            <div>
-                <strong>${escapeHtml(club.name)}</strong>
-                <span>${escapeHtml(city?.name)}${book.meetingTime ? ` · ${escapeHtml(book.meetingTime)}` : ''}</span>
+            <strong>${escapeHtml(club.name)}</strong>
+            <div class="m-trend-meeting-meta">
+                <time datetime="${dateKey}">${DATE_LABEL.format(date)}</time>
+                <span class="m-trend-status">${upcoming ? 'Предстоит' : 'Прошла'}</span>
             </div>
-            <span class="m-trend-status">${upcoming ? 'Предстоит' : 'Прошла'}</span>
+            <span>${[city?.name, book.meetingTime].filter(Boolean).map(escapeHtml).join(' · ')}</span>
         </li>`;
     }).join('');
 
-    const details = `
-        <article class="m-trend-card">
-            <header class="m-trend-intro">
-                <h3>${title}</h3>
-                <span>${DATE_LABEL.format(first.date)} — ${DATE_LABEL.format(last.date)} · ${last.dateKey.slice(0, 4)}</span>
-            </header>
-            <dl class="m-trend-metrics">
-                <div><dt>${meetingUnit}</dt><dd>${meetings.length}</dd></div>
-                <div><dt>${pluralize(cities, ['город', 'города', 'городов'])}</dt><dd>${cities}</dd></div>
-                <div><dt>${dayUnit} между первой и последней</dt><dd>${span}</dd></div>
-            </dl>
+    return `
+        <article class="m-trend-book">
+            <div class="m-trend-art">
+                <i class="ph ph-book" aria-hidden="true"></i>
+                ${cover ? `<img class="m-trend-cover" src="${escapeHtml(cover)}" alt="Обложка книги «${title}»" referrerpolicy="no-referrer">` : ''}
+            </div>
+            <p class="m-trend-author">${escapeHtml(trend.author)}</p>
+            <h3>${title}</h3>
+            <p class="m-trend-summary">${summary}</p>
+            ${trend.strength ? `<strong class="m-trend-strength">${escapeHtml(trend.strength)}</strong>` : ''}
+            ${rows ? `<details class="m-trend-clubs">
+                <summary>Клубы и даты <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+                <ol class="m-trend-timeline" aria-label="Календарь обсуждений">${rows}</ol>
+            </details>` : ''}
             ${intervals ? `<section class="m-trend-intervals">
-                <h4>Интервалы между встречами</h4>
+                <h4>Дни между встречами</h4>
                 <ol class="m-trend-gap-bar">${intervals}</ol>
             </section>` : ''}
-            <ol class="m-trend-timeline" aria-label="Календарь обсуждений">${rows}</ol>
             ${trend.note ? `<p class="m-trend-note">${escapeHtml(trend.note)}</p>` : ''}
-            <p class="m-trend-caption">По встречам в базе за ${escapeHtml(trend.period)}. Интервалы рассчитаны по календарным датам обсуждений.</p>
+            ${trend.context || ''}
         </article>`;
-    return { overview, details };
 }
 
 export function initTrends() {
@@ -121,11 +110,7 @@ export function initTrends() {
     const db = getDB();
     const now = new Date();
     const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    const trends = TRENDS.map(trend => renderTrend(db, trend, today));
-    container.innerHTML = `
-        <section class="m-trend-shelf" aria-label="Книги в трендах">${trends.map(trend => trend.overview).join('')}</section>
-        ${trends.map(trend => trend.details).join('')}
-        ${TRENDS.map(trend => trend.context || '').join('')}`;
+    container.innerHTML = TRENDS.map(trend => renderTrend(db, trend, today)).join('');
     container.querySelectorAll('.m-trend-cover').forEach(image => {
         image.addEventListener('error', () => image.remove(), { once: true });
     });

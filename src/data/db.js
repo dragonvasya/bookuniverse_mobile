@@ -1586,6 +1586,7 @@ const SEED = {
             meetingDate: '2026-12-10',
             location: 'Отправка подарков до 10 декабря',
             genreRibbon: 'Спецформат',
+            eventOnly: true,
             registerUrl: 'https://t.me/Lenuchcha',
         },
         {
@@ -1738,6 +1739,7 @@ const SEED = {
             coverUrl: '/cover-lama-secret-santa.webp',
             meetingDate: '2026-12-16',
             genreRibbon: 'Спецформат',
+            eventOnly: true,
             registerUrl: 'https://t.me/dedushka_santa_bot?start=dWks0mgTPGv4hr-05R9p-T8JvEnekWuG',
         },
         {
@@ -1787,6 +1789,7 @@ const SEED = {
             coverUrl: '/cover-lama-secret-santa.webp',
             meetingDate: '2026-12-24',
             genreRibbon: 'Спецформат',
+            eventOnly: true,
             registerUrl: 'https://lamabookclub.ru/24-12',
         },
         {
@@ -3044,6 +3047,7 @@ function applyMigrations(db) {
             if (seedBook.host) existing.host = seedBook.host;
             if (seedBook.selectedDate) existing.selectedDate = seedBook.selectedDate;
             if (seedBook.genreRibbon) existing.genreRibbon = seedBook.genreRibbon;
+            if (seedBook.eventOnly !== undefined) existing.eventOnly = seedBook.eventOnly;
             if (seedBook.eventIcon) existing.eventIcon = seedBook.eventIcon;
             if (seedBook.price) existing.price = seedBook.price;
             if (seedBook.review) existing.review = seedBook.review;

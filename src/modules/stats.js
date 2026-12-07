@@ -1,6 +1,6 @@
 /**
  * stats.js — Вкладка «Статистика».
- * Топ авторов (в скольких клубах) + топ книг (в скольких клубах).
+ * Топ авторов по числу разных книг и топ популярных книг.
  */
 
 import { getDB } from '@db';
@@ -153,31 +153,24 @@ function normalizeAuthorName(author) {
     return AUTHOR_CANONICAL[key] || author.trim();
 }
 
-function calculateOverlaps(db, sortBy) {
-    const byClubs = sortBy === 'clubs';
-    const authorMap = {};
+function calculateTopAuthors(db) {
+    const authorMap = new Map();
     db.books.forEach(book => {
-        const rawAuthor = book.author ? book.author.trim() : '';
-        if (!rawAuthor) return;
-        const author = normalizeAuthorName(rawAuthor);
+        const author = normalizeAuthorName(book.author);
+        const title = normalizeTitle(book.title);
         const club = db.clubs.find(c => c.id === book.clubId);
-        if (!club) return;
-        if (!authorMap[author]) authorMap[author] = { clubs: new Set(), books: new Set() };
-        authorMap[author].clubs.add(club);
-        const norm = normalizeTitle(book.title);
-        if (norm) authorMap[author].books.add(norm);
+        if (!author || !title || !club) return;
+        const key = author.toLowerCase();
+        if (!authorMap.has(key)) authorMap.set(key, { author, clubs: new Set(), titles: new Set() });
+        const item = authorMap.get(key);
+        item.clubs.add(club.id);
+        item.titles.add(title);
     });
 
-    const result = [];
-    for (const author in authorMap) {
-        const { clubs, books } = authorMap[author];
-        if (byClubs ? clubs.size > 1 : books.size > 1) {
-            result.push({ author, totalClubs: clubs.size, totalBooks: books.size, clubs: Array.from(clubs) });
-        }
-    }
-    const primary = byClubs ? 'totalClubs' : 'totalBooks';
-    const secondary = byClubs ? 'totalBooks' : 'totalClubs';
-    return result.sort((a, b) => b[primary] - a[primary] || b[secondary] - a[secondary]);
+    return [...authorMap.values()]
+        .filter(({ titles }) => titles.size > 1)
+        .map(({ author, clubs, titles }) => ({ author, totalClubs: clubs.size, totalBooks: titles.size }))
+        .sort((a, b) => b.totalBooks - a.totalBooks || a.author.localeCompare(b.author, 'ru'));
 }
 
 function calculatePopularBooks(db) {
@@ -253,9 +246,9 @@ function getAuthorBooksData(db, authorName) {
 
     matching.forEach(b => {
         const club = db.clubs.find(c => c.id === b.clubId);
-        const city = club ? db.cities.find(c => c.id === club.cityId) : null;
         const normTitle = normalizeTitle(b.title);
-        if (!normTitle) return;
+        if (!normTitle || !club) return;
+        const city = db.cities.find(c => c.id === club.cityId);
 
         if (!titleMap.has(normTitle)) {
             titleMap.set(normTitle, {
@@ -504,13 +497,12 @@ function renderCounters(db) {
     </div>`;
 }
 
-function renderTopAuthors(db, sortBy = 'books') {
-    const sorted = calculateOverlaps(db, sortBy);
+function renderTopAuthors(db) {
+    const sorted = calculateTopAuthors(db);
     let cutoff = 10;
     if (sorted.length > 10) {
-        const metric = sortBy === 'clubs' ? 'totalClubs' : 'totalBooks';
-        const threshold = sorted[9][metric];
-        while (cutoff < sorted.length && sorted[cutoff][metric] === threshold) {
+        const threshold = sorted[9].totalBooks;
+        while (cutoff < sorted.length && sorted[cutoff].totalBooks === threshold) {
             cutoff++;
         }
     }
@@ -733,30 +725,19 @@ export function initStats() {
     const container = document.getElementById('stats-content');
     if (!container) return;
 
-    const db = getDB();
+    const catalog = getDB();
+    const db = { ...catalog, books: catalog.books.filter(book => !book.eventOnly) };
 
     container.innerHTML =
         renderCounters(db) +
         `<section class="m-stats-section" id="stats-authors">
             <h3 class="m-stats-section-title"><i class="ph ph-trend-up"></i> Топ авторов</h3>
-            <div class="m-stats-author-sort" role="group" aria-label="Сортировка авторов">
-                <button type="button" data-author-sort="books" aria-pressed="true">По книгам</button>
-                <button type="button" data-author-sort="clubs" aria-pressed="false">По клубам</button>
-            </div>
-            <div id="stats-author-results">${renderTopAuthors(db)}</div>
+            ${renderTopAuthors(db)}
         </section>` +
         renderTopBooks(db);
 
     const authors = container.querySelector('#stats-authors');
-    const sortButtons = authors.querySelectorAll('[data-author-sort]');
-    const authorResults = authors.querySelector('#stats-author-results');
     authors.addEventListener('click', (e) => {
-        const sortButton = e.target.closest('[data-author-sort]');
-        if (sortButton) {
-            sortButtons.forEach(button => button.setAttribute('aria-pressed', String(button === sortButton)));
-            authorResults.innerHTML = renderTopAuthors(db, sortButton.dataset.authorSort);
-            return;
-        }
         const author = e.target.closest('[data-author]')?.dataset.author;
         if (author) openAuthorModal(db, author);
     });
