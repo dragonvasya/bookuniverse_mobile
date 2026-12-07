@@ -242,6 +242,15 @@ const SEED = {
             registerUrl: 'https://t.me/shrift_admin',
         },
         {
+            id: 'b_shrift_red_cardinal', title: 'Рождество и красный кардинал', author: 'Фэнни Флэгг',
+            clubId: 'cl30', color: '#ffffff', year: 2026,
+            coverUrl: '/cover-shrift-red-cardinal.jpg',
+            meetingDate: '2026-12-26', meetingTime: '13:00',
+            location: 'Soeklem',
+            price: '2 800 ₽',
+            registerUrl: 'https://t.me/shrift_admin',
+        },
+        {
             id: 'b_gromko_capek', title: 'Год садовода', author: 'Карел Чапек',
             clubId: 'cl28', color: '#f5a820', year: 2026,
             coverUrl: 'https://ir.ozone.ru/s3/multimedia-1-i/wc1000/7695994770.jpg',
@@ -765,6 +774,15 @@ const SEED = {
             coverUrl: 'https://ir.ozone.ru/s3/multimedia-1-m/wc1000/13384267150.jpg',
             meetingDate: '2026-10-08', meetingTime: '19:00',
             location: 'Investoro, Новинский бульвар, 31',
+        },
+        {
+            id: 'b_skolkovo_alumni_digital_culture',
+            title: 'Цифровая культура бизнеса. Как развивать компанию и команду в эпоху ИИ: система принципов, практик и инструментов',
+            author: 'Юрий Гизатуллин', clubId: 'cl11', color: '#666666', year: 2026,
+            coverUrl: 'https://ucare.timepad.ru/456201d3-11c5-46c6-ab74-c3b2b8e2f4aa/',
+            meetingDate: '2026-12-18', meetingTime: '19:00–22:00',
+            location: 'Пространство ОРМ, 1-я Брестская, 62',
+            registerUrl: 'https://migel-agency.timepad.ru/event/4343895/',
         },
         // Университет карьерного роста (ticker-only, hidden name)
         {
