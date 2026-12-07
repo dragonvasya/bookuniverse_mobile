@@ -158,6 +158,14 @@ const SEED = {
             price: '700 рублей',
             registerUrl: 'https://career-university.ru/reading_club#accord',
         },
+        {
+            id: 'b_career_hard_to_be_a_god', title: 'Трудно быть богом', author: 'Аркадий и Борис Стругацкие',
+            clubId: 'cl13', color: '#aa4466', year: 2026,
+            coverUrl: 'https://cdn.litres.ru/pub/c/cover/127578.jpg',
+            meetingDate: '2026-12-27', meetingTime: '12:00–14:00',
+            price: '700 рублей',
+            registerUrl: 'https://career-university.ru/reading_club',
+        },
 {
             id: 'b_chekhov_1', title: 'Одиссея', author: 'Гомер',
             clubId: 'cl32', color: '#888888', year: 2026,
