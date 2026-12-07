@@ -205,7 +205,7 @@ const SEED = {
         {
             id: 'b_alla_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl31', color: '#d8b98b', year: 2026,
-            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            coverUrl: '/cover-east-of-eden.jpg',
             meetingDate: '2026-12-06',
             location: 'Pronto, ул. Езника Кохбаци, 16',
             venueId: 'pronto_evn',
@@ -302,7 +302,7 @@ const SEED = {
         {
             id: 'b_almaty_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl33', color: '#e63946', year: 2026,
-            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            coverUrl: '/cover-east-of-eden.jpg',
             meetingDate: '2026-12-13',
             location: 'Алматы',
         },
@@ -874,7 +874,7 @@ const SEED = {
         {
             id: 'b_shalost_east_of_eden_november', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl16', color: '#d8bc98', year: 2026,
-            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            coverUrl: '/cover-east-of-eden.jpg',
             meetingDate: '2026-11-21', meetingTime: '13:00',
             location: 'Кафе «Санто Джованни», ул. Петровка, 34',
             venueId: 'santo_giovanni',
@@ -1005,7 +1005,7 @@ const SEED = {
         {
             id: 'b1022', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl16', color: '#d8bc98', year: 2026,
-            coverUrl: 'https://ir.ozone.ru/s3/multimedia-1-m/wc500/9141107602.jpg',
+            coverUrl: '/cover-east-of-eden.jpg',
             meetingDate: '2026-10-25',
             location: 'Москва',
         },
@@ -1164,7 +1164,7 @@ const SEED = {
         },
         {
             id: 'b92', title: 'К востоку от Эдема', author: 'Джон Стейнбек', clubId: 'cl13', color: '#aa4466', year: 2026,
-            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            coverUrl: '/cover-east-of-eden.jpg',
             meetingDate: '2026-04-12',
             meetingTime: '12:00–14:00',
             location: 'ресторан в центре Москвы',
@@ -1702,7 +1702,7 @@ const SEED = {
         {
             id: 'b_cherdak_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl19', color: '#f3b6c2', year: 2026,
-            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            coverUrl: '/cover-east-of-eden.jpg',
             meetingDate: '2026-11-29', meetingTime: '18:30',
             location: 'Chère Maman, Трубная ул., 26, корп. 1',
             venueId: 'chere_maman',
@@ -1769,7 +1769,7 @@ const SEED = {
         {
             id: 'b_lama_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl24', color: '#7ba7d4', year: 2026,
-            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            coverUrl: '/cover-east-of-eden.jpg',
             meetingDate: '2026-11-24', meetingTime: '20:00',
         },
         {
@@ -2536,7 +2536,7 @@ const SEED = {
         {
             id: 'b915', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl27', color: '#d4a853', year: 2026,
-            coverUrl: 'https://ir.ozone.ru/s3/multimedia-8/6666103664.jpg',
+            coverUrl: '/cover-east-of-eden.jpg',
         },
         {
             id: 'b916', title: 'Искупление', author: 'Элис Макдермотт',
@@ -3025,11 +3025,12 @@ function applyMigrations(db) {
     }
     // Sync any new books from SEED that are missing from cached DB
     SEED.books.forEach(seedBook => {
-        if (!db.books.find(b => b.id === seedBook.id)) {
+        const existing = db.books.find(b => b.id === seedBook.id && b.clubId === seedBook.clubId)
+            ?? db.books.find(b => b.id === seedBook.id);
+        if (!existing) {
             db.books.push({ ...seedBook });
         } else {
             // Also update fields that may have changed
-            const existing = db.books.find(b => b.id === seedBook.id);
             if (seedBook.coverUrl) existing.coverUrl = seedBook.coverUrl;
             if (seedBook.isNobel !== undefined) existing.isNobel = seedBook.isNobel;
             if (seedBook.isBestOfClub !== undefined) existing.isBestOfClub = seedBook.isBestOfClub;

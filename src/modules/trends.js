@@ -7,28 +7,52 @@ const DATE_LABEL = new Intl.DateTimeFormat('ru-RU', {
 });
 const DAY_FORMS = ['день', 'дня', 'дней'];
 
-export function initTrends() {
-    const container = document.getElementById('trends-content');
-    if (!container) return;
-    const db = getDB();
+const TRENDS = [
+    {
+        title: 'К востоку от Эдема',
+        author: 'Джон Стейнбек',
+        from: '2026-11-01',
+        to: '2026-12-31',
+        period: 'ноябрь и декабрь 2026 года',
+        context: `<section class="m-trend-context">
+            <h3>Что могло усилить интерес</h3>
+            <dl>
+                <div><dt>Новая экранизация</dt><dd>Осенью 2026 года вышел сериал Netflix. Экранизация могла напомнить читателям о романе. <a href="https://about.netflix.com/en/news/east-of-eden-adaptation-john-steinbeck-novel" target="_blank" rel="noopener noreferrer">О сериале <span aria-hidden="true">↗</span></a></dd></div>
+                <div><dt>Темы для клубного разговора</dt><dd>Семейные сценарии, соперничество братьев и свобода выбора дают разные точки входа в разговор. Семейные сценарии появились и в анонсе «Ламы». <a href="https://t.me/lamabookclub/3548" target="_blank" rel="noopener noreferrer">Анонс «Ламы» <span aria-hidden="true">↗</span></a></dd></div>
+            </dl>
+        </section>`,
+    },
+    {
+        title: 'Анна Каренина',
+        author: 'Лев Толстой',
+        from: '2026-12-01',
+        to: '2026-12-31',
+        period: 'декабрь 2026 года',
+        strength: 'Слабый тренд',
+        note: 'Два близких по дате анонса разных московских клубов дают предварительный сигнал.',
+    },
+];
+
+function renderTrend(db, trend) {
+    const titleKey = normalizeTitle(trend.title);
     const meetings = db.books
-        .filter(book => normalizeTitle(book.title) === 'к востоку от эдема' && /^2026-(11|12)-\d{2}$/.test(book.meetingDate || ''))
+        .filter(book => !book.statsOnly && normalizeTitle(book.title) === titleKey)
         .map(book => {
+            const dateKey = book.meetingDate?.split(' ')[0];
             const club = db.clubs.find(item => item.id === book.clubId);
             const city = db.cities.find(item => item.id === club?.cityId);
-            const date = Date.parse(`${book.meetingDate}T00:00:00Z`);
-            return { book, club, city, date };
+            return { book, club, city, dateKey, date: Date.parse(`${dateKey}T00:00:00Z`) };
         })
-        .filter(({ club, date }) => club && Number.isFinite(date))
+        .filter(({ club, dateKey, date }) => club && Number.isFinite(date) && dateKey >= trend.from && dateKey <= trend.to)
         .sort((a, b) => a.date - b.date);
 
     if (meetings.length === 0) {
-        container.textContent = 'В этом периоде пока нет встреч по роману.';
-        return;
+        return '<p>В этом периоде пока нет встреч по роману.</p>';
     }
 
     const first = meetings[0];
     const last = meetings[meetings.length - 1];
+    const cover = meetings.find(({ book }) => book.coverUrl && !book.coverUrl.startsWith('data:'))?.book.coverUrl;
     const span = (last.date - first.date) / DAY_MS;
     const cities = new Set(meetings.map(({ city }) => city?.name).filter(Boolean)).size;
     const now = new Date();
@@ -44,10 +68,10 @@ export function initTrends() {
         </li>`;
     }).join('');
 
-    const rows = meetings.map(({ book, club, city, date }) => {
+    const rows = meetings.map(({ book, club, city, date, dateKey }) => {
         const upcoming = date >= today;
         return `<li class="m-trend-meeting${upcoming ? ' is-upcoming' : ''}">
-            <time datetime="${book.meetingDate}">${DATE_LABEL.format(date)}</time>
+            <time datetime="${dateKey}">${DATE_LABEL.format(date)}</time>
             <div>
                 <strong>${escapeHtml(club.name)}</strong>
                 <span>${escapeHtml(city?.name)}${book.meetingTime ? ` · ${escapeHtml(book.meetingTime)}` : ''}</span>
@@ -56,12 +80,16 @@ export function initTrends() {
         </li>`;
     }).join('');
 
-    container.innerHTML = `
+    return `
         <article class="m-trend-card">
             <header class="m-trend-intro">
-                <p>Джон Стейнбек</p>
-                <h3>К востоку от Эдема</h3>
-                <span>${DATE_LABEL.format(first.date)} — ${DATE_LABEL.format(last.date)}, 2026</span>
+                <div>
+                    <p>${escapeHtml(trend.author)}</p>
+                    <h3>${escapeHtml(trend.title)}</h3>
+                    <span>${DATE_LABEL.format(first.date)} — ${DATE_LABEL.format(last.date)} · ${last.dateKey.slice(0, 4)}</span>
+                    ${trend.strength ? `<strong class="m-trend-strength">${escapeHtml(trend.strength)}</strong>` : ''}
+                </div>
+                ${cover ? `<img class="m-trend-cover" src="${escapeHtml(cover)}" alt="Обложка книги «${escapeHtml(trend.title)}»" referrerpolicy="no-referrer">` : ''}
             </header>
             <dl class="m-trend-metrics">
                 <div><dt>${pluralize(meetings.length, ['встреча', 'встречи', 'встреч'])}</dt><dd>${meetings.length}</dd></div>
@@ -73,13 +101,35 @@ export function initTrends() {
                 <ol class="m-trend-gap-bar">${intervals}</ol>
             </section>` : ''}
             <ol class="m-trend-timeline" aria-label="Календарь обсуждений">${rows}</ol>
-            <p class="m-trend-caption">По встречам в базе за ноябрь и декабрь 2026 года. Интервалы рассчитаны по календарным датам обсуждений.</p>
+            ${trend.note ? `<p class="m-trend-note">${escapeHtml(trend.note)}</p>` : ''}
+            <p class="m-trend-caption">По встречам в базе за ${escapeHtml(trend.period)}. Интервалы рассчитаны по календарным датам обсуждений.</p>
         </article>
-        <section class="m-trend-context">
-            <h3>Что могло усилить интерес</h3>
-            <dl>
-                <div><dt>Новая экранизация</dt><dd>Осенью 2026 года вышел сериал Netflix. Экранизация могла напомнить читателям о романе. <a href="https://about.netflix.com/en/news/east-of-eden-adaptation-john-steinbeck-novel" target="_blank" rel="noopener noreferrer">О сериале <span aria-hidden="true">↗</span></a></dd></div>
-                <div><dt>Темы для клубного разговора</dt><dd>Семейные сценарии, соперничество братьев и свобода выбора дают разные точки входа в разговор. Семейные сценарии появились и в анонсе «Ламы». <a href="https://t.me/lamabookclub/3548" target="_blank" rel="noopener noreferrer">Анонс «Ламы» <span aria-hidden="true">↗</span></a></dd></div>
-            </dl>
-        </section>`;
+        ${trend.context || ''}`;
+}
+
+export function initTrends() {
+    const container = document.getElementById('trends-content');
+    if (!container) return;
+    const db = getDB();
+    const options = TRENDS.map((trend, index) =>
+        `<button type="button" data-trend="${index}" aria-pressed="${index === 0}" aria-controls="trend-view">${escapeHtml(trend.title)}</button>`
+    ).join('');
+    container.innerHTML = `
+        <div class="m-trend-choices" role="group" aria-label="Выбор романа">${options}</div>
+        <div class="m-trend-view" id="trend-view"></div>`;
+
+    const view = container.querySelector('#trend-view');
+    const buttons = container.querySelectorAll('[data-trend]');
+    function selectTrend(index) {
+        view.innerHTML = renderTrend(db, TRENDS[index]);
+        buttons.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.trend) === index)));
+        const image = view.querySelector('.m-trend-cover');
+        image?.addEventListener('error', () => image.remove(), { once: true });
+    }
+
+    container.addEventListener('click', event => {
+        const button = event.target.closest('[data-trend]');
+        if (button?.getAttribute('aria-pressed') === 'false') selectTrend(Number(button.dataset.trend));
+    });
+    selectTrend(0);
 }

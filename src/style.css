@@ -179,16 +179,32 @@ html, body {
 
 /* Trends */
 .m-trends-content { padding: 16px; display: grid; gap: 16px; }
+.m-trend-view { display: grid; gap: 16px; min-width: 0; }
+.m-trend-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.m-trend-choices button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text2);
+  font: inherit;
+  font-size: 12px;
+  padding: 8px 11px;
+  cursor: pointer;
+}
+.m-trend-choices button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent3); }
 .m-trend-card, .m-trend-context {
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: var(--radius);
   padding: clamp(12px, 4vw, 20px);
 }
-.m-trend-intro { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.m-trend-intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .m-trend-intro p { color: var(--accent); font-size: 12px; font-weight: 650; margin: 0 0 6px; }
 .m-trend-intro h3 { font-size: clamp(25px, 7vw, 36px); line-height: 1.05; margin: 0 0 8px; }
 .m-trend-intro span, .m-trend-caption { color: var(--text2); font-size: 12px; }
+.m-trend-cover { display: block; width: clamp(45px, 16vw, 65px); height: auto; border-radius: 4px; }
+.m-trend-strength { display: block; margin-top: 6px; color: var(--accent3); font-size: 11px; }
+.m-trend-note { margin: 8px 0 0; color: var(--text); font-size: 12px; line-height: 1.4; }
 .m-trend-metrics { display: grid; grid-template-columns: 1fr 1fr 1.65fr; gap: 6px; margin: 12px 0 18px; }
 .m-trend-metrics div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 9px; background: var(--surface2); border-radius: 8px; }
 .m-trend-metrics dd { margin: 0; color: var(--accent3); font-size: 27px; font-weight: 750; line-height: 1.2; font-variant-numeric: tabular-nums; }
