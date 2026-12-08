@@ -37,19 +37,79 @@ const TRENDS = [
             </dl>
         </section>`,
     },
+    {
+        title: 'Трудно быть богом',
+        author: 'Аркадий и Борис Стругацкие',
+        from: '2026-09-03',
+        to: '2026-12-31',
+        expected: true,
+        additionalMeetings: [
+            {
+                clubName: 'Литературный клуб «БеседКа»',
+                cityName: 'Йошкар-Ола',
+                dateKey: '2026-10-24',
+                meetingTime: '12:00',
+                location: 'Национальная библиотека имени С. Г. Чавайна',
+                sourceUrl: 'https://nbmariel.ru/literaturnyj-klub-besedka-bratya-strugaczkie-trudno-byt-bogom-2/',
+            },
+            {
+                clubName: 'UNryal Readers',
+                cityName: 'Москва',
+                dateKey: '2026-11-25',
+                sourceUrl: 'https://www.korpandco.ru/article/299802',
+            },
+            {
+                clubName: 'Библиоклуб 217',
+                cityName: 'Москва',
+                dateKey: '2026-11-26',
+                meetingTime: '19:00',
+                location: 'Библиотека № 217, ул. Довженко, 6',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://gudeli.ru/moscow/events/trudno-byt-bogom-m-72/',
+            },
+            {
+                clubName: 'Книжный клуб «Повелитель книг»',
+                cityName: 'Уфа',
+                dateKey: '2026-12-14',
+                meetingTime: '19:00',
+                location: '«Квартирник», ул. Пушкина, 40, 3-й этаж',
+                sourceUrl: 'https://t.me/ufa_bookclub/476',
+                registerUrl: 'https://t.me/pe_peppery',
+            },
+        ],
+        context: `<section class="m-trend-context">
+            <h4>Драйверы</h4>
+            <dl>
+                <div><dt>Новая экранизация</dt><dd>Сериал вышел 3 сентября на Wink, а 7 декабря начался показ на НТВ. Телепремьера может привести к новым обсуждениям повести. <a href="https://wink.ru/series/trudno-byt-bogom-year-2026" target="_blank" rel="noopener noreferrer">Wink <span aria-hidden="true">↗</span></a> · <a href="https://www.ntv.ru/novosti/3025158" target="_blank" rel="noopener noreferrer">НТВ <span aria-hidden="true">↗</span></a></dd></div>
+                <div><dt>Книга и сериал</dt><dd>В UNryal Readers сравнивали повесть с новой экранизацией. На 4 декабря в программе non/fictio№27 стояла дискуссия АСТ о переносе повести на экран. <a href="https://moscowbookfair.ru/programma-nonfiction27/?zoneID=2103" target="_blank" rel="noopener noreferrer">Программа ярмарки <span aria-hidden="true">↗</span></a></dd></div>
+            </dl>
+        </section>`,
+    },
 ];
 
 function getTrendMeetings(db, trend) {
     const titleKey = normalizeTitle(trend.title);
-    return db.books
+    const catalogMeetings = db.books
         .filter(book => !book.statsOnly && !book.eventOnly && normalizeTitle(book.title) === titleKey)
         .map(book => {
-            const dateKey = book.meetingDate?.split(' ')[0];
             const club = db.clubs.find(item => item.id === book.clubId);
             const city = db.cities.find(item => item.id === club?.cityId);
-            return { book, club, city, dateKey, date: Date.parse(`${dateKey}T00:00:00Z`) };
-        })
-        .filter(({ club, dateKey, date }) => club && Number.isFinite(date) && dateKey >= trend.from && dateKey <= trend.to)
+            return {
+                book,
+                clubName: club?.name,
+                cityName: city?.name,
+                dateKey: book.meetingDate?.split(' ')[0],
+                meetingTime: book.meetingTime,
+                location: trend.expected ? book.location : '',
+                registerUrl: trend.expected ? book.registerUrl : '',
+            };
+        });
+    const additionalMeetings = (trend.additionalMeetings || []).filter(meeting =>
+        !catalogMeetings.some(({ clubName, dateKey }) => clubName === meeting.clubName && dateKey === meeting.dateKey));
+
+    return [...catalogMeetings, ...additionalMeetings]
+        .map(meeting => ({ ...meeting, date: Date.parse(`${meeting.dateKey}T00:00:00Z`) }))
+        .filter(({ clubName, dateKey, date }) => clubName && Number.isFinite(date) && dateKey >= trend.from && dateKey <= trend.to)
         .sort((a, b) => a.date - b.date);
 }
 
@@ -67,8 +127,9 @@ function formatTrendPeriod(start, end) {
 
 function renderTrend(trend, meetings, today) {
     const period = formatTrendPeriod(meetings[0]?.dateKey ?? trend.from, meetings.at(-1)?.dateKey ?? trend.to);
-    const cover = meetings.find(({ book }) => book.coverUrl && !book.coverUrl.startsWith('data:'))?.book.coverUrl;
+    const cover = meetings.find(({ book }) => book?.coverUrl && !book.coverUrl.startsWith('data:'))?.book.coverUrl;
     const title = escapeHtml(trend.title);
+    const strength = trend.expected ? 'Ожидаемый тренд' : trend.strength;
     const meetingUnit = pluralize(meetings.length, MEETING_FORMS);
     const gaps = meetings.slice(1).map((meeting, index) => {
         const previous = meetings[index];
@@ -85,7 +146,8 @@ function renderTrend(trend, meetings, today) {
         summary += ` за ${span} ${pluralize(span, DAY_FORMS)}`;
         if (shortest !== longest) {
             const longestUnit = pluralize(longest, ['дня', 'дней', 'дней']);
-            summary += `. Между встречами прошло от ${shortest} до ${longest} ${longestUnit}.`;
+            const intervalIntro = trend.expected ? 'Между встречами по календарю —' : 'Между встречами прошло';
+            summary += `. ${intervalIntro} от ${shortest} до ${longest} ${longestUnit}.`;
         }
     }
 
@@ -94,15 +156,21 @@ function renderTrend(trend, meetings, today) {
         return `<li class="m-trend-gap" style="--days: ${Math.max(1, days)}" aria-label="${label}" title="${label}">${days}</li>`;
     }).join('');
 
-    const rows = meetings.map(({ book, club, city, date, dateKey }) => {
+    const rows = meetings.map(({ clubName, cityName, date, dateKey, meetingTime, location, pastStatus, sourceUrl, registerUrl }) => {
         const upcoming = date >= today;
+        const links = [
+            sourceUrl && `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Источник</a>`,
+            upcoming && registerUrl && `<a href="${escapeHtml(registerUrl)}" target="_blank" rel="noopener noreferrer">Записаться</a>`,
+        ].filter(Boolean).join('');
         return `<li class="m-trend-meeting${upcoming ? ' is-upcoming' : ''}">
-            <strong>${escapeHtml(club.name)}</strong>
+            <strong>${escapeHtml(clubName)}</strong>
             <div class="m-trend-meeting-meta">
                 <time datetime="${dateKey}">${DATE_LABEL.format(date)}</time>
-                <span class="m-trend-status">${upcoming ? 'Предстоит' : 'Прошла'}</span>
+                <span class="m-trend-status">${upcoming ? 'Предстоит' : escapeHtml(pastStatus || 'Прошла')}</span>
             </div>
-            <span>${[city?.name, book.meetingTime].filter(Boolean).map(escapeHtml).join(' · ')}</span>
+            <span>${[cityName, meetingTime].filter(Boolean).map(escapeHtml).join(' · ')}</span>
+            ${location ? `<span>${escapeHtml(location)}</span>` : ''}
+            ${links ? `<div class="m-trend-meeting-links">${links}</div>` : ''}
         </li>`;
     }).join('');
 
@@ -116,7 +184,7 @@ function renderTrend(trend, meetings, today) {
             <h3>${title}</h3>
             <p class="m-trend-period">${period}</p>
             <p class="m-trend-summary">${summary}</p>
-            ${trend.strength ? `<strong class="m-trend-strength">${escapeHtml(trend.strength)}</strong>` : ''}
+            ${strength ? `<strong class="m-trend-strength">${escapeHtml(strength)}</strong>` : ''}
             ${rows ? `<details class="m-trend-clubs">
                 <summary>Клубы и даты <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
                 <ol class="m-trend-timeline" aria-label="Календарь обсуждений">${rows}</ol>
@@ -138,7 +206,9 @@ export function initTrends() {
     const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     container.innerHTML = TRENDS.map(trend => {
         const meetings = getTrendMeetings(db, trend);
-        meetings.forEach(({ book }) => trendingBooks.add(book));
+        for (const { book } of meetings) {
+            if (book) trendingBooks.add(book);
+        }
         return renderTrend(trend, meetings, today);
     }).join('');
     container.querySelectorAll('.m-trend-cover').forEach(image => {
