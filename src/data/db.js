@@ -546,6 +546,15 @@ const SEED = {
             location: 'Библиотека 16, Новоспасский пер., 5',
             registerUrl: 'https://booksevents.ru/',
         },
+        {
+            id: 'b_book_events_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
+            clubId: 'cl23', color: '#f5a2b3', year: 2027,
+            coverUrl: '/cover-east-of-eden.jpg',
+            meetingDate: '2027-01-17', meetingTime: '12:00',
+            location: 'Библиотека № 16 на Таганке, Новоспасский пер., 5',
+            venueId: 'lib16',
+            registerUrl: 'https://booksevents.ru/#schedule',
+        },
         // SOK real books with cover images
         {
             id: 'b1', title: 'Граф Монте-Кристо. Том 1', author: 'А. Дюма', clubId: 'cl1', color: '#8B0000', year: 2025,
@@ -3056,11 +3065,12 @@ function applyMigrations(db) {
         for (let i = 400; i <= 492; i++) {
             allowedCl23Ids.add('b' + i);
         }
-        // Also allow new 2026 Book Events
+        // Also allow scheduled Book Events
         [
             'b826', 'b827', 'b828', 'b829', 'b830', 'b831', 'b832',
             'b961', 'b962', 'b963', 'b1005', 'b1006', 'b1007',
             'b_book_events_magic_mountain', 'b_book_events_nechistaya_sila',
+            'b_book_events_east_of_eden',
         ].forEach(id => allowedCl23Ids.add(id));
         db.books = db.books.filter(book => {
             if (book.clubId === 'cl23') {
