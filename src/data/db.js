@@ -1418,6 +1418,13 @@ const SEED = {
             coverUrl: 'https://cdn2.azon.market/r/74x74/catalog/supplier29/836/16362fe3b0c7ecca0dce8363c659c834.webp',
             meetingDate: '2026-11-29', meetingTime: '13:00', location: 'Онлайн, Zoom',
         },
+        {
+            id: 'b_vlasenko_dirleiv', title: 'Дирлейв', author: 'Фрида Исберг',
+            clubId: 'cl21', color: '#cc88ff', year: 2026,
+            coverUrl: 'https://polyandria.ru/upload/iblock/3bb/hpz31xgywab6ukvkbn1hz9b8ik2d3l9d/Dirlejv_Cover_.jpg',
+            meetingDate: '2026-12-26', meetingTime: '13:00 МСК', location: 'Онлайн, Zoom',
+            registerUrl: 'https://bio.site/knigagid.club',
+        },
         { id: 'b816', title: 'Когда заходит солнце. Семейство Томаса Манна в Санари', author: 'Флориан Иллиес', clubId: 'cl21', color: '#cc88ff', year: 2026 },
         { id: 'b817', title: 'Dendrarium. Пять садов заключённого Дягтерева', author: '', clubId: 'cl21', color: '#cc88ff', year: 2026 },
         { id: 'b818', title: 'Луч', author: 'Даниил Туровский', clubId: 'cl21', color: '#cc88ff', year: 2026,
