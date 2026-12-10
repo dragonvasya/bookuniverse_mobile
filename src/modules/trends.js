@@ -5,7 +5,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_LABEL = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric', month: 'short', timeZone: 'UTC',
 });
-const PREMIERE_DATE_LABEL = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'UTC' });
+const LONG_DATE_LABEL = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'UTC' });
 const MONTH_LABEL = new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: 'UTC' });
 const DAY_FORMS = ['день', 'дня', 'дней'];
 const MEETING_FORMS = ['встреча', 'встречи', 'встреч'];
@@ -166,7 +166,7 @@ const TRENDS = [
     },
 ];
 
-function getTrendMeetings(db, trend) {
+function getTrendEvents(db, trend) {
     const titleKey = normalizeTitle(trend.title);
     const from = trend.premiere?.date ?? trend.from;
     const clubIdsByName = new Map(db.clubs.map(club => [normalizeTitle(club.name), club.id]));
@@ -282,7 +282,7 @@ function renderGrowthChart(trend, meetings, today) {
 function renderDrivers({ premiere, drivers }) {
     const premiereDriver = premiere ? `<div>
         <dt>${escapeHtml(premiere.label)}</dt>
-        <dd><time datetime="${escapeHtml(premiere.date)}">${PREMIERE_DATE_LABEL.format(new Date(premiere.date))}</time>${premiere.description ? ` ${escapeHtml(premiere.description)}` : ''}</dd>
+        <dd><time datetime="${escapeHtml(premiere.date)}">${LONG_DATE_LABEL.format(new Date(premiere.date))}</time>${premiere.description ? ` ${escapeHtml(premiere.description)}` : ''}</dd>
     </div>` : '';
     const topics = drivers.map(([label, description]) =>
         `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(description)}</dd></div>`).join('');
@@ -293,12 +293,16 @@ function renderDrivers({ premiere, drivers }) {
     </section>`;
 }
 
-function renderTrend(trend, meetings, today, fallbackCover) {
+function renderTrend(trend, events, today, fallbackCover) {
+    const isReadingStart = ({ book }) => book?.genreRibbon === 'Начало чтения';
+    const meetings = events.filter(event => !isReadingStart(event));
+    const upcomingReadings = events.filter(event => event.date >= today && isReadingStart(event));
     const from = trend.premiere?.date ?? trend.from;
     const period = formatTrendPeriod(meetings[0]?.dateKey ?? from, meetings.at(-1)?.dateKey ?? from);
     const cover = meetings.find(({ book }) => book?.coverUrl && !book.coverUrl.startsWith('data:'))?.book.coverUrl ?? fallbackCover;
     const title = escapeHtml(trend.title);
-    const isRising = meetings.at(-1)?.date >= today;
+    const hasUpcomingMeetings = meetings.at(-1)?.date >= today;
+    const isRising = hasUpcomingMeetings || upcomingReadings.length > 0;
     const status = isRising ? 'Восходящий тренд' : 'Прошедший тренд';
     const meetingUnit = pluralize(meetings.length, MEETING_FORMS);
     const gaps = meetings.slice(1).map((meeting, index) => {
@@ -316,7 +320,7 @@ function renderTrend(trend, meetings, today, fallbackCover) {
         summary += ` за ${span} ${pluralize(span, DAY_FORMS)}`;
         if (shortest !== longest) {
             const longestUnit = pluralize(longest, ['дня', 'дней', 'дней']);
-            const intervalIntro = isRising ? 'Между встречами по календарю' : 'Между встречами прошло';
+            const intervalIntro = hasUpcomingMeetings ? 'Между встречами по календарю' : 'Между встречами прошло';
             summary += `. ${intervalIntro} от ${shortest} до ${longest} ${longestUnit}.`;
         }
     }
@@ -344,6 +348,13 @@ function renderTrend(trend, meetings, today, fallbackCover) {
         </li>`;
     }).join('');
 
+    const readingRows = upcomingReadings.map(({ clubName, date, dateKey, registerUrl }) => `
+        <li class="m-trend-meeting">
+            <strong>${escapeHtml(clubName)}</strong>
+            <time datetime="${dateKey}">${LONG_DATE_LABEL.format(date)}</time>
+            ${registerUrl ? `<div class="m-trend-meeting-links"><a href="${escapeHtml(registerUrl)}" target="_blank" rel="noopener noreferrer">Вступить в клуб</a></div>` : ''}
+        </li>`).join('');
+
     return `
         <article class="m-trend-book">
             <header class="m-trend-heading">
@@ -359,6 +370,10 @@ function renderTrend(trend, meetings, today, fallbackCover) {
                 </div>
             </header>
             ${renderGrowthChart(trend, meetings, today)}
+            ${readingRows ? `<section class="m-trend-readings">
+                <h4>Предстоящее чтение</h4>
+                <ul class="m-trend-timeline">${readingRows}</ul>
+            </section>` : ''}
             <p class="m-trend-summary">${summary}</p>
             ${rows ? `<details class="m-trend-clubs">
                 <summary>Клубы и даты <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
@@ -380,14 +395,14 @@ export function initTrends() {
     const now = new Date();
     const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     container.innerHTML = TRENDS.map(trend => {
-        const meetings = getTrendMeetings(db, trend);
-        for (const { book } of meetings) {
+        const events = getTrendEvents(db, trend);
+        for (const { book } of events) {
             if (book) trendingBooks.add(book);
         }
         const titleKey = normalizeTitle(trend.title);
         const fallbackCover = db.books.find(book => normalizeTitle(book.title) === titleKey &&
             book.coverUrl && !book.coverUrl.startsWith('data:'))?.coverUrl;
-        return renderTrend(trend, meetings, today, fallbackCover);
+        return renderTrend(trend, events, today, fallbackCover);
     }).join('');
     container.querySelectorAll('.m-trend-cover').forEach(image => {
         image.addEventListener('error', () => image.remove(), { once: true });

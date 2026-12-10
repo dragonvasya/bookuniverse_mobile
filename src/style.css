@@ -272,6 +272,12 @@ html, body {
 }
 .m-trend-clubs summary::-webkit-details-marker { display: none; }
 .m-trend-clubs[open] summary i { transform: rotate(180deg); }
+.m-trend-readings {
+  margin-top: 12px;
+  padding: 10px 11px 4px;
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+}
 .m-trend-intervals, .m-trend-context { margin-top: 12px; }
 .m-trend-book h4 { font-size: 12px; margin: 0 0 6px; }
 .m-trend-gap-bar { display: flex; gap: 3px; list-style: none; }

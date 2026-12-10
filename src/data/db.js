@@ -924,6 +924,30 @@ const SEED = {
             meetingDate: '2026-12-12',
             registerUrl: 'https://online.synchronize.ru/literature/literaryclub',
         },
+        {
+            id: 'b_synchro_karamazov', title: 'Братья Карамазовы', author: 'Ф.М. Достоевский',
+            clubId: 'cl15', color: '#2244aa', year: 2027,
+            coverUrl: '/cover-karamazov.jpg',
+            meetingDate: '2027-02-01',
+            genreRibbon: 'Начало чтения',
+            registerUrl: 'https://online.synchronize.ru/literature/literaryclub',
+        },
+        {
+            id: 'b_synchro_hundred_years', title: 'Сто лет одиночества', author: 'Габриэль Гарсиа Маркес',
+            clubId: 'cl15', color: '#55aacc', year: 2027,
+            coverUrl: '/cover-100-years.jpg',
+            meetingDate: '2027-03-01',
+            genreRibbon: 'Начало чтения',
+            registerUrl: 'https://online.synchronize.ru/literature/literaryclub',
+        },
+        {
+            id: 'b_synchro_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
+            clubId: 'cl15', color: '#33ffaa', year: 2027,
+            coverUrl: '/cover-east-of-eden.jpg',
+            meetingDate: '2027-04-01',
+            genreRibbon: 'Начало чтения',
+            registerUrl: 'https://online.synchronize.ru/literature/literaryclub',
+        },
         // Шалость удалась (Москва)
         {
             id: 'b_shalost_east_of_eden_november', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
