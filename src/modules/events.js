@@ -279,17 +279,13 @@ export function initEvents(trendingBooks, openTrends) {
     }
 
     // Populate city filter
-    const cities = new Map();
-    allEvents.forEach(book => {
-        const club = db.clubs.find(c => c.id === book.clubId);
-        if (club) {
-            const city = db.cities.find(c => c.id === club.cityId);
-            if (city && !cities.has(city.id)) cities.set(city.id, city.name);
-        }
-    });
-    cities.forEach((name, id) => {
+    const clubsById = new Map(db.clubs.map(club => [club.id, club]));
+    const citiesById = new Map(db.cities.map(city => [city.id, city]));
+    const getCity = book => citiesById.get(clubsById.get(book.clubId)?.cityId);
+    const cityNames = new Set(allEvents.map(book => getCity(book)?.name).filter(Boolean));
+    cityNames.forEach(name => {
         const opt = document.createElement('option');
-        opt.value = id;
+        opt.value = name;
         opt.textContent = name;
         citySelect.appendChild(opt);
     });
@@ -302,11 +298,11 @@ export function initEvents(trendingBooks, openTrends) {
         return `${y}-${m}-${d}`;
     }
 
-    function getEventDates(cityId) {
+    function getEventDates(cityName) {
         const map = new Map();
         allEvents.forEach(book => {
-            const club = db.clubs.find(c => c.id === book.clubId);
-            if (cityId && (!club || club.cityId !== cityId)) return;
+            if (cityName && getCity(book)?.name !== cityName) return;
+            const club = clubsById.get(book.clubId);
             const dateStr = (book.meetingDate || '').trim().split(' ')[0];
             if (!dateStr) return;
             if (!map.has(dateStr)) map.set(dateStr, []);
@@ -369,13 +365,10 @@ export function initEvents(trendingBooks, openTrends) {
 
     // Render function
     function render() {
-        const selCity = citySelect.value;
+        const selectedCity = citySelect.value;
 
         const filtered = allEvents.filter(book => {
-            const club = db.clubs.find(c => c.id === book.clubId);
-            if (selCity) {
-                if (!club || club.cityId !== selCity) return false;
-            }
+            if (selectedCity && getCity(book)?.name !== selectedCity) return false;
             if (selectedDateRange.length > 0) {
                 const bookDate = parseDate(book.meetingDate);
                 if (!bookDate) return false;
@@ -399,8 +392,8 @@ export function initEvents(trendingBooks, openTrends) {
         }
 
         filtered.forEach(book => {
-            const club = db.clubs.find(c => c.id === book.clubId);
-            const city = club ? db.cities.find(c => c.id === club.cityId) : null;
+            const club = clubsById.get(book.clubId);
+            const city = getCity(book);
             listEl.appendChild(buildCard(book, club, city, trendingBooks.has(book)));
         });
     }
