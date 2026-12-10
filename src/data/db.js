@@ -929,7 +929,7 @@ const SEED = {
             clubId: 'cl15', color: '#2244aa', year: 2027,
             coverUrl: '/cover-karamazov.jpg',
             meetingDate: '2027-02-01',
-            genreRibbon: 'Начало чтения',
+            genreRibbon: null,
             registerUrl: 'https://online.synchronize.ru/literature/literaryclub',
         },
         {
@@ -937,7 +937,7 @@ const SEED = {
             clubId: 'cl15', color: '#55aacc', year: 2027,
             coverUrl: '/cover-100-years.jpg',
             meetingDate: '2027-03-01',
-            genreRibbon: 'Начало чтения',
+            genreRibbon: null,
             registerUrl: 'https://online.synchronize.ru/literature/literaryclub',
         },
         {
@@ -945,7 +945,7 @@ const SEED = {
             clubId: 'cl15', color: '#33ffaa', year: 2027,
             coverUrl: '/cover-east-of-eden.jpg',
             meetingDate: '2027-04-01',
-            genreRibbon: 'Начало чтения',
+            genreRibbon: null,
             registerUrl: 'https://online.synchronize.ru/literature/literaryclub',
         },
         // Шалость удалась (Москва)
@@ -3202,7 +3202,7 @@ function applyMigrations(db) {
             if (seedBook.venueId) existing.venueId = seedBook.venueId;
             if (seedBook.host) existing.host = seedBook.host;
             if (seedBook.selectedDate) existing.selectedDate = seedBook.selectedDate;
-            if (seedBook.genreRibbon) existing.genreRibbon = seedBook.genreRibbon;
+            if (seedBook.genreRibbon !== undefined) existing.genreRibbon = seedBook.genreRibbon;
             if (seedBook.eventOnly !== undefined) existing.eventOnly = seedBook.eventOnly;
             if (seedBook.eventIcon) existing.eventIcon = seedBook.eventIcon;
             if (seedBook.price) existing.price = seedBook.price;

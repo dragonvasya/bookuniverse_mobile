@@ -15,6 +15,7 @@ const TRENDS = [
     {
         title: 'К востоку от Эдема',
         author: 'Джон Стейнбек',
+        readingStartIds: ['b_synchro_east_of_eden'],
         premiere: {
             date: '2026-10-01',
             label: 'Премьера сериала на Netflix',
@@ -294,7 +295,7 @@ function renderDrivers({ premiere, drivers }) {
 }
 
 function renderTrend(trend, events, today, fallbackCover) {
-    const isReadingStart = ({ book }) => book?.genreRibbon === 'Начало чтения';
+    const isReadingStart = ({ book }) => trend.readingStartIds?.includes(book?.id);
     const meetings = events.filter(event => !isReadingStart(event));
     const upcomingReadings = events.filter(event => event.date >= today && isReadingStart(event));
     const from = trend.premiere?.date ?? trend.from;
