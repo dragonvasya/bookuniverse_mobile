@@ -5,6 +5,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_LABEL = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric', month: 'short', timeZone: 'UTC',
 });
+const PREMIERE_DATE_LABEL = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'UTC' });
 const MONTH_LABEL = new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: 'UTC' });
 const DAY_FORMS = ['день', 'дня', 'дней'];
 const MEETING_FORMS = ['встреча', 'встречи', 'встреч'];
@@ -16,33 +17,27 @@ const TRENDS = [
         author: 'Джон Стейнбек',
         premiere: {
             date: '2026-10-01',
-            label: 'Премьера на Netflix',
+            label: 'Премьера сериала на Netflix',
             url: 'https://media.netflix.com/en/only-on-netflix/81611854',
         },
-        context: `<section class="m-trend-context">
-            <h4>Драйверы</h4>
-            <dl>
-                <div><dt>Семейные конфликты</dt><dd>Соперничество братьев и конфликты, которые повторяются из поколения в поколение, дают повод поговорить о свободе выбора.</dd></div>
-            </dl>
-        </section>`,
+        drivers: [
+            ['Семейные конфликты', 'Соперничество братьев и конфликты, которые повторяются из поколения в поколение, дают повод поговорить о свободе выбора.'],
+        ],
     },
     {
         title: 'Анна Каренина',
         author: 'Лев Толстой',
         from: '2026-10-01',
-        context: `<section class="m-trend-context">
-            <h4>Драйверы</h4>
-            <dl>
-                <div><dt>Семья и общество</dt><dd>Роман даёт повод обсудить, как семейные обязанности и общественные ожидания влияют на выбор героев.</dd></div>
-            </dl>
-        </section>`,
+        drivers: [
+            ['Семья и общество', 'Роман даёт повод обсудить, как семейные обязанности и общественные ожидания влияют на выбор героев.'],
+        ],
     },
     {
         title: 'Трудно быть богом',
         author: 'Аркадий и Борис Стругацкие',
         premiere: {
             date: '2026-09-03',
-            label: 'Премьера на Wink',
+            label: 'Премьера сериала на Wink',
             url: 'https://wink.ru/blog/grafik-premery-trudno-byt-bogom-2026-kogda-vyydut-vse-serii',
         },
         additionalMeetings: [
@@ -79,20 +74,18 @@ const TRENDS = [
                 registerUrl: 'https://t.me/pe_peppery',
             },
         ],
-        context: `<section class="m-trend-context">
-            <h4>Драйверы</h4>
-            <dl>
-                <div><dt>Границы вмешательства</dt><dd>Повесть ставит вопрос о том, когда наблюдатель вправе вмешаться и чем может обернуться его бездействие.</dd></div>
-            </dl>
-        </section>`,
+        drivers: [
+            ['Границы вмешательства', 'Повесть ставит вопрос о том, когда наблюдатель вправе вмешаться и чем может обернуться его бездействие.'],
+        ],
     },
     {
         title: 'Клара и Солнце',
         author: 'Кадзуо Исигуро',
         premiere: {
             date: '2026-10-23',
-            label: 'Выход в кинотеатрах США',
+            label: 'Выход фильма в кинотеатрах США',
             url: 'https://www.sonypictures.com/movies/klaraandthesun/register',
+            description: 'Экранизацию снял Тайка Вайтити.',
         },
         additionalMeetings: [
             {
@@ -124,20 +117,16 @@ const TRENDS = [
                 registerUrl: 'https://t.me/butylist',
             },
         ],
-        context: `<section class="m-trend-context">
-            <h4>Драйверы</h4>
-            <dl>
-                <div><dt>Экранизация в кинопрокате</dt><dd>Фильм Тайки Вайтити мог стать поводом прочитать роман или вернуться к нему.</dd></div>
-                <div><dt>Привязанность к искусственному другу</dt><dd>История Клары даёт повод обсудить, как забота и дружба меняются, когда собеседник — машина.</dd></div>
-            </dl>
-        </section>`,
+        drivers: [
+            ['Привязанность к искусственному другу', 'История Клары даёт повод обсудить, как забота и дружба меняются, когда собеседник — машина.'],
+        ],
     },
     {
         title: 'Тайный дневник Верити',
         author: 'Колин Гувер',
         premiere: {
             date: '2026-10-02',
-            label: 'Выход в кинотеатрах США',
+            label: 'Выход фильма в кинотеатрах США',
             url: 'https://www.aboutamazon.com/news/entertainment/amazon-mgm-studios-films',
         },
         additionalMeetings: [
@@ -171,13 +160,9 @@ const TRENDS = [
                 sourceUrl: 'https://clubber.ru/poster/main.php?id=69397',
             },
         ],
-        context: `<section class="m-trend-context">
-            <h4>Драйверы</h4>
-            <dl>
-                <div><dt>Экранизация в кинопрокате</dt><dd>Фильм мог привлечь новых читателей и дать повод сравнить книжную и экранную версии истории.</dd></div>
-                <div><dt>Противоречивые версии событий</dt><dd>Дневник и письмо предлагают разные объяснения произошедшего. За обсуждением можно сопоставить улики и решить, кому верить.</dd></div>
-            </dl>
-        </section>`,
+        drivers: [
+            ['Противоречивые версии событий', 'Дневник и письмо предлагают разные объяснения произошедшего. За обсуждением можно сопоставить улики и решить, кому верить.'],
+        ],
     },
 ];
 
@@ -294,6 +279,20 @@ function renderGrowthChart(trend, meetings, today) {
     </figure>`;
 }
 
+function renderDrivers({ premiere, drivers }) {
+    const premiereDriver = premiere ? `<div>
+        <dt>${escapeHtml(premiere.label)}</dt>
+        <dd><time datetime="${escapeHtml(premiere.date)}">${PREMIERE_DATE_LABEL.format(new Date(premiere.date))}</time>${premiere.description ? ` ${escapeHtml(premiere.description)}` : ''}</dd>
+    </div>` : '';
+    const topics = drivers.map(([label, description]) =>
+        `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(description)}</dd></div>`).join('');
+
+    return `<section class="m-trend-context">
+        <h4>Драйверы</h4>
+        <dl>${premiereDriver}${topics}</dl>
+    </section>`;
+}
+
 function renderTrend(trend, meetings, today, fallbackCover) {
     const from = trend.premiere?.date ?? trend.from;
     const period = formatTrendPeriod(meetings[0]?.dateKey ?? from, meetings.at(-1)?.dateKey ?? from);
@@ -369,7 +368,7 @@ function renderTrend(trend, meetings, today, fallbackCover) {
                 <h4>Дни между встречами</h4>
                 <ol class="m-trend-gap-bar">${intervals}</ol>
             </section>` : ''}
-            ${trend.context || ''}
+            ${renderDrivers(trend)}
         </article>`;
 }
 
