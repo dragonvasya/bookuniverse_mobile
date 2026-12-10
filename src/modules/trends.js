@@ -8,17 +8,21 @@ const DATE_LABEL = new Intl.DateTimeFormat('ru-RU', {
 const MONTH_LABEL = new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: 'UTC' });
 const DAY_FORMS = ['день', 'дня', 'дней'];
 const MEETING_FORMS = ['встреча', 'встречи', 'встреч'];
+const CLUB_FORMS = ['клуб', 'клуба', 'клубов'];
 
 const TRENDS = [
     {
         title: 'К востоку от Эдема',
         author: 'Джон Стейнбек',
-        from: '2026-11-01',
-        to: '2026-12-31',
+        premiere: {
+            date: '2026-10-01',
+            label: 'Премьера на Netflix',
+            url: 'https://media.netflix.com/en/only-on-netflix/81611854',
+        },
         context: `<section class="m-trend-context">
             <h4>Драйверы</h4>
             <dl>
-                <div><dt>Новая экранизация</dt><dd>Осенью 2026 года вышел сериал Netflix. Экранизация могла напомнить читателям о романе. <a href="https://about.netflix.com/en/news/east-of-eden-adaptation-john-steinbeck-novel" target="_blank" rel="noopener noreferrer">О сериале <span aria-hidden="true">↗</span></a></dd></div>
+                <div><dt>Новая экранизация</dt><dd>Сериал Netflix мог напомнить читателям о романе.</dd></div>
                 <div><dt>Темы для клубного разговора</dt><dd>Семейные сценарии, соперничество братьев и свобода выбора дают разные точки входа в разговор. Семейные сценарии появились и в анонсе «Ламы». <a href="https://t.me/lamabookclub/3548" target="_blank" rel="noopener noreferrer">Анонс «Ламы» <span aria-hidden="true">↗</span></a></dd></div>
             </dl>
         </section>`,
@@ -27,7 +31,6 @@ const TRENDS = [
         title: 'Анна Каренина',
         author: 'Лев Толстой',
         from: '2026-10-01',
-        to: '2026-12-31',
         strength: 'Слабый тренд',
         context: `<section class="m-trend-context">
             <h4>Драйверы</h4>
@@ -40,8 +43,11 @@ const TRENDS = [
     {
         title: 'Трудно быть богом',
         author: 'Аркадий и Борис Стругацкие',
-        from: '2026-09-03',
-        to: '2026-12-31',
+        premiere: {
+            date: '2026-09-03',
+            label: 'Премьера на Wink',
+            url: 'https://wink.ru/blog/grafik-premery-trudno-byt-bogom-2026-kogda-vyydut-vse-serii',
+        },
         expected: true,
         additionalMeetings: [
             {
@@ -80,7 +86,7 @@ const TRENDS = [
         context: `<section class="m-trend-context">
             <h4>Драйверы</h4>
             <dl>
-                <div><dt>Новая экранизация</dt><dd>Сериал вышел 3 сентября на Wink, а 7 декабря начался показ на НТВ. Телепремьера может привести к новым обсуждениям повести. <a href="https://wink.ru/series/trudno-byt-bogom-year-2026" target="_blank" rel="noopener noreferrer">Wink <span aria-hidden="true">↗</span></a> · <a href="https://www.ntv.ru/novosti/3025158" target="_blank" rel="noopener noreferrer">НТВ <span aria-hidden="true">↗</span></a></dd></div>
+                <div><dt>Телепремьера</dt><dd>7 декабря начался показ на НТВ. Телепремьера может привести к новым обсуждениям повести. <a href="https://www.ntv.ru/novosti/3025158" target="_blank" rel="noopener noreferrer">НТВ <span aria-hidden="true">↗</span></a></dd></div>
                 <div><dt>Книга и сериал</dt><dd>В UNryal Readers сравнивали повесть с новой экранизацией. На 4 декабря в программе non/fictio№27 стояла дискуссия АСТ о переносе повести на экран. <a href="https://moscowbookfair.ru/programma-nonfiction27/?zoneID=2103" target="_blank" rel="noopener noreferrer">Программа ярмарки <span aria-hidden="true">↗</span></a></dd></div>
             </dl>
         </section>`,
@@ -89,6 +95,8 @@ const TRENDS = [
 
 function getTrendMeetings(db, trend) {
     const titleKey = normalizeTitle(trend.title);
+    const from = trend.premiere?.date ?? trend.from;
+    const clubIdsByName = new Map(db.clubs.map(club => [normalizeTitle(club.name), club.id]));
     const catalogMeetings = db.books
         .filter(book => !book.statsOnly && !book.eventOnly && normalizeTitle(book.title) === titleKey)
         .map(book => {
@@ -96,20 +104,28 @@ function getTrendMeetings(db, trend) {
             const city = db.cities.find(item => item.id === club?.cityId);
             return {
                 book,
+                clubId: club?.id,
                 clubName: club?.name,
                 cityName: city?.name,
                 dateKey: book.meetingDate?.split(' ')[0],
                 meetingTime: book.meetingTime,
-                location: trend.expected ? book.location : '',
-                registerUrl: trend.expected ? book.registerUrl : '',
+                location: book.location,
+                registerUrl: book.registerUrl,
             };
         });
     const additionalMeetings = (trend.additionalMeetings || []).filter(meeting =>
         !catalogMeetings.some(({ clubName, dateKey }) => clubName === meeting.clubName && dateKey === meeting.dateKey));
 
     return [...catalogMeetings, ...additionalMeetings]
-        .map(meeting => ({ ...meeting, date: Date.parse(`${meeting.dateKey}T00:00:00Z`) }))
-        .filter(({ clubName, dateKey, date }) => clubName && Number.isFinite(date) && dateKey >= trend.from && dateKey <= trend.to)
+        .map(meeting => {
+            const name = normalizeTitle(meeting.clubName);
+            return {
+                ...meeting,
+                clubKey: meeting.clubId ?? clubIdsByName.get(name) ?? name,
+                date: Date.parse(`${meeting.dateKey}T00:00:00Z`),
+            };
+        })
+        .filter(({ clubName, dateKey, date }) => clubName && Number.isFinite(date) && dateKey >= from)
         .sort((a, b) => a.date - b.date);
 }
 
@@ -125,8 +141,74 @@ function formatTrendPeriod(start, end) {
     return `${lastMonth} ${lastYear}`;
 }
 
+function renderGrowthChart(trend, meetings, today) {
+    const premiere = trend.premiere;
+    const originDate = premiere?.date ?? meetings[0]?.dateKey;
+    if (!originDate) return '';
+
+    const start = Date.parse(`${originDate}T00:00:00Z`);
+    const end = Math.max(start + DAY_MS, meetings.at(-1)?.date ?? start);
+    const seenClubs = new Set();
+    const points = [];
+    for (const { clubKey, clubName, date } of meetings) {
+        if (seenClubs.has(clubKey)) continue;
+        seenClubs.add(clubKey);
+        points.push({ clubName, date, count: seenClubs.size });
+    }
+    const past = points.filter(point => point.date < today);
+    const planned = points.slice(past.length);
+    const split = planned.length ? Math.min(end, Math.max(start, today)) : end;
+    const left = 26;
+    const right = 306;
+    const baseline = 108;
+    const tick = Math.max(1, Math.ceil(points.length / 4));
+    const steps = Math.max(1, Math.ceil(points.length / tick));
+    const x = date => (left + (date - start) * (right - left) / (end - start)).toFixed(2);
+    const y = count => (baseline - count * 92 / (steps * tick)).toFixed(2);
+    const stepPath = (segment, from, initial, to) => `M${x(from)} ${y(initial)}${segment.map(({ date, count }) =>
+        `H${x(date)}V${y(count)}`).join('')}H${x(to)}`;
+
+    const grid = Array.from({ length: steps + 1 }, (_, i) => {
+        const count = i * tick;
+        return `<line class="m-trend-gridline" x1="${left}" x2="${right}" y1="${y(count)}" y2="${y(count)}"/>
+            <text x="${left - 9}" y="${y(count)}" dy=".35em" text-anchor="end">${count}</text>`;
+    }).join('');
+    const markers = points.map(({ date, count, clubName }) => `<circle class="m-trend-point${date >= today ? ' is-planned' : ''}" cx="${x(date)}" cy="${y(count)}" r="3.5">
+        <title>${DATE_LABEL.format(date)} · ${escapeHtml(clubName)} · ${count} ${pluralize(count, CLUB_FORMS)}</title>
+    </circle>`).join('');
+    const originLabel = premiere?.label ?? 'Первое обсуждение';
+    const originText = premiere
+        ? `<a href="${escapeHtml(premiere.url)}" target="_blank" rel="noopener noreferrer">${originLabel}</a>`
+        : originLabel;
+    const clubCount = `${past.length} ${pluralize(past.length, CLUB_FORMS)}`;
+    const plannedCount = planned.length ? `Ещё ${planned.length} ${pluralize(planned.length, CLUB_FORMS)} в афише` : '';
+    const chartLabel = `${originLabel} ${DATE_LABEL.format(start)}. Прошедшие встречи — ${clubCount}.${plannedCount ? ` ${plannedCount}.` : ''}`;
+    const endDate = meetings.at(-1)?.date;
+
+    return `<figure class="m-trend-growth">
+        <figcaption>
+            <div class="m-trend-growth-heading">
+                <h4>Как росло число клубов</h4>
+                <strong>${clubCount}</strong>
+            </div>
+            <p class="m-trend-origin"><time datetime="${originDate}">${DATE_LABEL.format(start)}</time> · ${originText}</p>
+        </figcaption>
+        <svg viewBox="0 0 320 136" role="img" aria-label="${escapeHtml(chartLabel)}">
+            ${grid}
+            <line class="m-trend-trigger" x1="${left}" x2="${left}" y1="8" y2="${baseline}"/>
+            <path class="m-trend-step" d="${stepPath(past, start, 0, split)}"/>
+            ${planned.length ? `<path class="m-trend-step is-planned" d="${stepPath(planned, split, past.length, end)}"/>` : ''}
+            ${markers}
+            <text class="m-trend-trigger-date" x="${left}" y="128">${DATE_LABEL.format(start)}</text>
+            ${endDate > start ? `<text x="${right}" y="128" text-anchor="end">${DATE_LABEL.format(endDate)}</text>` : ''}
+        </svg>
+        ${plannedCount ? `<p class="m-trend-planned">${plannedCount}</p>` : ''}
+    </figure>`;
+}
+
 function renderTrend(trend, meetings, today) {
-    const period = formatTrendPeriod(meetings[0]?.dateKey ?? trend.from, meetings.at(-1)?.dateKey ?? trend.to);
+    const from = trend.premiere?.date ?? trend.from;
+    const period = formatTrendPeriod(meetings[0]?.dateKey ?? from, meetings.at(-1)?.dateKey ?? from);
     const cover = meetings.find(({ book }) => book?.coverUrl && !book.coverUrl.startsWith('data:'))?.book.coverUrl;
     const title = escapeHtml(trend.title);
     const strength = trend.expected ? 'Ожидаемый тренд' : trend.strength;
@@ -146,7 +228,7 @@ function renderTrend(trend, meetings, today) {
         summary += ` за ${span} ${pluralize(span, DAY_FORMS)}`;
         if (shortest !== longest) {
             const longestUnit = pluralize(longest, ['дня', 'дней', 'дней']);
-            const intervalIntro = trend.expected ? 'Между встречами по календарю —' : 'Между встречами прошло';
+            const intervalIntro = meetings.at(-1).date >= today ? 'Между встречами по календарю' : 'Между встречами прошло';
             summary += `. ${intervalIntro} от ${shortest} до ${longest} ${longestUnit}.`;
         }
     }
@@ -176,15 +258,20 @@ function renderTrend(trend, meetings, today) {
 
     return `
         <article class="m-trend-book">
-            <div class="m-trend-art">
-                <i class="ph ph-book" aria-hidden="true"></i>
-                ${cover ? `<img class="m-trend-cover" src="${escapeHtml(cover)}" alt="Обложка книги «${title}»" referrerpolicy="no-referrer">` : ''}
-            </div>
-            <p class="m-trend-author">${escapeHtml(trend.author)}</p>
-            <h3>${title}</h3>
-            <p class="m-trend-period">${period}</p>
+            <header class="m-trend-heading">
+                <div class="m-trend-art">
+                    <i class="ph ph-book" aria-hidden="true"></i>
+                    ${cover ? `<img class="m-trend-cover" src="${escapeHtml(cover)}" alt="Обложка книги «${title}»" referrerpolicy="no-referrer">` : ''}
+                </div>
+                <div>
+                    <h3>${title}</h3>
+                    <p class="m-trend-author">${escapeHtml(trend.author)}</p>
+                    <p class="m-trend-period">${period}</p>
+                    ${strength ? `<strong class="m-trend-strength">${escapeHtml(strength)}</strong>` : ''}
+                </div>
+            </header>
+            ${renderGrowthChart(trend, meetings, today)}
             <p class="m-trend-summary">${summary}</p>
-            ${strength ? `<strong class="m-trend-strength">${escapeHtml(strength)}</strong>` : ''}
             ${rows ? `<details class="m-trend-clubs">
                 <summary>Клубы и даты <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
                 <ol class="m-trend-timeline" aria-label="Календарь обсуждений">${rows}</ol>

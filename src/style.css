@@ -180,37 +180,69 @@ html, body {
 /* Trends */
 .m-trends-content {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
   align-items: start;
-  gap: 10px;
+  gap: 12px;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
   padding: 16px;
 }
 .m-trend-book {
   min-width: 0;
-  padding: 10px;
+  padding: 14px;
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: var(--radius);
   overflow-wrap: anywhere;
 }
+.m-trend-heading {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
 .m-trend-art {
   position: relative;
   display: grid;
   place-items: center;
-  height: clamp(136px, 52vw, 240px);
+  aspect-ratio: 2 / 3;
   background: var(--bg);
   color: var(--text3);
   border-radius: 6px;
   overflow: hidden;
-  font-size: 26px;
+  font-size: 20px;
 }
 .m-trend-cover { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
-.m-trend-book h3 { font-size: 16px; line-height: 1.25; margin: 0 0 5px; }
-.m-trend-author { color: var(--accent3); font-size: 11px; font-weight: 650; margin: 8px 0 3px; }
-.m-trend-period { margin-bottom: 5px; color: var(--text2); font-size: 12px; line-height: 1.35; }
+.m-trend-book h3 { font-size: 16px; line-height: 1.2; }
+.m-trend-author { color: var(--accent3); font-size: 12px; font-weight: 650; margin: 4px 0; }
+.m-trend-period { color: var(--text2); font-size: 11px; line-height: 1.35; }
 .m-trend-period::first-letter { text-transform: uppercase; }
-.m-trend-summary { color: var(--text); font-size: 13px; line-height: 1.4; }
+.m-trend-summary { margin-top: 12px; color: var(--text); font-size: 13px; line-height: 1.4; }
 .m-trend-strength { display: block; margin-top: 6px; color: var(--accent3); font-size: 11px; }
+.m-trend-growth {
+  margin-top: 14px;
+  padding: 12px 11px 9px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.m-trend-growth-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 8px; }
+.m-trend-growth .m-trend-growth-heading h4 { margin: 0; }
+.m-trend-growth-heading strong { color: var(--accent3); font-size: 15px; font-variant-numeric: tabular-nums; }
+.m-trend-origin { margin-top: 6px; color: var(--accent3); font-size: 11px; line-height: 1.35; }
+.m-trend-origin a { color: inherit; text-underline-offset: 2px; }
+.m-trend-growth svg { display: block; width: 100%; height: auto; margin-top: 5px; }
+.m-trend-growth svg text { fill: var(--text2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.m-trend-gridline { stroke: var(--border2); }
+.m-trend-trigger { stroke: var(--accent3); stroke-dasharray: 2 3; opacity: .7; }
+.m-trend-growth svg .m-trend-trigger-date { fill: var(--accent3); }
+.m-trend-step { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.m-trend-step.is-planned { stroke: var(--accent3); stroke-dasharray: 4 4; }
+.m-trend-point { fill: var(--accent); }
+.m-trend-point.is-planned { fill: var(--bg2); stroke: var(--accent3); stroke-width: 1.5; }
+.m-trend-planned { display: flex; align-items: center; gap: 5px; color: var(--text2); font-size: 11px; }
+.m-trend-planned::before { content: ''; width: 16px; border-top: 2px dashed var(--accent3); }
 .m-trend-clubs { margin-top: 10px; }
 .m-trend-clubs summary {
   display: flex;
