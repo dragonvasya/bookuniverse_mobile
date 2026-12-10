@@ -219,7 +219,17 @@ html, body {
 .m-trend-period { color: var(--text2); font-size: 11px; line-height: 1.35; }
 .m-trend-period::first-letter { text-transform: uppercase; }
 .m-trend-summary { margin-top: 12px; color: var(--text); font-size: 13px; line-height: 1.4; }
-.m-trend-strength { display: block; margin-top: 6px; color: var(--accent3); font-size: 11px; }
+.m-trend-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 7px;
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  color: var(--text2);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.m-trend-badge.is-rising { border-color: var(--green); color: var(--green); }
 .m-trend-growth {
   margin-top: 14px;
   padding: 12px 11px 9px;

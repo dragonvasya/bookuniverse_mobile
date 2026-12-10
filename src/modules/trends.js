@@ -30,7 +30,6 @@ const TRENDS = [
         title: 'Анна Каренина',
         author: 'Лев Толстой',
         from: '2026-10-01',
-        strength: 'Слабый тренд',
         context: `<section class="m-trend-context">
             <h4>Драйверы</h4>
             <dl>
@@ -46,7 +45,6 @@ const TRENDS = [
             label: 'Премьера на Wink',
             url: 'https://wink.ru/blog/grafik-premery-trudno-byt-bogom-2026-kogda-vyydut-vse-serii',
         },
-        expected: true,
         additionalMeetings: [
             {
                 clubName: 'Литературный клуб «БеседКа»',
@@ -85,6 +83,99 @@ const TRENDS = [
             <h4>Драйверы</h4>
             <dl>
                 <div><dt>Границы вмешательства</dt><dd>Повесть ставит вопрос о том, когда наблюдатель вправе вмешаться и чем может обернуться его бездействие.</dd></div>
+            </dl>
+        </section>`,
+    },
+    {
+        title: 'Клара и Солнце',
+        author: 'Кадзуо Исигуро',
+        premiere: {
+            date: '2026-10-23',
+            label: 'Выход в кинотеатрах США',
+            url: 'https://www.sonypictures.com/movies/klaraandthesun/register',
+        },
+        additionalMeetings: [
+            {
+                clubName: 'Литературный клуб «Ухвата»',
+                cityName: 'Москва',
+                dateKey: '2026-11-22',
+                meetingTime: '17:00',
+                location: 'Ресторан «Ухват»',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://www.restoclub.ru/msk/place/uhvat/news/pervaja-vstrecha-literaturnogo-kluba-uhvata',
+            },
+            {
+                clubName: 'Интеллектуальный клуб «Академия»',
+                cityName: 'Москва',
+                dateKey: '2026-11-25',
+                meetingTime: '19:00',
+                location: 'Библиотека им. В. В. Вересаева',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://telemoon.app/ru/channel/booklogbook/posts',
+            },
+            {
+                clubName: 'Книжный клуб «ДоВоД»',
+                cityName: 'Самара',
+                dateKey: '2026-12-13',
+                meetingTime: '17:00',
+                location: 'Кооператив «Бутылист», Самарская ул., 188А',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://t.me/butylist/6698',
+                registerUrl: 'https://t.me/butylist',
+            },
+        ],
+        context: `<section class="m-trend-context">
+            <h4>Драйверы</h4>
+            <dl>
+                <div><dt>Экранизация в кинопрокате</dt><dd>Фильм Тайки Вайтити мог стать поводом прочитать роман или вернуться к нему.</dd></div>
+                <div><dt>Привязанность к искусственному другу</dt><dd>История Клары даёт повод обсудить, как забота и дружба меняются, когда собеседник — машина.</dd></div>
+            </dl>
+        </section>`,
+    },
+    {
+        title: 'Тайный дневник Верити',
+        author: 'Колин Гувер',
+        premiere: {
+            date: '2026-10-02',
+            label: 'Выход в кинотеатрах США',
+            url: 'https://www.aboutamazon.com/news/entertainment/amazon-mgm-studios-films',
+        },
+        additionalMeetings: [
+            {
+                clubName: 'Волгоградский книжный клуб',
+                cityName: 'Волгоград',
+                dateKey: '2026-10-12',
+                sourceUrl: 'https://telemetr.io/ru/channels/1877135648-bookclubvlg/posts',
+            },
+            {
+                clubName: 'Книжный клуб «ДоВоД»',
+                dateKey: '2026-10-18',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://search-t.me/channel/bookclubdovod',
+            },
+            {
+                clubName: 'Книжный клуб «Прочтение»',
+                cityName: 'Санкт-Петербург',
+                dateKey: '2026-10-29',
+                location: 'Ресторан Michèle, Малая Морская ул., 24',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://telemetr.me/content/club_prochtenie',
+            },
+            {
+                clubName: 'Книжный клуб «Многоточие»',
+                cityName: 'Санкт-Петербург',
+                dateKey: '2026-11-15',
+                meetingTime: '12:00',
+                location: '«Точка Импро», Большая Посадская ул., 24/2',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://clubber.ru/poster/main.php?id=69397',
+            },
+        ],
+        context: `<section class="m-trend-context">
+            <h4>Драйверы</h4>
+            <dl>
+                <div><dt>Экранизация в кинопрокате</dt><dd>Фильм мог привлечь новых читателей и дать повод сравнить книжную и экранную версии истории.</dd></div>
+                <div><dt>Противоречивые версии событий</dt><dd>Дневник и письмо предлагают разные объяснения произошедшего. За обсуждением можно сопоставить улики и решить, кому верить.</dd></div>
             </dl>
         </section>`,
     },
@@ -179,7 +270,7 @@ function renderGrowthChart(trend, meetings, today) {
         : originLabel;
     const clubCount = `${past.length} ${pluralize(past.length, CLUB_FORMS)}`;
     const plannedCount = planned.length ? `Ещё ${planned.length} ${pluralize(planned.length, CLUB_FORMS)} в афише` : '';
-    const chartLabel = `${originLabel} ${DATE_LABEL.format(start)}. Прошедшие встречи — ${clubCount}.${plannedCount ? ` ${plannedCount}.` : ''}`;
+    const chartLabel = `${originLabel} ${DATE_LABEL.format(start).replace(/\.$/, '')}. Прошедшие встречи — ${clubCount}.${plannedCount ? ` ${plannedCount}.` : ''}`;
     const endDate = meetings.at(-1)?.date;
 
     return `<figure class="m-trend-growth">
@@ -203,12 +294,13 @@ function renderGrowthChart(trend, meetings, today) {
     </figure>`;
 }
 
-function renderTrend(trend, meetings, today) {
+function renderTrend(trend, meetings, today, fallbackCover) {
     const from = trend.premiere?.date ?? trend.from;
     const period = formatTrendPeriod(meetings[0]?.dateKey ?? from, meetings.at(-1)?.dateKey ?? from);
-    const cover = meetings.find(({ book }) => book?.coverUrl && !book.coverUrl.startsWith('data:'))?.book.coverUrl;
+    const cover = meetings.find(({ book }) => book?.coverUrl && !book.coverUrl.startsWith('data:'))?.book.coverUrl ?? fallbackCover;
     const title = escapeHtml(trend.title);
-    const strength = trend.expected ? 'Ожидаемый тренд' : trend.strength;
+    const isRising = meetings.at(-1)?.date >= today;
+    const status = isRising ? 'Восходящий тренд' : 'Прошедший тренд';
     const meetingUnit = pluralize(meetings.length, MEETING_FORMS);
     const gaps = meetings.slice(1).map((meeting, index) => {
         const previous = meetings[index];
@@ -225,7 +317,7 @@ function renderTrend(trend, meetings, today) {
         summary += ` за ${span} ${pluralize(span, DAY_FORMS)}`;
         if (shortest !== longest) {
             const longestUnit = pluralize(longest, ['дня', 'дней', 'дней']);
-            const intervalIntro = meetings.at(-1).date >= today ? 'Между встречами по календарю' : 'Между встречами прошло';
+            const intervalIntro = isRising ? 'Между встречами по календарю' : 'Между встречами прошло';
             summary += `. ${intervalIntro} от ${shortest} до ${longest} ${longestUnit}.`;
         }
     }
@@ -264,7 +356,7 @@ function renderTrend(trend, meetings, today) {
                     <h3>${title}</h3>
                     <p class="m-trend-author">${escapeHtml(trend.author)}</p>
                     <p class="m-trend-period">${period}</p>
-                    ${strength ? `<strong class="m-trend-strength">${escapeHtml(strength)}</strong>` : ''}
+                    <strong class="m-trend-badge${isRising ? ' is-rising' : ''}">${status}</strong>
                 </div>
             </header>
             ${renderGrowthChart(trend, meetings, today)}
@@ -293,7 +385,10 @@ export function initTrends() {
         for (const { book } of meetings) {
             if (book) trendingBooks.add(book);
         }
-        return renderTrend(trend, meetings, today);
+        const titleKey = normalizeTitle(trend.title);
+        const fallbackCover = db.books.find(book => normalizeTitle(book.title) === titleKey &&
+            book.coverUrl && !book.coverUrl.startsWith('data:'))?.coverUrl;
+        return renderTrend(trend, meetings, today, fallbackCover);
     }).join('');
     container.querySelectorAll('.m-trend-cover').forEach(image => {
         image.addEventListener('error', () => image.remove(), { once: true });
