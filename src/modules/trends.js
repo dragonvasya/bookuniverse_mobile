@@ -22,8 +22,7 @@ const TRENDS = [
         context: `<section class="m-trend-context">
             <h4>Драйверы</h4>
             <dl>
-                <div><dt>Новая экранизация</dt><dd>Сериал Netflix мог напомнить читателям о романе.</dd></div>
-                <div><dt>Темы для клубного разговора</dt><dd>Семейные сценарии, соперничество братьев и свобода выбора дают разные точки входа в разговор. Семейные сценарии появились и в анонсе «Ламы». <a href="https://t.me/lamabookclub/3548" target="_blank" rel="noopener noreferrer">Анонс «Ламы» <span aria-hidden="true">↗</span></a></dd></div>
+                <div><dt>Семейные конфликты</dt><dd>Соперничество братьев и конфликты, которые повторяются из поколения в поколение, дают повод поговорить о свободе выбора.</dd></div>
             </dl>
         </section>`,
     },
@@ -35,8 +34,7 @@ const TRENDS = [
         context: `<section class="m-trend-context">
             <h4>Драйверы</h4>
             <dl>
-                <div><dt>Возвращение к классике</dt><dd>«В ожидании Кафки» включил роман в полугодовой план в рамках эксперимента с классической литературой. <a href="https://list.tg/channel/waiting_for_kafka" target="_blank" rel="noopener noreferrer">План клуба <span aria-hidden="true">↗</span></a></dd></div>
-                <div><dt>Интерес к экранизациям</dt><dd>«Книжный джем» совместил чтение фрагментов романа с просмотром экранизаций. Кино могло стать поводом вернуться к книге. <a href="https://morepost.ru/moscow/event/knizhnyi-dzhem-rasshirennyi-format-78963" target="_blank" rel="noopener noreferrer">Анонс встречи <span aria-hidden="true">↗</span></a></dd></div>
+                <div><dt>Семья и общество</dt><dd>Роман даёт повод обсудить, как семейные обязанности и общественные ожидания влияют на выбор героев.</dd></div>
             </dl>
         </section>`,
     },
@@ -86,8 +84,7 @@ const TRENDS = [
         context: `<section class="m-trend-context">
             <h4>Драйверы</h4>
             <dl>
-                <div><dt>Телепремьера</dt><dd>7 декабря начался показ на НТВ. Телепремьера может привести к новым обсуждениям повести. <a href="https://www.ntv.ru/novosti/3025158" target="_blank" rel="noopener noreferrer">НТВ <span aria-hidden="true">↗</span></a></dd></div>
-                <div><dt>Книга и сериал</dt><dd>В UNryal Readers сравнивали повесть с новой экранизацией. На 4 декабря в программе non/fictio№27 стояла дискуссия АСТ о переносе повести на экран. <a href="https://moscowbookfair.ru/programma-nonfiction27/?zoneID=2103" target="_blank" rel="noopener noreferrer">Программа ярмарки <span aria-hidden="true">↗</span></a></dd></div>
+                <div><dt>Границы вмешательства</dt><dd>Повесть ставит вопрос о том, когда наблюдатель вправе вмешаться и чем может обернуться его бездействие.</dd></div>
             </dl>
         </section>`,
     },
