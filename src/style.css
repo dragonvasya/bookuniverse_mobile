@@ -965,6 +965,19 @@ html, body {
 .m-archetype-block.expanded .m-archetype-body { display: block; }
 
 /* Club Books Tabs */
+.club-recommendations {
+  margin: 14px 16px;
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.club-recommendations summary { padding: 12px 14px; cursor: pointer; color: var(--accent3); font-size: 14px; font-weight: 700; }
+.club-recommendations section { margin-inline: 14px; padding: 12px 0 14px; border-top: 1px solid var(--border); }
+.club-recommendations h3 { margin: 0 0 10px; color: var(--accent3); font-size: 13px; }
+.club-recommendations ul { display: grid; gap: 12px; list-style: none; }
+.club-recommendations li { display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.club-recommendations li span, .club-recommendations li p { color: var(--text2); }
+
 .m-section-title {
   font-size: 13px;
   font-weight: 700;

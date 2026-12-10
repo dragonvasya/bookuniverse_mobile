@@ -5,6 +5,7 @@
  */
 
 import { getDB } from '@db';
+import { buildClubRecommendations } from '../data/club-recommendations.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
 const TODAY = new Date();
@@ -293,6 +294,9 @@ function buildClubDetail(club, db) {
         secTitle.innerHTML = `<i class="ph ph-calendar-check"></i> Предстоящие встречи`;
         container.append(secTitle, buildClubMeetings(upcomingBooks, true));
     }
+
+    const recommendations = buildClubRecommendations(club.id);
+    if (recommendations) container.appendChild(recommendations);
 
     if (pastBooks.length > 0) {
         const archive = document.createElement('details');
