@@ -110,6 +110,7 @@ const SEED = {
         { id: 'cl34', name: 'Переделкино', cityId: 'c1', members: 50000, color: '#2b2d42', memberLabel: 'подписчиков', address: 'Москва, посёлок ДСК «Мичуринец», ул. Погодина, 4', hasLogo: true },
         { id: 'cl35', name: 'Книжный джем', cityId: 'c1', members: 1000, memberLabel: 'подписчиков', color: '#6c9694', hasLogo: true, logoUrl: '/book-jam-logo.jpg' },
         { id: 'cl36', name: 'В ожидании Кафки', cityId: 'c1', members: 139, memberLabel: 'подписчиков', color: '#56758f', hasLogo: true, logoUrl: '/waiting-for-kafka-logo.jpg' },
+        { id: 'cl37', name: 'Книжный бизнес-клуб «12» Павла Анненкова', cityId: 'c1', members: 9600, memberLabel: 'подписчиков', color: '#af4b3e' },
     ],
     books: [
                 
@@ -1844,6 +1845,27 @@ const SEED = {
             meetingDate: '2026-11-30',
         },
         {
+            id: 'b_annenkov_new_renaissance', title: 'Новый Ренессанс. Как человеку преуспеть в эпоху ИИ', author: 'Зак Касс',
+            clubId: 'cl37', color: '#af4b3e', year: 2026,
+            coverUrl: '/cover-annenkov-new-renaissance.jpg',
+            meetingDate: '2026-12-16', location: 'Москва',
+            registerUrl: 'https://www.12book.club/',
+        },
+        {
+            id: 'b_annenkov_ai_native', title: 'ИИ в основе бизнеса. Как преобразить компанию', author: 'Кай-Фу Ли',
+            clubId: 'cl37', color: '#af4b3e', year: 2027,
+            coverUrl: '/cover-annenkov-ai-native.jpg',
+            meetingDate: '2027-01-20', location: 'Москва',
+            registerUrl: 'https://www.12book.club/',
+        },
+        {
+            id: 'b_annenkov_co_existence', title: 'Сосуществование. Следующая фаза ИИ', author: 'Итан Моллик',
+            clubId: 'cl37', color: '#af4b3e', year: 2027,
+            coverUrl: '/cover-annenkov-co-existence.jpg',
+            meetingDate: '2027-01-27', location: 'Москва',
+            registerUrl: 'https://www.12book.club/',
+        },
+        {
             id: 'b601',
             title: 'Поющие в терновнике', author: 'Колин Маккалоу',
             clubId: 'cl19', color: '#8B1A1A', year: 2026,
@@ -3175,7 +3197,7 @@ function applyMigrations(db) {
         b1017.meetingDate = '2026-10-29';
     }
     // Add catalog clubs introduced after the local data was saved.
-    for (const clubId of ['cl34', 'cl35', 'cl36']) {
+    for (const clubId of ['cl34', 'cl35', 'cl36', 'cl37']) {
         const seedClub = SEED.clubs.find(club => club.id === clubId);
         if (!seedClub) continue;
         const existing = db.clubs.find(club => club.id === clubId);
