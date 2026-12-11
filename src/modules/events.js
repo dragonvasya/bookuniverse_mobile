@@ -5,6 +5,7 @@
  */
 
 import { getDB, NONFICTION_GENRE } from '@db';
+import { buildClubAboutButton } from './club-archetype.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
 const MONTHS_RU = ['января','февраля','марта','апреля','мая','июня',
@@ -156,10 +157,15 @@ function buildCard(book, club, city, isTrending) {
     info.className = 'm-ev-info';
 
     if (club) {
+        const clubLine = document.createElement('div');
+        clubLine.className = 'event-club-line';
         const clubEl = document.createElement('div');
         clubEl.className = 'm-ev-club';
         clubEl.textContent = club.name;
-        info.appendChild(clubEl);
+        clubLine.appendChild(clubEl);
+        const aboutButton = buildClubAboutButton(club);
+        if (aboutButton) clubLine.appendChild(aboutButton);
+        info.appendChild(clubLine);
     }
 
     const titleEl = document.createElement('div');
