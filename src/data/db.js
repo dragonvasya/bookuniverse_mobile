@@ -2638,6 +2638,22 @@ const SEED = {
             registerUrl: 'https://vsmysle.spb.ru/services/',
             price: '1500 ₽',
         },
+        {
+            id: 'b_vsmysle_heart_of_a_dog', title: 'Собачье сердце', author: 'Михаил Булгаков',
+            clubId: 'cl9', color: '#6a4337', year: 2026,
+            coverUrl: 'https://cdn.litres.ru/pub/c/cover/133810.jpg',
+            meetingDate: '2026-11-10', meetingTime: '19:00',
+            location: 'Пространство SENO, Гороховая, 47',
+            registerUrl: 'https://www.biletconcert.ru/event/knizhnyy-klub-vsmysle-38412/',
+        },
+        {
+            id: 'b_vsmysle_nutcracker', title: 'Щелкунчик и Мышиный король', author: 'Эрнст Теодор Амадей Гофман',
+            clubId: 'cl9', color: '#574481', year: 2026,
+            coverUrl: 'https://cdn.litres.ru/pub/c/cover/72779401.jpg',
+            meetingDate: '2026-12-08', meetingTime: '19:00',
+            location: 'Пространство SENO, Гороховая, 47Б',
+            registerUrl: 'https://vsmysle.spb.ru/afisha/knizhnyy-klub-vsmysle-gofman-shchelkunchik-i-myshinyy-korol/',
+        },
 
         {
             id: 'b901', title: 'Йеллоуфейс', author: 'Ребекка Куанг',
