@@ -805,6 +805,7 @@ const SEED = {
             meetingDate: '2026-12-18', meetingTime: '19:00–22:00',
             location: 'Пространство ОРМ, 1-я Брестская, 62',
             registerUrl: 'https://migel-agency.timepad.ru/event/4343895/',
+            genreRibbon: NONFICTION_GENRE,
         },
         // Университет карьерного роста (ticker-only, hidden name)
         {
