@@ -5,7 +5,7 @@
  */
 
 import { getDB, NONFICTION_GENRE } from '@db';
-import { buildClubAboutButton } from './club-archetype.js';
+import { buildClubAboutButton, populateArchetypeFilter } from './club-archetype.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
 const MONTHS_RU = ['января','февраля','марта','апреля','мая','июня',
@@ -264,6 +264,7 @@ export function initEvents(trendingBooks, openTrends) {
     const db = getDB();
     const listEl = document.getElementById('events-list');
     const citySelect = document.getElementById('filter-city');
+    const archetypeSelect = document.getElementById('filter-archetype');
     const dateRangeInput = document.getElementById('filter-date-range');
     const nonfictionFilter = document.getElementById('filter-nonfiction');
     listEl.addEventListener('click', (e) => {
@@ -288,6 +289,9 @@ export function initEvents(trendingBooks, openTrends) {
     const getCity = book => citiesById.get(clubsById.get(book.clubId)?.cityId);
     const matchesCity = book => !citySelect.value || getCity(book)?.name === citySelect.value;
     const matchesGenre = book => (book.genreRibbon === NONFICTION_GENRE) === nonfictionFilter.checked;
+    const matchesArchetype = book => !archetypeSelect.value ||
+        clubsById.get(book.clubId)?.archetype?.title === archetypeSelect.value;
+    populateArchetypeFilter(archetypeSelect, allEvents.map(book => clubsById.get(book.clubId)));
     const cityNames = new Set(allEvents.map(book => getCity(book)?.name).filter(Boolean));
     cityNames.forEach(name => {
         const opt = document.createElement('option');
@@ -307,7 +311,7 @@ export function initEvents(trendingBooks, openTrends) {
     function getEventDates() {
         const map = new Map();
         allEvents.forEach(book => {
-            if (!matchesGenre(book) || !matchesCity(book)) return;
+            if (!matchesGenre(book) || !matchesCity(book) || !matchesArchetype(book)) return;
             const club = clubsById.get(book.clubId);
             const dateStr = (book.meetingDate || '').trim().split(' ')[0];
             if (!dateStr) return;
@@ -371,13 +375,13 @@ export function initEvents(trendingBooks, openTrends) {
 
     // Render function
     function render() {
-        const genreEvents = allEvents.filter(matchesGenre);
+        const matchingEvents = allEvents.filter(book => matchesGenre(book) && matchesArchetype(book));
         if (badge) {
-            badge.textContent = genreEvents.length;
-            badge.classList.toggle('hidden', genreEvents.length === 0);
+            badge.textContent = matchingEvents.length;
+            badge.classList.toggle('hidden', matchingEvents.length === 0);
         }
 
-        const filtered = genreEvents.filter(book => {
+        const filtered = matchingEvents.filter(book => {
             if (!matchesCity(book)) return false;
             if (selectedDateRange.length > 0) {
                 const bookDate = parseDate(book.meetingDate);
@@ -413,6 +417,7 @@ export function initEvents(trendingBooks, openTrends) {
         if (fp) fp.redraw();
     }
     citySelect.addEventListener('change', updateFilters);
+    archetypeSelect.addEventListener('change', updateFilters);
     nonfictionFilter.addEventListener('change', updateFilters);
 
     window.addEventListener('profileUpdated', render);

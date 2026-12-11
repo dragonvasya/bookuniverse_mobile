@@ -353,6 +353,14 @@ html, body {
 .m-select:focus { border-color: var(--accent); }
 .m-select option { background: var(--bg2); }
 
+.m-archetype-filter {
+  width: 100%;
+  margin-top: 8px;
+  color-scheme: dark;
+  appearance: auto;
+  text-overflow: ellipsis;
+}
+
 .m-event-genre-filter {
   position: relative;
   display: inline-flex;
