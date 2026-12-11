@@ -354,9 +354,9 @@ html, body {
 .m-select option { background: var(--bg2); }
 
 .m-event-genre-filter {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
   min-height: 36px;
   margin-top: 8px;
   padding: 4px 11px;
@@ -368,8 +368,20 @@ html, body {
   font-weight: 600;
   cursor: pointer;
 }
-.m-event-genre-filter input { margin: 0; accent-color: var(--accent); }
-.m-event-genre-filter:has(input:checked) { border-color: var(--accent); }
+.m-event-genre-filter input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.m-event-genre-filter:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
 .m-event-genre-filter:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .m-date-input-wrap {
@@ -620,6 +632,7 @@ html, body {
   text-transform: uppercase;
   z-index: 2;
 }
+.m-ev-ribbon.is-nonfiction { text-transform: none; }
 .m-ev-cover img {
   position: absolute;
   inset: 0;

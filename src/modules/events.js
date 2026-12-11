@@ -145,6 +145,7 @@ function buildCard(book, club, city, isTrending) {
     if (book.genreRibbon) {
         const ribbon = document.createElement('div');
         ribbon.className = 'm-ev-ribbon';
+        ribbon.classList.toggle('is-nonfiction', book.genreRibbon === NONFICTION_GENRE);
         ribbon.textContent = book.genreRibbon;
         coverWrap.appendChild(ribbon);
     }

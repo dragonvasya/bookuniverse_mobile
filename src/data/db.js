@@ -5,7 +5,7 @@
  */
 
 const STORAGE_KEY = 'book-club-universe-v108';
-export const NONFICTION_GENRE = 'Нон-фикшн';
+export const NONFICTION_GENRE = 'нон-фикшн';
 
 const SEED = {
     venues: [
@@ -111,7 +111,7 @@ const SEED = {
         { id: 'cl34', name: 'Переделкино', cityId: 'c1', members: 50000, color: '#2b2d42', memberLabel: 'подписчиков', address: 'Москва, посёлок ДСК «Мичуринец», ул. Погодина, 4', hasLogo: true },
         { id: 'cl35', name: 'Книжный джем', cityId: 'c1', members: 1000, memberLabel: 'подписчиков', color: '#6c9694', hasLogo: true, logoUrl: '/book-jam-logo.jpg' },
         { id: 'cl36', name: 'В ожидании Кафки', cityId: 'c1', members: 139, memberLabel: 'подписчиков', color: '#56758f', hasLogo: true, logoUrl: '/waiting-for-kafka-logo.jpg' },
-        { id: 'cl37', name: 'Книжный бизнес-клуб «12» Павла Анненкова', cityId: 'c1', members: 9600, memberLabel: 'подписчиков', color: '#af4b3e' },
+        { id: 'cl37', name: '"12" Павла Анненкова', cityId: 'c1', members: 9600, memberLabel: 'подписчиков', color: '#af4b3e' },
     ],
     books: [
                 
@@ -3207,6 +3207,7 @@ function applyMigrations(db) {
         const existing = db.clubs.find(club => club.id === clubId);
         if (!existing) db.clubs.push(JSON.parse(JSON.stringify(seedClub)));
         else if (clubId === 'cl35') existing.members = seedClub.members;
+        else if (clubId === 'cl37') existing.name = seedClub.name;
     }
     // Sync any new books from SEED that are missing from cached DB
     SEED.books.forEach(seedBook => {
