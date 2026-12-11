@@ -4,7 +4,7 @@
  * Переиспользует: parseDate, buildRow, isUpcoming, makeGoogleCalendarUrl.
  */
 
-import { getDB } from '@db';
+import { getDB, NONFICTION_GENRE } from '@db';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
 const MONTHS_RU = ['января','февраля','марта','апреля','мая','июня',
@@ -258,6 +258,7 @@ export function initEvents(trendingBooks, openTrends) {
     const listEl = document.getElementById('events-list');
     const citySelect = document.getElementById('filter-city');
     const dateRangeInput = document.getElementById('filter-date-range');
+    const nonfictionFilter = document.getElementById('filter-nonfiction');
     listEl.addEventListener('click', (e) => {
         if (e.target.closest('.m-ev-trend')) openTrends();
     });
@@ -273,15 +274,13 @@ export function initEvents(trendingBooks, openTrends) {
 
     // Update events badge in nav
     const badge = document.getElementById('nav-events-badge');
-    if (badge) {
-        badge.textContent = allEvents.length;
-        badge.classList.toggle('hidden', allEvents.length === 0);
-    }
 
     // Populate city filter
     const clubsById = new Map(db.clubs.map(club => [club.id, club]));
     const citiesById = new Map(db.cities.map(city => [city.id, city]));
     const getCity = book => citiesById.get(clubsById.get(book.clubId)?.cityId);
+    const matchesCity = book => !citySelect.value || getCity(book)?.name === citySelect.value;
+    const matchesGenre = book => (book.genreRibbon === NONFICTION_GENRE) === nonfictionFilter.checked;
     const cityNames = new Set(allEvents.map(book => getCity(book)?.name).filter(Boolean));
     cityNames.forEach(name => {
         const opt = document.createElement('option');
@@ -298,10 +297,10 @@ export function initEvents(trendingBooks, openTrends) {
         return `${y}-${m}-${d}`;
     }
 
-    function getEventDates(cityName) {
+    function getEventDates() {
         const map = new Map();
         allEvents.forEach(book => {
-            if (cityName && getCity(book)?.name !== cityName) return;
+            if (!matchesGenre(book) || !matchesCity(book)) return;
             const club = clubsById.get(book.clubId);
             const dateStr = (book.meetingDate || '').trim().split(' ')[0];
             if (!dateStr) return;
@@ -332,7 +331,7 @@ export function initEvents(trendingBooks, openTrends) {
             onDayCreate: function(dObj, dStr, instance, dayElem) {
                 if (!dayElem.dateObj) return;
                 const key = toDateKey(dayElem.dateObj);
-                const currentEvents = getEventDates(citySelect.value).get(key);
+                const currentEvents = getEventDates().get(key);
                 if (currentEvents && currentEvents.length > 0) {
                     dayElem.classList.add('has-event');
                     const dot = document.createElement('span');
@@ -365,10 +364,14 @@ export function initEvents(trendingBooks, openTrends) {
 
     // Render function
     function render() {
-        const selectedCity = citySelect.value;
+        const genreEvents = allEvents.filter(matchesGenre);
+        if (badge) {
+            badge.textContent = genreEvents.length;
+            badge.classList.toggle('hidden', genreEvents.length === 0);
+        }
 
-        const filtered = allEvents.filter(book => {
-            if (selectedCity && getCity(book)?.name !== selectedCity) return false;
+        const filtered = genreEvents.filter(book => {
+            if (!matchesCity(book)) return false;
             if (selectedDateRange.length > 0) {
                 const bookDate = parseDate(book.meetingDate);
                 if (!bookDate) return false;
@@ -398,10 +401,12 @@ export function initEvents(trendingBooks, openTrends) {
         });
     }
 
-    citySelect.addEventListener('change', () => {
+    function updateFilters() {
         render();
         if (fp) fp.redraw();
-    });
+    }
+    citySelect.addEventListener('change', updateFilters);
+    nonfictionFilter.addEventListener('change', updateFilters);
 
     window.addEventListener('profileUpdated', render);
 

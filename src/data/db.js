@@ -5,6 +5,7 @@
  */
 
 const STORAGE_KEY = 'book-club-universe-v108';
+export const NONFICTION_GENRE = 'Нон-фикшн';
 
 const SEED = {
     venues: [
@@ -1850,6 +1851,7 @@ const SEED = {
             coverUrl: '/cover-annenkov-new-renaissance.jpg',
             meetingDate: '2026-12-16', location: 'Москва',
             registerUrl: 'https://www.12book.club/',
+            genreRibbon: NONFICTION_GENRE,
         },
         {
             id: 'b_annenkov_ai_native', title: 'ИИ в основе бизнеса. Как преобразить компанию', author: 'Кай-Фу Ли',
@@ -1857,6 +1859,7 @@ const SEED = {
             coverUrl: '/cover-annenkov-ai-native.jpg',
             meetingDate: '2027-01-20', location: 'Москва',
             registerUrl: 'https://www.12book.club/',
+            genreRibbon: NONFICTION_GENRE,
         },
         {
             id: 'b_annenkov_co_existence', title: 'Сосуществование. Следующая фаза ИИ', author: 'Итан Моллик',
@@ -1864,6 +1867,7 @@ const SEED = {
             coverUrl: '/cover-annenkov-co-existence.jpg',
             meetingDate: '2027-01-27', location: 'Москва',
             registerUrl: 'https://www.12book.club/',
+            genreRibbon: NONFICTION_GENRE,
         },
         {
             id: 'b601',
