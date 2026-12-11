@@ -353,12 +353,17 @@ html, body {
 .m-select:focus { border-color: var(--accent); }
 .m-select option { background: var(--bg2); }
 
+.m-event-tag-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
 .m-event-genre-filter {
   position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 36px;
-  margin-top: 8px;
   padding: 4px 11px;
   border: 1px solid var(--border2);
   border-radius: 999px;
@@ -633,6 +638,25 @@ html, body {
   z-index: 2;
 }
 .m-ev-ribbon.is-nonfiction { text-transform: none; }
+
+.event-ranking-badges {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    display: grid;
+    gap: 2px;
+    pointer-events: none;
+}
+.event-ranking-badge {
+    background: #79430e;
+    color: #fff;
+    padding: 2px;
+    text-align: center;
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 1.15;
+}
+.event-ranking-badge.is-top-author { background: #155166; }
 .m-ev-cover img {
   position: absolute;
   inset: 0;

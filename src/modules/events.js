@@ -5,6 +5,7 @@
  */
 
 import { getDB, NONFICTION_GENRE } from '@db';
+import { createRankingFilters, renderRankingBadges } from '../event-ranking-filters.js';
 import { buildClubAboutButton } from './club-archetype.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
@@ -97,7 +98,7 @@ export function makeGoogleCalendarUrl(book, club, city) {
 
 // ── Card builder (адаптирован из events-panel.js buildRow) ───────────
 
-function buildCard(book, club, city, isTrending) {
+function buildCard(book, club, city, isTrending, rankingTags) {
     const soon = isSoon(book);
 
     const card = document.createElement('article');
@@ -150,6 +151,7 @@ function buildCard(book, club, city, isTrending) {
         ribbon.textContent = book.genreRibbon;
         coverWrap.appendChild(ribbon);
     }
+    coverWrap.insertAdjacentHTML('beforeend', renderRankingBadges(rankingTags));
     card.appendChild(coverWrap);
 
     // ── Info ──
@@ -266,6 +268,7 @@ export function initEvents(trendingBooks, openTrends) {
     const citySelect = document.getElementById('filter-city');
     const dateRangeInput = document.getElementById('filter-date-range');
     const nonfictionFilter = document.getElementById('filter-nonfiction');
+    const ranking = createRankingFilters(db, document.getElementById('page-events'), updateFilters);
     listEl.addEventListener('click', (e) => {
         if (e.target.closest('.m-ev-trend')) openTrends();
     });
@@ -287,7 +290,9 @@ export function initEvents(trendingBooks, openTrends) {
     const citiesById = new Map(db.cities.map(city => [city.id, city]));
     const getCity = book => citiesById.get(clubsById.get(book.clubId)?.cityId);
     const matchesCity = book => !citySelect.value || getCity(book)?.name === citySelect.value;
-    const matchesGenre = book => (book.genreRibbon === NONFICTION_GENRE) === nonfictionFilter.checked;
+    const matchesTags = book =>
+        (book.genreRibbon === NONFICTION_GENRE) === nonfictionFilter.checked &&
+        ranking.matches(ranking.tagsFor(book));
     const cityNames = new Set(allEvents.map(book => getCity(book)?.name).filter(Boolean));
     cityNames.forEach(name => {
         const opt = document.createElement('option');
@@ -307,7 +312,7 @@ export function initEvents(trendingBooks, openTrends) {
     function getEventDates() {
         const map = new Map();
         allEvents.forEach(book => {
-            if (!matchesGenre(book) || !matchesCity(book)) return;
+            if (!matchesTags(book) || !matchesCity(book)) return;
             const club = clubsById.get(book.clubId);
             const dateStr = (book.meetingDate || '').trim().split(' ')[0];
             if (!dateStr) return;
@@ -371,13 +376,13 @@ export function initEvents(trendingBooks, openTrends) {
 
     // Render function
     function render() {
-        const genreEvents = allEvents.filter(matchesGenre);
+        const taggedEvents = allEvents.filter(matchesTags);
         if (badge) {
-            badge.textContent = genreEvents.length;
-            badge.classList.toggle('hidden', genreEvents.length === 0);
+            badge.textContent = taggedEvents.length;
+            badge.classList.toggle('hidden', taggedEvents.length === 0);
         }
 
-        const filtered = genreEvents.filter(book => {
+        const filtered = taggedEvents.filter(book => {
             if (!matchesCity(book)) return false;
             if (selectedDateRange.length > 0) {
                 const bookDate = parseDate(book.meetingDate);
@@ -404,7 +409,7 @@ export function initEvents(trendingBooks, openTrends) {
         filtered.forEach(book => {
             const club = clubsById.get(book.clubId);
             const city = getCity(book);
-            listEl.appendChild(buildCard(book, club, city, trendingBooks.has(book)));
+            listEl.appendChild(buildCard(book, club, city, trendingBooks.has(book), ranking.tagsFor(book)));
         });
     }
 

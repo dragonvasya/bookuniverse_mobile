@@ -4,8 +4,11 @@
  */
 
 import { getDB } from '@db';
+import { calculatePopularBooks as rankPopularBooks, calculateTopAuthors, normalizeAuthorName, normalizeTitle } from '../data/reading-rankings.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 import { makeGoogleCalendarUrl } from './events.js';
+
+export { normalizeTitle };
 
 const MONTHS_RU = ['января','февраля','марта','апреля','мая','июня',
                    'июля','августа','сентября','октября','ноября','декабря'];
@@ -67,147 +70,9 @@ export function escapeHtml(str) {
         .replace(/'/g, '&#039;');
 }
 
-export function normalizeTitle(title) {
-    if (!title) return '';
-    let norm = title.trim().toLowerCase()
-        .replace(/ё/g, 'е')
-        .replace(/["""''«»\u2018\u2019\u201c\u201d\u00ab\u00bb]/g, '')
-        .replace(/\s+\./g, '.')
-        .replace(/\s+/g, ' ').trim();
-    if (norm === 'скажи жизни да' || norm === 'скажи жизни да!' || norm === 'сказать жизни да' || norm === 'сказать жизни да!') {
-        norm = 'сказать жизни да!';
-    }
-    return norm;
-}
-
-const AUTHOR_CANONICAL = {
-    'стругацкие': 'Аркадий и Борис Стругацкие',
-    'а. и б. стругацкие': 'Аркадий и Борис Стругацкие',
-    'братья стругацкие': 'Аркадий и Борис Стругацкие',
-    'аркадий и борис стругацкие': 'Аркадий и Борис Стругацкие',
-    'достоевский': 'Ф.М. Достоевский',
-    'фёдор достоевский': 'Ф.М. Достоевский',
-    'федор достоевский': 'Ф.М. Достоевский',
-    'ф.м. достоевский': 'Ф.М. Достоевский',
-    'булгаков': 'Михаил Булгаков',
-    'михаил булгаков': 'Михаил Булгаков',
-    'франкл': 'Виктор Франкл',
-    'виктор франкл': 'Виктор Франкл',
-    'ремарк': 'Эрих Мария Ремарк',
-    'эрих мария ремарк': 'Эрих Мария Ремарк',
-    'набоков': 'Владимир Набоков',
-    'в.в. набоков': 'Владимир Набоков',
-    'в. в. набоков': 'Владимир Набоков',
-    'владимир набоков': 'Владимир Набоков',
-    'драйзер': 'Теодор Драйзер',
-    'теодор драйзер': 'Теодор Драйзер',
-    'кундера': 'Милан Кундера',
-    'м. кундера': 'Милан Кундера',
-    'милан кундера': 'Милан Кундера',
-    'шекспир': 'Уильям Шекспир',
-    'у. шекспир': 'Уильям Шекспир',
-    'уильям шекспир': 'Уильям Шекспир',
-    'маркес': 'Габриэль Гарсиа Маркес',
-    'габриэль гарсиа маркес': 'Габриэль Гарсиа Маркес',
-    'гессе': 'Герман Гессе',
-    'г. гессе': 'Герман Гессе',
-    'герман гессе': 'Герман Гессе',
-    'довлатов': 'Сергей Довлатов',
-    'сергей довлатов': 'Сергей Довлатов',
-    'исигуро': 'Кадзуо Исигуро',
-    'кадзуо исигуро': 'Кадзуо Исигуро',
-    'поляринов': 'Алексей Поляринов',
-    'алексей поляринов': 'Алексей Поляринов',
-    'пастернак': 'Борис Пастернак',
-    'борис пастернак': 'Борис Пастернак',
-    'гончаров': 'Иван Гончаров',
-    'иван гончаров': 'Иван Гончаров',
-    'айтматов': 'Чингиз Айтматов',
-    'чингиз айтматов': 'Чингиз Айтматов',
-    'брэдбери': 'Рэй Брэдбери',
-    'рэй брэдбери': 'Рэй Брэдбери',
-    'соколов': 'Саша Соколов',
-    'саша соколов': 'Саша Соколов',
-    'чехов': 'А.П. Чехов',
-    'антон чехов': 'А.П. Чехов',
-    'а.п. чехов': 'А.П. Чехов',
-    'кафка': 'Франц Кафка',
-    'франц кафка': 'Франц Кафка',
-    'фолкнер': 'Уильям Фолкнер',
-    'уильям фолкнер': 'Уильям Фолкнер',
-    'фромм': 'Эрих Фромм',
-    'эрих фромм': 'Эрих Фромм',
-    'лермонтов': 'М.Ю. Лермонтов',
-    'м.ю. лермонтов': 'М.Ю. Лермонтов',
-    'толстой': 'Л.Н. Толстой',
-    'лев толстой': 'Л.Н. Толстой',
-    'лёв толстой': 'Л.Н. Толстой',
-    'л.н. толстой': 'Л.Н. Толстой',
-    'л. н. толстой': 'Л.Н. Толстой',
-    'лев николаевич толстой': 'Л.Н. Толстой',
-};
-
-function normalizeAuthorName(author) {
-    if (!author) return '';
-    const key = author.trim().toLowerCase();
-    return AUTHOR_CANONICAL[key] || author.trim();
-}
-
-function calculateTopAuthors(db) {
-    const authorMap = new Map();
-    db.books.forEach(book => {
-        const author = normalizeAuthorName(book.author);
-        const title = normalizeTitle(book.title);
-        const club = db.clubs.find(c => c.id === book.clubId);
-        if (!author || !title || !club) return;
-        const key = author.toLowerCase();
-        if (!authorMap.has(key)) authorMap.set(key, { author, clubs: new Set(), titles: new Set() });
-        const item = authorMap.get(key);
-        item.clubs.add(club.id);
-        item.titles.add(title);
-    });
-
-    return [...authorMap.values()]
-        .filter(({ titles }) => titles.size > 1)
-        .map(({ author, clubs, titles }) => ({ author, totalClubs: clubs.size, totalBooks: titles.size }))
-        .sort((a, b) => b.totalBooks - a.totalBooks || a.author.localeCompare(b.author, 'ru'));
-}
-
 function calculatePopularBooks(db) {
-    const titleMap = {};
-    db.books.forEach(book => {
-        if (!book.title) return;
-        const club = db.clubs.find(c => c.id === book.clubId);
-        if (!club) return;
-        const norm = normalizeTitle(book.title);
-        if (!norm) return;
-        if (!titleMap[norm]) {
-            titleMap[norm] = {
-                title: book.title.trim(),
-                years: new Set(),
-                clubs: [],
-                discussions: [],
-                coverUrl: book.coverUrl && !book.coverUrl.startsWith('data:image/svg') ? book.coverUrl : '',
-                author: book.author || '',
-                normKey: norm
-            };
-        } else {
-            if (!titleMap[norm].coverUrl && book.coverUrl && !book.coverUrl.startsWith('data:image/svg')) {
-                titleMap[norm].coverUrl = book.coverUrl;
-            }
-            if (book.title && book.title.includes('ё') && !titleMap[norm].title.includes('ё')) {
-                titleMap[norm].title = book.title.trim();
-            }
-            if (!titleMap[norm].author && book.author) {
-                titleMap[norm].author = book.author;
-            }
-        }
-        if (book.year) titleMap[norm].years.add(book.year);
-        const city = db.cities.find(c => c.id === club.cityId);
-        if (!titleMap[norm].clubs.find(e => e.club.id === club.id)) {
-            titleMap[norm].clubs.push({ club, city });
-        }
-        titleMap[norm].discussions.push({
+    return rankPopularBooks(db).map(item => {
+        const discussions = item.discussions.map(({ book, club, city }) => ({
             book,
             club,
             city,
@@ -217,22 +82,12 @@ function calculatePopularBooks(db) {
             location: book.location,
             registerUrl: book.registerUrl,
             year: book.year
-        });
+        }));
+        const upcoming = discussions
+            .filter(d => d.isUpcoming)
+            .sort((a, b) => a.meetingDate.localeCompare(b.meetingDate));
+        return { ...item, discussions, upcoming };
     });
-
-    return Object.values(titleMap)
-        .filter(item => item.clubs.length >= 2)
-        .map(item => {
-            const upcoming = item.discussions
-                .filter(d => d.isUpcoming)
-                .sort((a, b) => (a.meetingDate > b.meetingDate ? 1 : -1));
-            return {
-                ...item,
-                year: [...item.years].sort().join('–'),
-                upcoming
-            };
-        })
-        .sort((a, b) => b.clubs.length - a.clubs.length);
 }
 
 // ── Author Books Data & Modal ─────────────────────────────────────────
