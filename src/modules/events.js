@@ -5,7 +5,7 @@
  */
 
 import { getDB, NONFICTION_GENRE } from '@db';
-import { createRankingFilters, renderRankingBadges } from '../event-ranking-filters.js';
+import { createRankingFilters } from '../event-ranking-filters.js';
 import { buildClubAboutButton } from './club-archetype.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
@@ -98,7 +98,7 @@ export function makeGoogleCalendarUrl(book, club, city) {
 
 // ── Card builder (адаптирован из events-panel.js buildRow) ───────────
 
-function buildCard(book, club, city, isTrending, rankingTags) {
+function buildCard(book, club, city, isTrending) {
     const soon = isSoon(book);
 
     const card = document.createElement('article');
@@ -144,14 +144,12 @@ function buildCard(book, club, city, isTrending, rankingTags) {
     } else {
         coverWrap.appendChild(makePlaceholder());
     }
-    if (book.genreRibbon) {
+    if (book.genreRibbon && book.genreRibbon !== NONFICTION_GENRE) {
         const ribbon = document.createElement('div');
         ribbon.className = 'm-ev-ribbon';
-        ribbon.classList.toggle('is-nonfiction', book.genreRibbon === NONFICTION_GENRE);
         ribbon.textContent = book.genreRibbon;
         coverWrap.appendChild(ribbon);
     }
-    coverWrap.insertAdjacentHTML('beforeend', renderRankingBadges(rankingTags));
     card.appendChild(coverWrap);
 
     // ── Info ──
@@ -409,7 +407,7 @@ export function initEvents(trendingBooks, openTrends) {
         filtered.forEach(book => {
             const club = clubsById.get(book.clubId);
             const city = getCity(book);
-            listEl.appendChild(buildCard(book, club, city, trendingBooks.has(book), ranking.tagsFor(book)));
+            listEl.appendChild(buildCard(book, club, city, trendingBooks.has(book)));
         });
     }
 

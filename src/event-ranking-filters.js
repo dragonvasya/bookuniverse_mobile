@@ -25,11 +25,3 @@ export function createRankingFilters(db, container, onChange) {
         }
     };
 }
-
-export function renderRankingBadges({ popular, topAuthor }) {
-    if (!popular && !topAuthor) return '';
-    return `<div class="event-ranking-badges">
-        ${popular ? '<span class="event-ranking-badge">часто обсуждают</span>' : ''}
-        ${topAuthor ? '<span class="event-ranking-badge is-top-author">топовый писатель</span>' : ''}
-    </div>`;
-}

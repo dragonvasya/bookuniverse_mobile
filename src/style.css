@@ -637,26 +637,6 @@ html, body {
   text-transform: uppercase;
   z-index: 2;
 }
-.m-ev-ribbon.is-nonfiction { text-transform: none; }
-
-.event-ranking-badges {
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 2;
-    display: grid;
-    gap: 2px;
-    pointer-events: none;
-}
-.event-ranking-badge {
-    background: #79430e;
-    color: #fff;
-    padding: 2px;
-    text-align: center;
-    font-size: 8px;
-    font-weight: 700;
-    line-height: 1.15;
-}
-.event-ranking-badge.is-top-author { background: #155166; }
 .m-ev-cover img {
   position: absolute;
   inset: 0;

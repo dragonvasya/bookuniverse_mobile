@@ -4,7 +4,7 @@
  * Переиспользует: данные club.archetype из db.js
  */
 
-import { getDB } from '@db';
+import { getDB, NONFICTION_GENRE } from '@db';
 import { buildClubRecommendations } from '../data/club-recommendations.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
@@ -383,7 +383,7 @@ function buildClubDetail(club, db) {
             } else {
                 coverWrap.appendChild(buildFallback(book));
             }
-            if (book.genreRibbon) {
+            if (book.genreRibbon && book.genreRibbon !== NONFICTION_GENRE) {
                 const ribbon = document.createElement('div');
                 ribbon.className = 'm-book-ribbon';
                 ribbon.textContent = book.genreRibbon;
