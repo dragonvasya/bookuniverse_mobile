@@ -50,12 +50,6 @@ export function openArchetypeModal(title, description) {
     body.scrollTop = 0;
 }
 
-export function populateArchetypeFilter(select, clubs) {
-    const titles = new Set(clubs.map(club => club?.archetype?.title).filter(Boolean));
-    const options = [...titles].sort((a, b) => a.localeCompare(b, 'ru'));
-    select.replaceChildren(new Option('Все архетипы', ''), ...options.map(title => new Option(title, title)));
-}
-
 export function buildClubAboutButton(club) {
     const archetype = club?.archetype;
     if (!archetype?.title || !archetype.description) return null;
