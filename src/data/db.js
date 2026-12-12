@@ -2443,6 +2443,14 @@ const SEED = {
             registerUrl: 'https://t.me/bookclub_msu',
         },
         {
+            id: 'b_msu_the_shining_2026_12_13', title: 'Сияние', author: 'Стивен Кинг',
+            clubId: 'cl17', color: '#8c3e42', year: 2026, coverUrl: '/cover-the-shining.jpg',
+            meetingDate: '2026-12-13', meetingTime: '15:00', meetingUtcOffset: '+03:00',
+            location: 'Москва, ул. Дубининская, д. 20, стр. 1, Центральная детская библиотека № 14, отдел «Научка» (м. Павелецкая)',
+            price: 'Донат от 350 ₽',
+            registerUrl: 'https://t.me/bookclub_msu/1100',
+        },
+        {
             id: 'b1024', title: 'День рождения клуба (6 лет)', author: 'Книжный клуб МГУ',
             clubId: 'cl17', color: '#aa33ff', year: 2026,
             coverUrl: '/mgu-logo.jpg',
