@@ -6,6 +6,7 @@
 
 import { getDB, NONFICTION_GENRE } from '@db';
 import { createRankingFilters } from '../event-ranking-filters.js';
+import { createCinemaCover, createCinemaTag, formatCinemaTitle, isCinemaEvent } from '../cinema-event.js';
 import { buildClubAboutButton } from './club-archetype.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
@@ -70,10 +71,15 @@ function formatMonthShort(dateStr) {
 }
 
 export function makeGoogleCalendarUrl(book, club, city) {
-    const title = encodeURIComponent(`Книжный клуб: ${book.title} (${club.name})`);
+    const cinema = isCinemaEvent(book);
+    const eventTitle = cinema ? `Кинопоказ: ${formatCinemaTitle(book)}` : `Книжный клуб: ${book.title}`;
+    const title = encodeURIComponent(`${eventTitle} (${club.name})`);
     const loc = encodeURIComponent(book.location || (city?.name === 'Онлайн' ? 'Онлайн' : city?.name || ''));
+    const description = cinema
+        ? `Кинопоказ «${formatCinemaTitle(book)}»\n${book.director ? `Режиссёр: ${book.director}\n` : ''}`
+        : `Обсуждение книги "${book.title}"\nАвтор: ${book.author}\n`;
     const details = encodeURIComponent(
-        `Обсуждение книги "${book.title}"\nАвтор: ${book.author}\nКлуб: ${club.name}\n\n` +
+        description + `Клуб: ${club.name}\n\n` +
         (book.registerUrl ? `Регистрация: ${book.registerUrl}` : '')
     );
     let datesParam = '';
@@ -82,10 +88,13 @@ export function makeGoogleCalendarUrl(book, club, city) {
         if (book.meetingTime) {
             const m = book.meetingTime.match(/(\d{1,2}):(\d{2})/);
             if (m && d) {
-                d.setHours(parseInt(m[1]), parseInt(m[2]), 0);
-                const end = new Date(d.getTime() + 2 * 60 * 60 * 1000);
+                const [, hour, minute] = m;
+                const start = book.meetingUtcOffset
+                    ? new Date(`${book.meetingDate.slice(0, 10)}T${hour.padStart(2, '0')}:${minute}:00${book.meetingUtcOffset}`)
+                    : new Date(d.setHours(Number(hour), Number(minute), 0, 0));
+                const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
                 const fmt = (dt) => dt.toISOString().replace(/[-:]/g,'').split('.')[0] + 'Z';
-                datesParam = `${fmt(d)}/${fmt(end)}`;
+                datesParam = `${fmt(start)}/${fmt(end)}`;
             }
         }
         if (!datesParam && d) {
@@ -100,6 +109,7 @@ export function makeGoogleCalendarUrl(book, club, city) {
 
 function buildCard(book, club, city, isTrending) {
     const soon = isSoon(book);
+    const cinema = isCinemaEvent(book);
 
     const card = document.createElement('article');
     card.className = 'm-ev-card' + (soon ? ' is-soon' : '');
@@ -130,27 +140,7 @@ function buildCard(book, club, city, isTrending) {
     }
     card.appendChild(dateCol);
 
-    // ── Cover ──
-    const coverWrap = document.createElement('div');
-    coverWrap.className = 'm-ev-cover';
-    if (book.coverUrl && !book.coverUrl.startsWith('data:image/svg')) {
-        const img = document.createElement('img');
-        img.src = book.coverUrl;
-        img.alt = book.title;
-        img.loading = 'lazy';
-        img.referrerPolicy = 'no-referrer';
-        img.onerror = () => { img.replaceWith(makePlaceholder()); };
-        coverWrap.appendChild(img);
-    } else {
-        coverWrap.appendChild(makePlaceholder());
-    }
-    if (book.genreRibbon && book.genreRibbon !== NONFICTION_GENRE) {
-        const ribbon = document.createElement('div');
-        ribbon.className = 'm-ev-ribbon';
-        ribbon.textContent = book.genreRibbon;
-        coverWrap.appendChild(ribbon);
-    }
-    card.appendChild(coverWrap);
+    card.appendChild(cinema ? createCinemaCover(book) : buildBookCover(book));
 
     // ── Info ──
     const info = document.createElement('div');
@@ -170,13 +160,21 @@ function buildCard(book, club, city, isTrending) {
 
     const titleEl = document.createElement('div');
     titleEl.className = 'm-ev-title';
-    titleEl.textContent = book.title;
-    info.appendChild(titleEl);
+    titleEl.textContent = cinema ? formatCinemaTitle(book) : book.title;
+    if (cinema) {
+        const line = document.createElement('div');
+        line.className = 'cinema-event-title';
+        line.append(titleEl, createCinemaTag());
+        info.appendChild(line);
+    } else {
+        info.appendChild(titleEl);
+    }
 
-    if (book.author) {
+    const creator = cinema ? book.director : book.author;
+    if (creator) {
         const authorEl = document.createElement('div');
         authorEl.className = 'm-ev-author';
-        authorEl.textContent = book.author;
+        authorEl.textContent = creator;
         info.appendChild(authorEl);
     }
 
@@ -197,7 +195,7 @@ function buildCard(book, club, city, isTrending) {
         regEl.href = book.registerUrl;
         regEl.target = '_blank';
         regEl.rel = 'noopener noreferrer';
-        regEl.setAttribute('aria-label', `Записаться на обсуждение «${book.title}»`);
+        regEl.setAttribute('aria-label', `Записаться на ${cinema ? 'кинопоказ' : 'обсуждение'} «${book.title}»`);
         regEl.innerHTML = '<i class="ph ph-arrow-right" aria-hidden="true"></i> Записаться';
         meta.appendChild(regEl);
     }
@@ -220,6 +218,8 @@ function buildCard(book, club, city, isTrending) {
     info.appendChild(meta);
     card.appendChild(info);
 
+    if (cinema) return card;
+
     // ── Bookmark Action ──
     const bookmarkBtn = document.createElement('button');
     bookmarkBtn.type = 'button';
@@ -236,6 +236,29 @@ function buildCard(book, club, city, isTrending) {
     card.appendChild(bookmarkBtn);
 
     return card;
+}
+
+function buildBookCover(book) {
+    const coverWrap = document.createElement('div');
+    coverWrap.className = 'm-ev-cover';
+    if (book.coverUrl && !book.coverUrl.startsWith('data:image/svg')) {
+        const img = document.createElement('img');
+        img.src = book.coverUrl;
+        img.alt = book.title;
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.onerror = () => img.replaceWith(makePlaceholder());
+        coverWrap.appendChild(img);
+    } else {
+        coverWrap.appendChild(makePlaceholder());
+    }
+    if (book.genreRibbon && book.genreRibbon !== NONFICTION_GENRE) {
+        const ribbon = document.createElement('div');
+        ribbon.className = 'm-ev-ribbon';
+        ribbon.textContent = book.genreRibbon;
+        coverWrap.appendChild(ribbon);
+    }
+    return coverWrap;
 }
 
 function makePlaceholder() {

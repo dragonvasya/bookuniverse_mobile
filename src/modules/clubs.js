@@ -5,6 +5,7 @@
  */
 
 import { getDB, NONFICTION_GENRE } from '@db';
+import { createCinemaCover, createCinemaTag, formatCinemaTitle, isCinemaEvent } from '../cinema-event.js';
 import { buildClubRecommendations } from '../data/club-recommendations.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
@@ -148,6 +149,7 @@ function buildClubMeetings(books, allowRegistration) {
     const list = document.createElement('div');
     list.className = 'm-club-events';
     books.forEach(book => {
+        const cinema = isCinemaEvent(book);
         const url = allowRegistration && book.registerUrl;
         const row = document.createElement(url ? 'a' : 'div');
         row.className = 'm-mini-event';
@@ -164,15 +166,24 @@ function buildClubMeetings(books, allowRegistration) {
         info.className = 'm-mini-event-info';
         const title = document.createElement('div');
         title.className = 'm-mini-event-title';
-        title.textContent = book.title;
-        info.appendChild(title);
+        title.textContent = cinema ? formatCinemaTitle(book) : book.title;
+        if (cinema) {
+            const line = document.createElement('div');
+            line.className = 'cinema-event-title';
+            line.append(title, createCinemaTag());
+            info.appendChild(line);
+        } else {
+            info.appendChild(title);
+        }
         if (book.location) {
             const location = document.createElement('div');
             location.className = 'm-mini-event-location';
             location.textContent = book.location;
             info.appendChild(location);
         }
-        row.append(date, info);
+        row.appendChild(date);
+        if (cinema) row.appendChild(createCinemaCover(book));
+        row.appendChild(info);
         if (url) {
             const arrow = document.createElement('i');
             arrow.className = 'ph ph-arrow-right m-mini-event-arrow';
@@ -189,10 +200,11 @@ function buildClubDetail(club, db) {
     container.innerHTML = '';
 
     const city = db.cities.find(c => c.id === club.cityId);
-    const books = db.books.filter(b => b.clubId === club.id);
-    const upcomingBooks = books.filter(b => b.meetingDate && !isPast(b.meetingDate))
+    const clubEntries = db.books.filter(b => b.clubId === club.id);
+    const books = clubEntries.filter(book => !isCinemaEvent(book));
+    const upcomingBooks = clubEntries.filter(b => b.meetingDate && !isPast(b.meetingDate))
         .sort((a, b) => (a.meetingDate || '').localeCompare(b.meetingDate || ''));
-    const pastBooks = books.filter(b => b.meetingDate && !b.statsOnly && isPast(b.meetingDate))
+    const pastBooks = clubEntries.filter(b => b.meetingDate && !b.statsOnly && isPast(b.meetingDate))
         .sort((a, b) => b.meetingDate.localeCompare(a.meetingDate));
 
     // Hero

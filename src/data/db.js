@@ -1813,6 +1813,15 @@ const SEED = {
         },
         // ── На чердаке (cl19, Москва) ─────────────────────────────
         {
+            id: 'ev_cherdak_serendipity_2026_12_17', title: 'Интуиция',
+            eventType: 'cinema', eventOnly: true, filmYear: 2001, director: 'Питер Челсом',
+            clubId: 'cl19', color: '#f3b6c2', coverUrl: '/poster-serendipity-2001.jpg',
+            meetingDate: '2026-12-17', meetingTime: '18:30', meetingUtcOffset: '+03:00',
+            location: 'Кофейня «Кароче кофе», м. Бауманская, Старокирочный пер., 16/2с1',
+            price: '600 ₽',
+            registerUrl: 'https://t.me/ariadna_by',
+        },
+        {
             id: 'b_cherdak_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl19', color: '#f3b6c2', year: 2026,
             coverUrl: '/cover-east-of-eden.jpg',
@@ -3241,6 +3250,10 @@ function applyMigrations(db) {
             if (seedBook.isClubTop !== undefined) existing.isClubTop = seedBook.isClubTop;
             if (seedBook.meetingDate) existing.meetingDate = seedBook.meetingDate;
             if (seedBook.meetingTime) existing.meetingTime = seedBook.meetingTime;
+            if (seedBook.meetingUtcOffset) existing.meetingUtcOffset = seedBook.meetingUtcOffset;
+            if (seedBook.eventType) existing.eventType = seedBook.eventType;
+            if (seedBook.filmYear) existing.filmYear = seedBook.filmYear;
+            if (seedBook.director) existing.director = seedBook.director;
             if (seedBook.registerUrl) existing.registerUrl = seedBook.registerUrl;
             if (seedBook.location) existing.location = seedBook.location;
             if (seedBook.venueId) existing.venueId = seedBook.venueId;

@@ -5,6 +5,7 @@
  */
 
 import { getDB } from '@db';
+import { isCinemaEvent } from '../cinema-event.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
 const TODAY = new Date();
@@ -47,6 +48,7 @@ function searchBooks(query) {
 
     const found = {};
     db.books.forEach(book => {
+        if (isCinemaEvent(book)) return;
         if (
             (book.title  && book.title.toLowerCase().includes(q)) ||
             (book.author && book.author.toLowerCase().includes(q))
