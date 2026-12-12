@@ -219,6 +219,67 @@ const TRENDS = [
             ['Наука и первый контакт', 'История Райланда Грейса и Рокки даёт повод обсудить, как герои находят общий язык и решают научные задачи вместе.'],
         ],
     },
+    {
+        title: '1984',
+        author: 'Джордж Оруэлл',
+        from: '2026-01-01',
+        coverUrl: '/cover-orwell-1984.jpg',
+        additionalMeetings: [
+            {
+                clubName: 'Деловой ЛитКлуб',
+                cityName: 'Онлайн',
+                dateKey: '2026-03-26',
+                meetingTime: '19:00 МСК',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://t.me/litclub/701',
+            },
+            {
+                clubName: 'Книжный клуб Inhound',
+                cityName: 'Онлайн',
+                dateKey: '2026-04-04',
+                pastStatus: 'Первая встреча цикла',
+                sourceUrl: 'https://inhound.club/1984',
+            },
+            {
+                clubName: 'Книжный клуб Научной библиотеки НГУЭУ',
+                cityName: 'Новосибирск',
+                dateKey: '2026-04-28',
+                meetingTime: '15:05',
+                location: 'Научная библиотека НГУЭУ, ауд. 3-110',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://public.nsuem.ru/employee/events/147495/',
+            },
+            {
+                clubName: 'Женский книжный клуб Екатеринбурга',
+                cityName: 'Екатеринбург',
+                dateKey: '2026-06-27',
+                meetingTime: '12:00',
+                location: 'Библиотека № 26, ул. Белинского, 163Б',
+                sourceUrl: 'https://t.me/wbcekb/110',
+            },
+            {
+                clubName: 'Книжный клуб «Не осудим, но обсудим!»',
+                cityName: 'Алматы',
+                dateKey: '2026-08-15',
+                meetingTime: '13:00',
+                sourceUrl: 'https://t.me/neosudimnoobsudimkk/200',
+            },
+            {
+                clubName: 'Книжный клуб «Классика. Перезагрузка»',
+                cityName: 'Ярославль',
+                dateKey: '2026-11-01',
+                meetingTime: '16:00',
+                location: 'Центр библиотечного обслуживания молодежи, Московский проспект, 147',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://tryvibe.online/events/185006',
+            },
+        ],
+        summaryNote: 'Дата встречи НГУЭУ взята из текста анонса. С 13 сентября 2027 года роман читает Curiosophy с Александрой Архиповой.',
+        drivers: [
+            ['Язык и власть', 'Новояз и переписывание прошлого дают повод обсудить, как язык влияет на способность спорить с официальной версией событий.'],
+            ['Наблюдение и личная свобода', 'История Уинстона и Джулии помогает поставить вопрос о том, как постоянное наблюдение меняет поведение и доверие между людьми.'],
+        ],
+    },
 ];
 
 function getTrendEvents(db, trend) {
@@ -457,7 +518,7 @@ export function initTrends() {
         }
         const titleKey = normalizeTitle(trend.title);
         const fallbackCover = db.books.find(book => normalizeTitle(book.title) === titleKey &&
-            book.coverUrl && !book.coverUrl.startsWith('data:'))?.coverUrl;
+            book.coverUrl && !book.coverUrl.startsWith('data:'))?.coverUrl ?? trend.coverUrl;
         return renderTrend(trend, events, today, fallbackCover);
     }).join('');
     container.querySelectorAll('.m-trend-cover').forEach(image => {
