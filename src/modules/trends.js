@@ -165,6 +165,60 @@ const TRENDS = [
             ['Противоречивые версии событий', 'Дневник и письмо предлагают разные объяснения произошедшего. За обсуждением можно сопоставить улики и решить, кому верить.'],
         ],
     },
+    {
+        title: 'Проект «Аве Мария»',
+        author: 'Энди Вейер',
+        premiere: {
+            date: '2026-03-20',
+            label: 'Выход фильма в кинотеатрах США',
+            url: 'https://www.aboutamazon.com/news/entertainment/project-hail-mary-early-movie-tickets-prime-members',
+            description: 'В широкий прокат вышла экранизация «Проект „Конец света“» с Райаном Гослингом.',
+        },
+        additionalMeetings: [
+            {
+                clubName: 'Онлайн-клуб «Мысли через текст»',
+                cityName: 'Онлайн',
+                dateKey: '2026-03-29',
+                pastStatus: 'Обсуждение на LiveLib',
+                sourceUrl: 'https://www.livelib.ru/group/1990/post/198424-obsuzhdaem-proekt-ave-mariya-onlajn-knizhnyj-klub-v-marte-2026',
+            },
+            {
+                clubName: 'Книжный клуб «Нам по пути»',
+                cityName: 'Онлайн',
+                dateKey: '2026-06-13',
+                meetingTime: '12:00',
+                sourceUrl: 'https://t.me/nampoputipodcast/588',
+            },
+            {
+                clubName: 'Книжный клуб The Station',
+                cityName: 'Онлайн',
+                dateKey: '2026-07-12',
+                pastStatus: 'Клубный эфир',
+                sourceUrl: 'https://www.youtube.com/watch?v=_NxovATze8I',
+            },
+            {
+                clubName: 'Книжный клуб пространства «Соты»',
+                cityName: 'Новое Девяткино',
+                dateKey: '2026-09-19',
+                meetingTime: '14:00',
+                location: 'СКК «Рондо», Школьная ул., 6',
+                sourceUrl: 'https://www.ecoruspace.me/?action=view&id_news=173703463',
+            },
+            {
+                clubName: 'Книжный клуб Views.Books',
+                cityName: 'Онлайн',
+                dateKey: '2026-11-08',
+                meetingTime: '12:00',
+                pastStatus: 'Была в афише',
+                sourceUrl: 'https://www.ecoruspace.me/?action=view&id_news=156906432',
+            },
+        ],
+        summaryNote: 'Для встречи Views.Books известен анонс. Клуб «Читаем по любви» включил книгу в программу 1–30 декабря без отдельной даты обсуждения.',
+        drivers: [
+            ['Выход фильма на Prime Video', 'С 3 июля 2026 года экранизация стала доступна на платформе.'],
+            ['Наука и первый контакт', 'История Райланда Грейса и Рокки даёт повод обсудить, как герои находят общий язык и решают научные задачи вместе.'],
+        ],
+    },
 ];
 
 function getTrendEvents(db, trend) {
@@ -376,6 +430,7 @@ function renderTrend(trend, events, today, fallbackCover) {
                 <ul class="m-trend-timeline">${readingRows}</ul>
             </section>` : ''}
             <p class="m-trend-summary">${summary}</p>
+            ${trend.summaryNote ? `<p class="m-trend-summary">${escapeHtml(trend.summaryNote)}</p>` : ''}
             ${rows ? `<details class="m-trend-clubs">
                 <summary>Клубы и даты <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
                 <ol class="m-trend-timeline" aria-label="Календарь обсуждений">${rows}</ol>
