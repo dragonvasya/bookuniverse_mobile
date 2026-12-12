@@ -699,7 +699,11 @@ html, body {
     text-align: center;
     line-height: 1.2;
 }
-.shared-reading-yarn { font-size: 24px; line-height: 1.1; }
+.shared-reading-yarn {
+    font-size: 48px;
+    line-height: 1;
+    filter: grayscale(1) sepia(1) saturate(8) hue-rotate(312deg) brightness(1.12);
+}
 .shared-reading-duration { font-size: 11px; font-weight: 600; }
 .shared-reading-status {
     padding: 2px 5px;
