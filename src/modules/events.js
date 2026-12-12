@@ -6,6 +6,7 @@
 
 import { getDB, NONFICTION_GENRE } from '@db';
 import { createEventFilters } from '../event-filters.js';
+import { isPastTimedEvent } from '../event-time.js';
 import { createCinemaCover, createCinemaTag, formatCinemaTitle, isCinemaEvent } from '../cinema-event.js';
 import { createSharedReadingDate, createSharedReadingTag, eventStartDate, isSharedReading, sharedReadingStatus, watchSharedReadings } from '../shared-reading.js';
 import { buildClubAboutButton } from './club-archetype.js';
@@ -40,7 +41,7 @@ function isPast(dateStr) {
 }
 
 function isUpcoming(book) {
-    return !!book.meetingDate && !isPast(book.meetingDate);
+    return Boolean(book.meetingDate) && !(isPastTimedEvent(book) ?? isPast(book.meetingDate));
 }
 
 function isSoon(book) {

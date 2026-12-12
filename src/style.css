@@ -700,9 +700,33 @@ html, body {
     line-height: 1.2;
 }
 .shared-reading-yarn {
-    font-size: 48px;
-    line-height: 1;
-    filter: grayscale(1) sepia(1) saturate(8) hue-rotate(312deg) brightness(1.12);
+    position: relative;
+    display: block;
+    width: 58px;
+    height: 54px;
+}
+.shared-reading-yarn::before {
+    content: '';
+    position: absolute;
+    inset: 1px 8px 3px 0;
+    border-radius: 50%;
+    background:
+        linear-gradient(128deg, #ffc1ba80, transparent 42%, transparent 60%, #7f142b9c),
+        linear-gradient(35deg, transparent 30%, #a72537 30% 33%, #ef495a 33% 39%, #ff8289 39% 42%, #ca2c43 42% 45%, transparent 45%),
+        repeating-linear-gradient(141deg, #ed394b 0 4px, #ff6974 4px 6px, #a91f36 6px 8px);
+    box-shadow: inset 0 0 0 1px #ff95976b, 0 2px 3px #160a19a0;
+}
+.shared-reading-yarn::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 4px;
+    width: 17px;
+    height: 12px;
+    border-bottom: 3px solid #ff5665;
+    border-right: 3px solid #ff5665;
+    border-radius: 0 0 12px 0;
+    transform: rotate(-25deg);
 }
 .shared-reading-duration { font-size: 11px; font-weight: 600; }
 .shared-reading-status {

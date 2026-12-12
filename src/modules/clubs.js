@@ -5,6 +5,7 @@
  */
 
 import { getDB, NONFICTION_GENRE } from '@db';
+import { isPastTimedEvent } from '../event-time.js';
 import { createCinemaCover, createCinemaTag, formatCinemaTitle, isCinemaEvent } from '../cinema-event.js';
 import { createSharedReadingDate, createSharedReadingTag, eventStartDate, isSharedReading, sharedReadingStatus, watchSharedReadings } from '../shared-reading.js';
 import { buildClubRecommendations } from '../data/club-recommendations.js';
@@ -36,7 +37,7 @@ function isPast(dateStr) {
 
 function isUpcomingEvent(book) {
     if (isSharedReading(book)) return sharedReadingStatus(book) !== 'hidden';
-    return Boolean(book.meetingDate) && !isPast(book.meetingDate);
+    return Boolean(book.meetingDate) && !(isPastTimedEvent(book) ?? isPast(book.meetingDate));
 }
 
 function formatDateFull(dateStr, timeStr) {
@@ -215,7 +216,7 @@ function buildClubDetail(club, db) {
     const books = clubEntries.filter(book => !isCinemaEvent(book));
     const upcomingBooks = clubEntries.filter(isUpcomingEvent)
         .sort((a, b) => eventStartDate(a).localeCompare(eventStartDate(b)));
-    const pastBooks = clubEntries.filter(b => b.meetingDate && !b.statsOnly && isPast(b.meetingDate))
+    const pastBooks = clubEntries.filter(b => b.meetingDate && !b.statsOnly && !isUpcomingEvent(b))
         .sort((a, b) => b.meetingDate.localeCompare(a.meetingDate));
 
     // Hero
