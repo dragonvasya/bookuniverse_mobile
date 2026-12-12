@@ -417,7 +417,7 @@ function openBookModal(db, item) {
             const clubName = u.club ? u.club.name : '';
             const cityName = u.city ? u.city.name : '';
             const calUrl = makeGoogleCalendarUrl(
-                { title: item.title, author: item.author, meetingDate: u.meetingDate, meetingTime: u.meetingTime, location: u.location, registerUrl: u.registerUrl },
+                u.book,
                 u.club || { name: clubName },
                 u.city || { name: cityName }
             );
