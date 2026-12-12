@@ -1822,6 +1822,14 @@ const SEED = {
             meetingDate: '2026-10-29', meetingTime: '19:30',
             registerUrl: 'https://t.me/chityli',
         },
+        {
+            id: 'ev_vsmysle_christmas_again_2026_12_19', title: 'Рождество, снова…',
+            eventType: 'cinema', eventOnly: true, filmYear: 2014, director: 'Чарльз Покел',
+            clubId: 'cl9', color: '#79434b', coverUrl: '/poster-christmas-again-2014.jpg',
+            meetingDate: '2026-12-19', meetingTime: '18:00', meetingUtcOffset: '+03:00',
+            location: 'ВСмысле, Санкт-Петербург, ул. Гороховая, 47Б, SENO, двор G47',
+            registerUrl: 'https://vsmysle.spb.ru/afisha/kino-so-smyslom1/',
+        },
         // ── На чердаке (cl19, Москва) ─────────────────────────────
         {
             id: 'ev_cherdak_serendipity_2026_12_17', title: 'Интуиция',
