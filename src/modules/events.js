@@ -5,7 +5,7 @@
  */
 
 import { getDB, NONFICTION_GENRE } from '@db';
-import { createRankingFilters } from '../event-ranking-filters.js';
+import { createEventFilters } from '../event-filters.js';
 import { createCinemaCover, createCinemaTag, formatCinemaTitle, isCinemaEvent } from '../cinema-event.js';
 import { buildClubAboutButton } from './club-archetype.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
@@ -288,8 +288,7 @@ export function initEvents(trendingBooks, openTrends) {
     const listEl = document.getElementById('events-list');
     const citySelect = document.getElementById('filter-city');
     const dateRangeInput = document.getElementById('filter-date-range');
-    const nonfictionFilter = document.getElementById('filter-nonfiction');
-    const ranking = createRankingFilters(db, document.getElementById('page-events'), updateFilters);
+    const filters = createEventFilters(db, document.getElementById('page-events'), updateFilters);
     listEl.addEventListener('click', (e) => {
         if (e.target.closest('.m-ev-trend')) openTrends();
     });
@@ -311,9 +310,7 @@ export function initEvents(trendingBooks, openTrends) {
     const citiesById = new Map(db.cities.map(city => [city.id, city]));
     const getCity = book => citiesById.get(clubsById.get(book.clubId)?.cityId);
     const matchesCity = book => !citySelect.value || getCity(book)?.name === citySelect.value;
-    const matchesTags = book =>
-        (book.genreRibbon === NONFICTION_GENRE) === nonfictionFilter.checked &&
-        ranking.matches(ranking.tagsFor(book));
+    const matchesTags = book => filters.matches(filters.tagsFor(book));
     const cityNames = new Set(allEvents.map(book => getCity(book)?.name).filter(Boolean));
     cityNames.forEach(name => {
         const opt = document.createElement('option');
@@ -439,7 +436,6 @@ export function initEvents(trendingBooks, openTrends) {
         if (fp) fp.redraw();
     }
     citySelect.addEventListener('change', updateFilters);
-    nonfictionFilter.addEventListener('change', updateFilters);
 
     window.addEventListener('profileUpdated', render);
 
