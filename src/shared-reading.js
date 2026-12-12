@@ -79,6 +79,7 @@ export function createSharedReadingDate(book) {
     const icon = document.createElement('span');
     icon.className = 'shared-reading-yarn';
     icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = '🧶';
     const duration = document.createElement('span');
     duration.className = 'shared-reading-duration';
     duration.textContent = book.sharedReading.duration;
