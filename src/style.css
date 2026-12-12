@@ -1,4 +1,4 @@
-﻿/* ═══════════════════════════════════════════════════════════════
+/* ═══════════════════════════════════════════════════════════════
    Книжная Вселенная — Mobile CSS
    Mobile-first, dark mode, premium feel
 ═══════════════════════════════════════════════════════════════ */
@@ -662,14 +662,14 @@ html, body {
     object-fit: cover;
     object-position: center 43%;
 }
-.cinema-event-title {
+.event-title-with-tag {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
     gap: 2px 6px;
     min-width: 0;
 }
-.cinema-event-title > :first-child { white-space: normal; overflow-wrap: anywhere; }
+.event-title-with-tag > :first-child { white-space: normal; overflow-wrap: anywhere; }
 .cinema-event-tag {
     flex: 0 0 auto;
     border: 1px solid #80536d;
@@ -681,6 +681,37 @@ html, body {
     font-weight: 600;
     line-height: 1.3;
 }
+.shared-reading-tag {
+    flex: 0 0 auto;
+    border: 1px solid #8064a9;
+    border-radius: 999px;
+    padding: 1px 7px;
+    background: #40305d;
+    color: #f3eaff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+.shared-reading-date {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    text-align: center;
+    line-height: 1.2;
+}
+.shared-reading-yarn { font-size: 24px; line-height: 1.1; }
+.shared-reading-duration { font-size: 11px; font-weight: 600; }
+.shared-reading-status {
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: #183b32;
+    color: #bff1d8;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.m-ev-date:has(.shared-reading-date) { width: 70px; }
+.m-mini-event-date:has(.shared-reading-date) { min-width: 66px; }
 .m-ev-card > .cinema-cover { margin-inline: 4px 0; }
 .m-mini-event .cinema-cover { width: 48px; }
 

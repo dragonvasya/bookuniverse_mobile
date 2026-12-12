@@ -1690,6 +1690,17 @@ const SEED = {
         { id: 'b315', title: 'Люба, исполняющая желания', author: '', clubId: 'cl22', color: '#cc6688', year: 2025 },
         { id: 'b316', title: 'Невьянская башня', author: 'Алексей Иванов', clubId: 'cl22', color: '#886644', year: 2025, coverUrl: 'https://cdn.litres.ru/pub/c/cover/183714.jpg', rating: 8.6 },
         // События 2026
+
+        {
+            id: 'ev_chityli_woman_1000_reading', title: 'Женщина при 1000 °С', author: 'Хатльгрим Хельгасон',
+            clubId: 'cl22', color: '#ff8c69', year: 2026,
+            coverUrl: '/cover-woman-at-1000-degrees.jpg',
+            eventType: 'shared-reading',
+            sharedReading: { startsOn: '2026-12-07', endsOn: '2026-12-31', duration: 'декабрь', timeZone: 'Europe/Moscow' },
+            location: 'Онлайн, обсуждение в Telegram',
+            price: '800 ₽',
+            registerUrl: 'https://t.me/Lenuchcha',
+        },
         {
             id: 'b_chityli_secret_santa',
             title: 'Тайный Санта',
@@ -3252,6 +3263,7 @@ function applyMigrations(db) {
             if (seedBook.meetingTime) existing.meetingTime = seedBook.meetingTime;
             if (seedBook.meetingUtcOffset) existing.meetingUtcOffset = seedBook.meetingUtcOffset;
             if (seedBook.eventType) existing.eventType = seedBook.eventType;
+            if (seedBook.sharedReading) existing.sharedReading = { ...seedBook.sharedReading };
             if (seedBook.filmYear) existing.filmYear = seedBook.filmYear;
             if (seedBook.director) existing.director = seedBook.director;
             if (seedBook.registerUrl) existing.registerUrl = seedBook.registerUrl;

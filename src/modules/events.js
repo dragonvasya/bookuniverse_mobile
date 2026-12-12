@@ -7,6 +7,7 @@
 import { getDB, NONFICTION_GENRE } from '@db';
 import { createEventFilters } from '../event-filters.js';
 import { createCinemaCover, createCinemaTag, formatCinemaTitle, isCinemaEvent } from '../cinema-event.js';
+import { createSharedReadingDate, createSharedReadingTag, eventStartDate, isSharedReading, sharedReadingStatus, watchSharedReadings } from '../shared-reading.js';
 import { buildClubAboutButton } from './club-archetype.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
@@ -107,16 +108,13 @@ export function makeGoogleCalendarUrl(book, club, city) {
 
 // ── Card builder (адаптирован из events-panel.js buildRow) ───────────
 
-function buildCard(book, club, city, isTrending) {
-    const soon = isSoon(book);
-    const cinema = isCinemaEvent(book);
-
-    const card = document.createElement('article');
-    card.className = 'm-ev-card' + (soon ? ' is-soon' : '');
-
-    // ── Date stripe ──
+function buildEventDate(book) {
     const dateCol = document.createElement('div');
     dateCol.className = 'm-ev-date';
+    if (isSharedReading(book)) {
+        dateCol.appendChild(createSharedReadingDate(book));
+        return dateCol;
+    }
     const day = formatDay(book.meetingDate);
     const mon = formatMonthShort(book.meetingDate);
     const time = book.meetingTime || '';
@@ -138,8 +136,17 @@ function buildCard(book, club, city, isTrending) {
         timeEl.textContent = time;
         dateCol.appendChild(timeEl);
     }
-    card.appendChild(dateCol);
+    return dateCol;
+}
 
+function buildCard(book, club, city, isTrending) {
+    const soon = isSoon(book);
+    const cinema = isCinemaEvent(book);
+    const reading = isSharedReading(book);
+    const card = document.createElement('article');
+    card.className = 'm-ev-card' + (soon ? ' is-soon' : '');
+
+    card.appendChild(buildEventDate(book));
     card.appendChild(cinema ? createCinemaCover(book) : buildBookCover(book));
 
     // ── Info ──
@@ -161,10 +168,10 @@ function buildCard(book, club, city, isTrending) {
     const titleEl = document.createElement('div');
     titleEl.className = 'm-ev-title';
     titleEl.textContent = cinema ? formatCinemaTitle(book) : book.title;
-    if (cinema) {
+    if (cinema || reading) {
         const line = document.createElement('div');
-        line.className = 'cinema-event-title';
-        line.append(titleEl, createCinemaTag());
+        line.className = 'event-title-with-tag';
+        line.append(titleEl, cinema ? createCinemaTag() : createSharedReadingTag());
         info.appendChild(line);
     } else {
         info.appendChild(titleEl);
@@ -195,8 +202,9 @@ function buildCard(book, club, city, isTrending) {
         regEl.href = book.registerUrl;
         regEl.target = '_blank';
         regEl.rel = 'noopener noreferrer';
-        regEl.setAttribute('aria-label', `Записаться на ${cinema ? 'кинопоказ' : 'обсуждение'} «${book.title}»`);
-        regEl.innerHTML = '<i class="ph ph-arrow-right" aria-hidden="true"></i> Записаться';
+        const action = reading ? 'Присоединиться к чтению' : `Записаться на ${cinema ? 'кинопоказ' : 'обсуждение'}`;
+        regEl.setAttribute('aria-label', `${action} «${book.title}»`);
+        regEl.innerHTML = `<i class="ph ph-arrow-right" aria-hidden="true"></i> ${reading ? 'Присоединиться' : 'Записаться'}`;
         meta.appendChild(regEl);
     }
 
@@ -293,13 +301,12 @@ export function initEvents(trendingBooks, openTrends) {
         if (e.target.closest('.m-ev-trend')) openTrends();
     });
 
-    // All upcoming events sorted by date
     const allEvents = db.books
-        .filter(b => b.meetingDate && !b.statsOnly && !isPast(b.meetingDate))
+        .filter(b => !b.statsOnly && (isSharedReading(b) || isUpcoming(b)))
         .sort((a, b) => {
-            const da = (a.meetingDate || '').split(' ')[0].padEnd(10, '-01');
-            const db2 = (b.meetingDate || '').split(' ')[0].padEnd(10, '-01');
-            return da.localeCompare(db2);
+            const first = eventStartDate(a).padEnd(10, '-01');
+            const second = eventStartDate(b).padEnd(10, '-01');
+            return first.localeCompare(second);
         });
 
     // Update events badge in nav
@@ -311,7 +318,8 @@ export function initEvents(trendingBooks, openTrends) {
     const getCity = book => citiesById.get(clubsById.get(book.clubId)?.cityId);
     const matchesCity = book => !citySelect.value || getCity(book)?.name === citySelect.value;
     const matchesTags = book => filters.matches(filters.tagsFor(book));
-    const cityNames = new Set(allEvents.map(book => getCity(book)?.name).filter(Boolean));
+    const isListed = book => !isSharedReading(book) || sharedReadingStatus(book) !== 'hidden';
+    const cityNames = new Set(allEvents.filter(isListed).map(book => getCity(book)?.name).filter(Boolean));
     cityNames.forEach(name => {
         const opt = document.createElement('option');
         opt.value = name;
@@ -330,9 +338,9 @@ export function initEvents(trendingBooks, openTrends) {
     function getEventDates() {
         const map = new Map();
         allEvents.forEach(book => {
-            if (!matchesTags(book) || !matchesCity(book)) return;
+            if (!isListed(book) || !matchesTags(book) || !matchesCity(book)) return;
             const club = clubsById.get(book.clubId);
-            const dateStr = (book.meetingDate || '').trim().split(' ')[0];
+            const dateStr = eventStartDate(book);
             if (!dateStr) return;
             if (!map.has(dateStr)) map.set(dateStr, []);
             map.get(dateStr).push({ book, club });
@@ -341,6 +349,7 @@ export function initEvents(trendingBooks, openTrends) {
     }
 
     let selectedDateRange = [];
+    let eventDates = getEventDates();
     const clearDateBtn = document.getElementById('btn-clear-date');
     let fp = null;
 
@@ -361,7 +370,7 @@ export function initEvents(trendingBooks, openTrends) {
             onDayCreate: function(dObj, dStr, instance, dayElem) {
                 if (!dayElem.dateObj) return;
                 const key = toDateKey(dayElem.dateObj);
-                const currentEvents = getEventDates().get(key);
+                const currentEvents = eventDates.get(key);
                 if (currentEvents && currentEvents.length > 0) {
                     dayElem.classList.add('has-event');
                     const dot = document.createElement('span');
@@ -394,7 +403,7 @@ export function initEvents(trendingBooks, openTrends) {
 
     // Render function
     function render() {
-        const taggedEvents = allEvents.filter(matchesTags);
+        const taggedEvents = allEvents.filter(book => isListed(book) && matchesTags(book));
         if (badge) {
             badge.textContent = taggedEvents.length;
             badge.classList.toggle('hidden', taggedEvents.length === 0);
@@ -403,10 +412,13 @@ export function initEvents(trendingBooks, openTrends) {
         const filtered = taggedEvents.filter(book => {
             if (!matchesCity(book)) return false;
             if (selectedDateRange.length > 0) {
-                const bookDate = parseDate(book.meetingDate);
-                if (!bookDate) return false;
                 const start = selectedDateRange[0];
                 const end = selectedDateRange.length === 2 ? selectedDateRange[1] : selectedDateRange[0];
+                if (isSharedReading(book)) {
+                    return book.sharedReading.startsOn <= toDateKey(end) && book.sharedReading.endsOn >= toDateKey(start);
+                }
+                const bookDate = parseDate(book.meetingDate);
+                if (!bookDate) return false;
                 const endOfDay = new Date(end);
                 endOfDay.setHours(23, 59, 59, 999);
                 if (bookDate < start || bookDate > endOfDay) return false;
@@ -432,6 +444,7 @@ export function initEvents(trendingBooks, openTrends) {
     }
 
     function updateFilters() {
+        eventDates = getEventDates();
         render();
         if (fp) fp.redraw();
     }
@@ -440,4 +453,5 @@ export function initEvents(trendingBooks, openTrends) {
     window.addEventListener('profileUpdated', render);
 
     render();
+    watchSharedReadings(allEvents, updateFilters);
 }

@@ -6,6 +6,7 @@
 
 import { getDB, NONFICTION_GENRE } from '@db';
 import { createCinemaCover, createCinemaTag, formatCinemaTitle, isCinemaEvent } from '../cinema-event.js';
+import { createSharedReadingDate, createSharedReadingTag, eventStartDate, isSharedReading, sharedReadingStatus, watchSharedReadings } from '../shared-reading.js';
 import { buildClubRecommendations } from '../data/club-recommendations.js';
 import { openBookStatusPicker, getBookStatus } from './profile.js';
 
@@ -31,6 +32,11 @@ function isPast(dateStr) {
         return lastDay < TODAY;
     }
     return d < TODAY;
+}
+
+function isUpcomingEvent(book) {
+    if (isSharedReading(book)) return sharedReadingStatus(book) !== 'hidden';
+    return Boolean(book.meetingDate) && !isPast(book.meetingDate);
 }
 
 function formatDateFull(dateStr, timeStr) {
@@ -127,13 +133,12 @@ function buildClubCard(club, city, hasUpcoming) {
     card.appendChild(info);
 
     // Upcoming badge
-    if (hasUpcoming) {
-        const badge = document.createElement('div');
-        badge.className = 'm-tag accent';
-        badge.textContent = '📅';
-        badge.title = 'Есть предстоящие встречи';
-        card.appendChild(badge);
-    }
+    const badge = document.createElement('div');
+    badge.className = 'm-tag accent m-club-upcoming';
+    badge.classList.toggle('hidden', !hasUpcoming);
+    badge.textContent = '📅';
+    badge.title = 'Есть ближайшие события';
+    card.appendChild(badge);
 
     // Arrow
     const arrow = document.createElement('i');
@@ -150,6 +155,7 @@ function buildClubMeetings(books, allowRegistration) {
     list.className = 'm-club-events';
     books.forEach(book => {
         const cinema = isCinemaEvent(book);
+        const reading = isSharedReading(book);
         const url = allowRegistration && book.registerUrl;
         const row = document.createElement(url ? 'a' : 'div');
         row.className = 'm-mini-event';
@@ -157,20 +163,25 @@ function buildClubMeetings(books, allowRegistration) {
             row.href = url;
             row.target = '_blank';
             row.rel = 'noopener noreferrer';
+            if (reading) row.setAttribute('aria-label', `Присоединиться к чтению «${book.title}»`);
         }
 
         const date = document.createElement('div');
         date.className = 'm-mini-event-date';
-        date.textContent = formatDateFull(book.meetingDate, book.meetingTime);
+        if (reading) {
+            date.appendChild(createSharedReadingDate(book));
+        } else {
+            date.textContent = formatDateFull(book.meetingDate, book.meetingTime);
+        }
         const info = document.createElement('div');
         info.className = 'm-mini-event-info';
         const title = document.createElement('div');
         title.className = 'm-mini-event-title';
         title.textContent = cinema ? formatCinemaTitle(book) : book.title;
-        if (cinema) {
+        if (cinema || reading) {
             const line = document.createElement('div');
-            line.className = 'cinema-event-title';
-            line.append(title, createCinemaTag());
+            line.className = 'event-title-with-tag';
+            line.append(title, cinema ? createCinemaTag() : createSharedReadingTag());
             info.appendChild(line);
         } else {
             info.appendChild(title);
@@ -202,8 +213,8 @@ function buildClubDetail(club, db) {
     const city = db.cities.find(c => c.id === club.cityId);
     const clubEntries = db.books.filter(b => b.clubId === club.id);
     const books = clubEntries.filter(book => !isCinemaEvent(book));
-    const upcomingBooks = clubEntries.filter(b => b.meetingDate && !isPast(b.meetingDate))
-        .sort((a, b) => (a.meetingDate || '').localeCompare(b.meetingDate || ''));
+    const upcomingBooks = clubEntries.filter(isUpcomingEvent)
+        .sort((a, b) => eventStartDate(a).localeCompare(eventStartDate(b)));
     const pastBooks = clubEntries.filter(b => b.meetingDate && !b.statsOnly && isPast(b.meetingDate))
         .sort((a, b) => b.meetingDate.localeCompare(a.meetingDate));
 
@@ -468,11 +479,9 @@ export function initClubs() {
     });
 
     // Build upcoming set for fast lookup
-    const upcomingClubIds = new Set(
-        db.books
-            .filter(b => b.meetingDate && !isPast(b.meetingDate))
-            .map(b => b.clubId)
-    );
+    const getUpcomingClubIds = () => new Set(db.books.filter(isUpcomingEvent).map(b => b.clubId));
+    const upcomingClubIds = getUpcomingClubIds();
+    const clubCards = new Map();
 
     // Render city groups
     db.cities.forEach(city => {
@@ -486,13 +495,15 @@ export function initClubs() {
 
         clubs.forEach(club => {
             const card = buildClubCard(club, city, upcomingClubIds.has(club.id));
+            clubCards.set(club.id, card);
             card.addEventListener('click', () => showDetail(club));
             listEl.appendChild(card);
         });
     });
 
-    // Navigation: list → detail
+    let selectedClub;
     function showDetail(club) {
+        selectedClub = club;
         listView.classList.add('hidden');
         detailView.classList.remove('hidden');
         buildClubDetail(club, db);
@@ -500,9 +511,18 @@ export function initClubs() {
     }
 
     function showList() {
+        selectedClub = undefined;
         detailView.classList.add('hidden');
         listView.classList.remove('hidden');
     }
 
     backBtn.addEventListener('click', showList);
+    const sharedReadingClubs = new Set(db.books.filter(isSharedReading).map(book => book.clubId));
+    watchSharedReadings(db.books, () => {
+        const activeClubs = getUpcomingClubIds();
+        for (const clubId of sharedReadingClubs) {
+            clubCards.get(clubId)?.querySelector('.m-club-upcoming').classList.toggle('hidden', !activeClubs.has(clubId));
+        }
+        if (selectedClub && sharedReadingClubs.has(selectedClub.id)) buildClubDetail(selectedClub, db);
+    });
 }
