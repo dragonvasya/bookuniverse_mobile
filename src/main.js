@@ -11,6 +11,7 @@ import { initSearch } from './modules/search.js';
 import { initStats } from './modules/stats.js';
 import { initTrends } from './modules/trends.js';
 import { initMap } from './modules/map.js';
+import { initIntellectualMap, isIntellectualMapLink } from './modules/intellectual-map.js';
 import { initProfile, renderProfile, checkAndSyncSession } from './modules/profile.js';
 
 // ── Tab routing ───────────────────────────────────────────────────────
@@ -67,6 +68,7 @@ initQuiz();
 initSearch();
 initStats();
 initProfile();
+initIntellectualMap();
 
 // ── Telegram WebApp (Mini App) initialization ────────────────────────
 if (window.Telegram?.WebApp) {
@@ -77,6 +79,10 @@ if (window.Telegram?.WebApp) {
     } catch (_) {}
 }
 
-// ── Start on Events tab ───────────────────────────────────────────────
-switchTab('events');
+function openLinkedMap() {
+    if (isIntellectualMapLink()) switchTab('thinking');
+}
+
+window.addEventListener('hashchange', openLinkedMap);
+switchTab(isIntellectualMapLink() ? 'thinking' : 'events');
 
