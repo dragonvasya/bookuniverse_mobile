@@ -32,9 +32,10 @@ function readDraft(library) {
         const stored = JSON.parse(localStorage.getItem(KEY));
         const draft = cleanDraft(stored);
         return cleanDraft({ ...draft, books: draft.books.map(book => {
-            if (Object.keys(book.tags).length) return book;
             const annotation = library.lookup(book);
-            return { ...book, tags: annotation?.tags ?? {}, theme: '' };
+            if (Object.keys(book.tags).length && !annotation?.reviewed) return book;
+            const author = book.author || annotation?.author || '';
+            return { ...book, author, tags: annotation?.tags ?? {}, theme: '' };
         }) });
     } catch {
         return cleanDraft();
