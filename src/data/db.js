@@ -1841,6 +1841,15 @@ const SEED = {
             registerUrl: 'https://t.me/ariadna_by',
         },
         {
+            id: 'ev_cherdak_home_alone_2026_12_21', title: 'Один дома',
+            eventType: 'cinema', eventOnly: true, filmYear: 1990, director: 'Крис Коламбус',
+            clubId: 'cl19', color: '#8c3945', coverUrl: '/poster-home-alone-1990.jpg',
+            meetingDate: '2026-12-21', meetingTime: '19:00', meetingUtcOffset: '+03:00',
+            location: 'Бар «Ладно», Москва, Мясницкая ул., 41, стр. 3',
+            price: '800 ₽',
+            registerUrl: 'https://t.me/ariadna_by',
+        },
+        {
             id: 'b_cherdak_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl19', color: '#f3b6c2', year: 2026,
             coverUrl: '/cover-east-of-eden.jpg',
