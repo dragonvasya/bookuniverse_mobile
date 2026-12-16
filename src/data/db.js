@@ -1967,6 +1967,14 @@ const SEED = {
             location: 'Екатеринбург, Декабристов, 69',
             registerUrl: 'https://my.sok.works/uu/#/booking/coworking-events'
         },
+        {
+            id: 'b_sok_ekb_how_to_be_a_stoic_2026_12_16', title: 'Как быть стоиком', author: 'Массимо Пильюччи',
+            clubId: 'cl7', color: '#9b7d54', year: 2026, coverUrl: '/cover-how-to-be-a-stoic.jpg',
+            meetingDate: '2026-12-16', meetingTime: '18:30', meetingUtcOffset: '+05:00',
+            location: 'SOK X, Екатеринбург, ул. Декабристов, 69, 1-й этаж, переговорная 111',
+            genreRibbon: NONFICTION_GENRE,
+            registerUrl: 'https://my.sok.works/uu/#/booking/coworking-events',
+        },
         // ── Лама (cl24, Москва) ───────────────────────────────────
         {
             id: 'b_lama_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
