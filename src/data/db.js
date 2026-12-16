@@ -112,6 +112,7 @@ const SEED = {
         { id: 'cl35', name: 'Книжный джем', cityId: 'c1', members: 1000, memberLabel: 'подписчиков', color: '#6c9694', hasLogo: true, logoUrl: '/book-jam-logo.jpg' },
         { id: 'cl36', name: 'В ожидании Кафки', cityId: 'c1', members: 139, memberLabel: 'подписчиков', color: '#56758f', hasLogo: true, logoUrl: '/waiting-for-kafka-logo.jpg' },
         { id: 'cl37', name: '"12" Павла Анненкова', cityId: 'c1', members: 9600, memberLabel: 'подписчиков', color: '#af4b3e' },
+        { id: 'cl38', name: 'Под обложкой', cityId: 'c1', members: 3500, memberLabel: 'подписчиков', color: '#6b7280', hasLogo: true, logoUrl: '/pod-oblozhkoy-logo.jpg', website: 'https://librabookclub.ru/' },
     ],
     books: [
                 
@@ -1884,6 +1885,13 @@ const SEED = {
             meetingDate: '2026-11-30',
         },
         {
+            id: 'b_pod_oblozhkoy_the_known_world_2026_12_13', title: 'Знакомый нам мир', author: 'Эдвард П. Джоунз',
+            clubId: 'cl38', color: '#665041', year: 2026, coverUrl: '/cover-the-known-world.jpg',
+            meetingDate: '2026-12-13', meetingTime: '17:00', meetingUtcOffset: '+03:00',
+            location: 'WineWoodMoscow, Москва, ул. Красная Пресня, 30, стр. 3 (м. Улица 1905 года)',
+            registerUrl: 'https://librabookclub.ru/',
+        },
+        {
             id: 'b_annenkov_new_renaissance', title: 'Новый Ренессанс. Как человеку преуспеть в эпоху ИИ', author: 'Зак Касс',
             clubId: 'cl37', color: '#af4b3e', year: 2026,
             coverUrl: '/cover-annenkov-new-renaissance.jpg',
@@ -3347,7 +3355,7 @@ function applyMigrations(db) {
         b1017.meetingDate = '2026-10-29';
     }
     // Add catalog clubs introduced after the local data was saved.
-    for (const clubId of ['cl34', 'cl35', 'cl36', 'cl37']) {
+    for (const clubId of ['cl34', 'cl35', 'cl36', 'cl37', 'cl38']) {
         const seedClub = SEED.clubs.find(club => club.id === clubId);
         if (!seedClub) continue;
         const existing = db.clubs.find(club => club.id === clubId);

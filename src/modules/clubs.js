@@ -283,6 +283,15 @@ function buildClubDetail(club, db) {
         t.textContent = `орг.: ${club.organizer}`;
         tags.appendChild(t);
     }
+    if (club.website?.startsWith('https://')) {
+        const website = document.createElement('a');
+        website.className = 'm-tag';
+        website.href = club.website;
+        website.target = '_blank';
+        website.rel = 'noopener noreferrer';
+        website.textContent = 'Сайт клуба';
+        tags.appendChild(website);
+    }
     heroInfo.appendChild(tags);
     hero.appendChild(heroInfo);
     container.appendChild(hero);
