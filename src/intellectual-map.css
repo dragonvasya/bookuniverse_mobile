@@ -192,6 +192,7 @@
     border: 1px solid #8091ba61; border-radius: 8px; background: #262e46; text-align: left;
 }
 .thinking-rating-options button[aria-pressed="true"] { border-color: #eac797; background: #40323c; }
+.thinking-rating-options small { margin-inline-start: auto; color: #f1d29e; }
 .thinking-rating-dialog .thinking-rating-clear { margin-top: 8px; color: #cfd6e9; font-size: 13px; }
 .thinking-settings summary { display: list-item; padding: 13px 16px; cursor: pointer; font-size: 14px; font-weight: 600; }
 .thinking-settings[open] summary { border-bottom: 1px solid var(--thinking-line); }

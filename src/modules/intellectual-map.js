@@ -20,7 +20,7 @@ const esc = (value = '') => String(value).replace(/[&<>"']/g, char =>
 const checked = value => value ? ' checked' : '';
 const disabled = value => value ? ' disabled' : '';
 const icon = name => `<i class="ph ph-${name}" aria-hidden="true"></i>`;
-const formatScore = new Intl.NumberFormat('ru', { maximumFractionDigits: 2 }).format;
+const formatThemeShare = new Intl.NumberFormat('ru', { style: 'percent', maximumFractionDigits: 1 }).format;
 const bookMeta = book => [book.author && esc(book.author), THEMES[book.theme]?.name].filter(Boolean).join(' · ');
 
 export function isIntellectualMapLink() {
@@ -95,7 +95,7 @@ function clubStep() {
 
 function reactionOptions(value) {
     return '<option value="">Реакция не выбрана</option>' + Object.entries(REACTIONS).map(([key, reaction]) =>
-        `<option value="${key}"${key === value ? ' selected' : ''}>${reaction.icon} ${reaction.label}</option>`).join('');
+        `<option value="${key}"${key === value ? ' selected' : ''}>${reaction.icon} ${reaction.label} · ×${reaction.weight}</option>`).join('');
 }
 
 function bookCount(n) {
@@ -205,7 +205,7 @@ function editPage(draft, editing, books, inProgress) {
 }
 
 function themeSummary(tags) {
-    return rankedThemes(bookThemeScores(tags)).map(([name, score]) => name + ' ' + formatScore(score)).join(' · ');
+    return rankedThemes(bookThemeScores(tags)).map(([name, share]) => name + ' ' + formatThemeShare(share)).join(' · ');
 }
 
 function publicControls(draft) {
@@ -307,7 +307,7 @@ function visitorPage(shelf) {
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
             [role, company, bookCount(shelf.books.length)].filter(Boolean).map(esc).join(' · '),
             '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
-        ${starChart(shelf.books)}
+        ${ratedBooks(shelf.books).length ? starChart(shelf.books) : ''}
         <section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
             <ol>${shelf.books.map(book => `<li>
                 <span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
@@ -483,8 +483,8 @@ export function initIntellectualMap(openClub) {
             <button type="button" data-close-rating aria-label="Закрыть">${icon('x')}</button></div>
             <p>Как вам книга?</p>
             <div class="thinking-rating-options">
-                ${Object.entries(REACTIONS).map(([key, { label, icon: emoji }]) =>
-                    `<button type="button" data-reaction="${key}" aria-pressed="${current?.reaction === key}"><span>${emoji}</span>${label}</button>`).join('')}
+                ${Object.entries(REACTIONS).map(([key, { label, icon: emoji, weight }]) =>
+                    `<button type="button" data-reaction="${key}" aria-pressed="${current?.reaction === key}"><span>${emoji}</span>${label}<small>×${weight}</small></button>`).join('')}
             </div>
             ${current?.reaction ? '<button type="button" class="thinking-rating-clear" data-reaction="">Снять реакцию</button>' : ''}`;
         dialog.showModal();
@@ -505,7 +505,7 @@ export function initIntellectualMap(openClub) {
         const updated = { title: book.title, author: book.author ?? '', ...existing, reaction, tags, theme };
         dialog.close();
         if (reaction || existing) saveBook(updated);
-        if (fromClub && reaction && reaction !== 'dropped' && getBookStatus(book) !== 'read') setBookStatus(book, 'read');
+        if (fromClub && reaction && getBookStatus(book) !== 'read') setBookStatus(book, 'read');
         if (reaction) annotateBook(updated);
         window.dispatchEvent(new Event('mapReactionUpdated'));
         if (mode === 'result' && !publicShelf) {

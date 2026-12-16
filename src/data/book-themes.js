@@ -44,13 +44,15 @@ export function cleanTags(tags) {
 }
 
 export function bookThemeScores(tags) {
-    const scores = {};
+    const strongest = {};
     for (const [tag, weight] of Object.entries(cleanTags(tags))) {
         for (const [theme, coefficient] of Object.entries(TAG_TO_THEMES.get(tag))) {
-            scores[theme] = (scores[theme] ?? 0) + weight * coefficient;
+            strongest[theme] = Math.max(strongest[theme] ?? 0, weight * coefficient);
         }
     }
-    return scores;
+    const entries = Object.entries(strongest);
+    const total = entries.reduce((sum, [, score]) => sum + score, 0);
+    return Object.fromEntries(entries.map(([theme, score]) => [theme, score / total]));
 }
 
 export function rankedThemes(scores) {

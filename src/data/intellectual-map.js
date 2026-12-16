@@ -5,13 +5,13 @@ import { bookThemeScores, cleanTags, rankedThemes, THEMES } from './book-themes.
 export { THEMES };
 export const MIN_BOOKS = 1;
 export const REACTIONS = {
-    favorite: { label: 'Любимая', icon: '❤️', weight: 3 },
+    read: { label: 'Читал', icon: '📖', weight: 1 },
     liked: { label: 'Понравилась', icon: '👍', weight: 2 },
-    ok: { label: 'Нормально', icon: '😐', weight: 1 },
-    disliked: { label: 'Не зашла', icon: '👎', weight: -2 },
-    dropped: { label: 'Бросил', icon: '🚫', weight: -3 },
+    discuss: { label: 'Хочу обсудить', icon: '💬', weight: 4 },
+    changed: { label: 'Изменила меня', icon: '✨', weight: 5 },
 };
-const LEGACY_REACTIONS = { 1: 'ok', 2: 'liked', 3: 'favorite' };
+const LEGACY_REACTIONS = { ok: 'read', favorite: 'liked' };
+const LEGACY_IMPACTS = { 1: 'read', 2: 'liked', 3: 'changed' };
 export const reactionWeight = book => REACTIONS[book.reaction]?.weight ?? 0;
 export const ratedBooks = books => books.filter(book => book.theme && reactionWeight(book));
 
@@ -25,12 +25,21 @@ const EXAMPLE_TITLES = [
     'Братья Карамазовы', 'Преступление и наказание', 'Стоунер', 'Мартин Иден',
 ];
 
+const EXAMPLE_REACTIONS = Object.keys(REACTIONS);
 export const exampleBooks = EXAMPLE_TITLES.map((title, index) => {
     const [, author, tags] = BOOK_ANNOTATIONS.find(([name]) => name === title);
-    return { title, author, tags, theme: rankedThemes(bookThemeScores(tags))[0][0], reaction: LEGACY_REACTIONS[index % 3 + 1] };
+    return { title, author, tags, theme: rankedThemes(bookThemeScores(tags))[0][0], reaction: EXAMPLE_REACTIONS[index % EXAMPLE_REACTIONS.length] };
 });
 
 const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+
+function cleanReaction(book) {
+    if (!Object.hasOwn(book, 'reaction')) {
+        return Object.hasOwn(LEGACY_IMPACTS, book.impact) ? LEGACY_IMPACTS[book.impact] : '';
+    }
+    if (Object.hasOwn(REACTIONS, book.reaction)) return book.reaction;
+    return Object.hasOwn(LEGACY_REACTIONS, book.reaction) ? LEGACY_REACTIONS[book.reaction] : '';
+}
 
 function cleanBooks(books) {
     const unique = new Map();
@@ -44,8 +53,7 @@ function cleanBooks(books) {
             author: text(item.author, 90),
             tags,
             theme: rankedThemes(bookThemeScores(tags))[0]?.[0] ?? savedTheme,
-            reaction: Object.hasOwn(item, 'reaction') ?
-                (Object.hasOwn(REACTIONS, item.reaction) ? item.reaction : '') : (LEGACY_REACTIONS[item.impact] ?? ''),
+            reaction: cleanReaction(item),
             note: text(item.note, 220),
             showBook: item.showBook === true,
             showNote: item.showNote === true,
@@ -123,7 +131,7 @@ export async function decodeShelf(token) {
             bytes = new TextEncoder().encode(decoded + decoder.decode());
         }
         const source = JSON.parse(new TextDecoder().decode(bytes));
-        const books = ratedBooks(cleanBooks(source?.books));
+        const books = cleanBooks(source?.books).filter(book => book.theme);
         return books.length ? { books, person: cleanPerson(source?.person) } : null;
     } catch {
         return null;
@@ -158,7 +166,7 @@ export function themeGroups(books) {
 
 export function profileDescription(books) {
     const [[first] = [], [second] = []] = rankedThemes(mapThemeScores(books));
-    if (!first) return 'Положительные реакции помогут определить, какие темы вас притягивают.';
+    if (!first) return 'Реакции помогут определить, какие темы вас притягивают.';
     const anchor = books.reduce((best, book) =>
         (scoresForBook(book)[first] ?? 0) * reactionWeight(book) > (scoresForBook(best)[first] ?? 0) * reactionWeight(best) ? book : best);
     const focus = second ? 'На карте сильнее всего выражены «' + first + '» и «' + second + '».' :

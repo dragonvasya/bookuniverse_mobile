@@ -84,9 +84,9 @@ function drawSky(context, groups, { showLabels = true } = {}) {
 
         for (const { book, x, y } of points) {
             const weight = reactionWeight(book);
-            const size = 4 + Math.abs(weight) * 2.8;
+            const size = 4 + weight * 2.8;
             const glow = context.createRadialGradient(x, y, 0, x, y, size * 3.3);
-            glow.addColorStop(0, color + (weight > 0 ? '9b' : '38'));
+            glow.addColorStop(0, color + '9b');
             glow.addColorStop(1, color + '00');
             context.fillStyle = glow;
             context.fillRect(x - size * 3.3, y - size * 3.3, size * 6.6, size * 6.6);
@@ -97,11 +97,7 @@ function drawSky(context, groups, { showLabels = true } = {}) {
             context.quadraticCurveTo(x + size * .26, y + size * .26, x, y + size * 1.55);
             context.quadraticCurveTo(x - size * .26, y + size * .26, x - size * 1.25, y);
             context.quadraticCurveTo(x - size * .26, y - size * .26, x, y - size * 1.55);
-            if (weight > 0) context.fill();
-            else {
-                context.strokeStyle = color;
-                context.stroke();
-            }
+            context.fill();
             context.fillStyle = '#fff8ed';
             context.beginPath();
             context.arc(x, y, size * .28, 0, Math.PI * 2);
@@ -199,7 +195,7 @@ export async function downloadPoster(books) {
         const y = 1035 + (index % split) * 35;
         context.fillStyle = THEMES[book.theme].color;
         context.beginPath();
-        context.arc(x, y - 6, 4 + Math.abs(reactionWeight(book)), 0, Math.PI * 2);
+        context.arc(x, y - 6, 4 + reactionWeight(book), 0, Math.PI * 2);
         context.fill();
         context.font = '23px Inter, sans-serif';
         context.fillStyle = '#e8ecf8';
