@@ -19,7 +19,7 @@ book-club-mobile/
 │   └── modules/
 │       ├── clubs.js   # Вкладка «Клубы»
 │       ├── events.js  # Вкладка «События»
-│       ├── quiz.js    # Вкладка «Подобрать»
+│       ├── intellectual-map.js # Созвездия и подбор клуба
 │       └── search.js  # Вкладка «Найти»
 ├── index.html
 ├── vite.config.js

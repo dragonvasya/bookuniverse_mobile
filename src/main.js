@@ -1,12 +1,11 @@
 /**
  * main.js — Mobile entry point.
- * Tab-based SPA: Events | Clubs | Quiz | Search
+ * Tab-based SPA for book clubs, events and personal reading maps.
  * Единый источник данных: ../../book-club-universe/src/data/db.js (через alias @db)
  */
 
 import { initEvents } from './modules/events.js';
 import { initClubs } from './modules/clubs.js';
-import { initQuiz } from './modules/quiz.js';
 import { initSearch } from './modules/search.js';
 import { initStats } from './modules/stats.js';
 import { initTrends } from './modules/trends.js';
@@ -32,6 +31,7 @@ async function switchTab(targetPage) {
         await checkAndSyncSession();
         renderProfile();
     }
+    if (targetPage === 'thinking') thinking.activate();
 
     // Scroll page to top on switch
     const activePage = document.getElementById(`page-${targetPage}`);
@@ -63,12 +63,17 @@ initEvents(initTrends(), () => {
     switchTab('trends');
     document.getElementById('nav-trends').focus();
 });
-initClubs();
-initQuiz();
+const showClub = initClubs({
+    getReaction: book => thinking.getReaction(book),
+    rateClubBook: book => thinking.rateClubBook(book),
+});
 initSearch();
 initStats();
 initProfile();
-initIntellectualMap();
+const thinking = initIntellectualMap((clubId, options) => {
+    switchTab('clubs');
+    showClub(clubId, options);
+});
 
 // ── Telegram WebApp (Mini App) initialization ────────────────────────
 if (window.Telegram?.WebApp) {

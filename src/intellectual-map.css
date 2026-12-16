@@ -143,6 +143,16 @@
 .thinking-book-list li strong, .thinking-recommendations li strong { display: block; font-size: 13px; line-height: 1.45; }
 .thinking-book-list li div > span, .thinking-recommendations li div > span { display: block; color: var(--thinking-muted); font-size: 11px; line-height: 1.45; margin-top: 2px; }
 .thinking-book-list li p { margin-top: 6px; }
+.thinking-club-matches ul, .thinking-motivations ol { list-style: none; }
+.thinking-club-matches li + li, .thinking-motivations li + li { border-top: 1px solid var(--thinking-line); }
+.thinking-club-matches button, .thinking-motivations li {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; padding: 9px 0; color: var(--thinking-text); font-size: 13px; text-align: left;
+}
+.thinking-club-matches button { min-height: 45px; border: 0; background: transparent; }
+.thinking-club-matches button:hover { color: var(--thinking-gold); }
+.thinking-club-matches small { display: block; margin-top: 3px; color: var(--thinking-muted); }
+.thinking-club-percent, .thinking-motivations strong { color: var(--thinking-gold); white-space: nowrap; }
 .thinking-content .thinking-icon-btn { display: grid; place-items: center; flex: 0 0 34px; height: 36px; background: #222a40; color: #e8e7f3; border: 1px solid var(--thinking-line); border-radius: 6px; }
 .thinking-content .thinking-icon-btn:hover { background: #333f57; }
 .thinking-build-action { margin-top: 14px; }
@@ -156,6 +166,33 @@
 }
 .thinking-star-hit:hover, .thinking-star-hit[aria-pressed=true] { border-color: var(--star-color); box-shadow: 0 0 12px var(--star-color); }
 .thinking-content .thinking-settings { padding: 0; }
+.thinking-club-step { max-width: 560px; }
+.thinking-club-step > select { margin-bottom: 12px; }
+.thinking-club-step > button { margin-top: 4px; }
+.thinking-content .thinking-reaction-chip {
+    min-height: 30px; margin-top: 5px; padding: 3px 9px; border: 1px solid #7d8bb44d;
+    border-radius: 7px; background: #242c43; color: var(--thinking-text); font-size: 12px;
+}
+.thinking-content .thinking-reaction-chip.is-pending {
+    background: #372b2a; border-color: #d7a46f80; color: #f5d29e;
+}
+.thinking-rating-dialog {
+    position: fixed; margin: auto; width: min(380px, calc(100% - 32px));
+    padding: 18px; border: 1px solid #827ca294; border-radius: 16px; background: #1c2134; color: #f5efe4;
+}
+.thinking-rating-dialog::backdrop { background: #090a14b3; }
+.thinking-rating-head { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+.thinking-rating-head h3 { font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.thinking-rating-dialog p { margin-block: 6px 12px; color: #b2bcd2; font-size: 14px; }
+.thinking-rating-dialog button { font: inherit; color: inherit; cursor: pointer; }
+.thinking-rating-head button, .thinking-rating-clear { min-height: 36px; padding: 4px 9px; border: 0; background: transparent; }
+.thinking-rating-options { display: grid; gap: 7px; }
+.thinking-rating-options button {
+    display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 8px 12px;
+    border: 1px solid #8091ba61; border-radius: 8px; background: #262e46; text-align: left;
+}
+.thinking-rating-options button[aria-pressed="true"] { border-color: #eac797; background: #40323c; }
+.thinking-rating-dialog .thinking-rating-clear { margin-top: 8px; color: #cfd6e9; font-size: 13px; }
 .thinking-settings summary { display: list-item; padding: 13px 16px; cursor: pointer; font-size: 14px; font-weight: 600; }
 .thinking-settings[open] summary { border-bottom: 1px solid var(--thinking-line); }
 .thinking-settings-body { display: grid; gap: 10px; padding: 14px 16px 16px; }

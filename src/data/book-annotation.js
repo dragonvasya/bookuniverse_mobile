@@ -1,0 +1,121 @@
+import { normalizeTitle } from './reading-rankings.js';
+import { TAG_NAMES } from './book-themes.js';
+
+const SIGNALS = {
+    'экзистенциальный поиск': 'смысл жизни|зачем жить|смысл существовани',
+    'поиск себя': 'найти себя|обрет.* себя|поиск.* идентичност|поиск.* смысл',
+    'духовный путь': 'духовн\\S*\\s+(поиск|пут|пробужден)',
+    'романтические отношения': 'любовн\\S*\\s+(истори|лини|роман)|влюб',
+    'социальное устройство': 'общественн\\S*\\s+(строй|устройств)|социальн\\S*\\s+(строй|устройств|иерархи)',
+    товарищество: 'дружб|друзь|товарищ',
+    дети: 'дет(и|ей|ям|ьми|ство)|ребен(ок|к)',
+    родители: 'родител|отец|отца|мать|матери',
+    'семейная травма': 'семейн\\S*\\s+(насили|травм)|травм\\S*\\s+детств',
+    эпоха: 'эпох|историческ\\S*\\s+(проз|роман|событи)',
+    война: 'войн|военн\\S*\\s+конфликт',
+    политика: 'политик|политическ|политиз',
+    революция: 'революци|революцион',
+    культура: 'культур',
+    контроль: 'контрол|тоталитар|цензур|слежк',
+    неравенство: 'неравенств|дискриминаци|угнетени',
+    выбор: 'выбор|дилемм',
+    'добро и зло': 'добра и зла|добром и злом|нравственн\\S*\\s+выбор|моральн\\S*\\s+дилемм',
+    ответственность: 'ответственност',
+    прощение: 'прощени|простить',
+    насилие: 'насили',
+    независимость: 'независим|освобожд',
+    травма: 'травм|посттравмат',
+    инициация: 'взрослени|инициаци|переход.*взросл\\S*\\s+жизн',
+    ии: 'ии(?![\\p{L}])|искусственн\\S*\\s+интеллект',
+    космос: 'космос|космическ|межзвездн',
+    технология: 'технологи|инженери',
+    искусство: 'искусств|живопис|скульптур',
+    искупление: 'искуп|загладить вин',
+    'столкновение культур': 'столкновени\\S*\\s+культур|культурн\\S*\\s+конфликт',
+};
+
+const ENGLISH_SIGNALS = {
+    'экзистенциальный поиск': 'meaning of life|existential',
+    'поиск себя': 'self[- ]discovery|search for identity|find themselves|character development',
+    одиночество: 'loneliness|isolation',
+    'романтические отношения': 'fall[s]? in love|romantic relationship|love story|romantic novel|marriage|courtship',
+    товарищество: 'friendship|close friend',
+    травма: 'trauma',
+    утрата: 'bereavement|grief',
+    род: 'family saga|family lineage',
+    родители: 'parent|mother|father',
+    'семейная травма': 'domestic abuse|family trauma',
+    контроль: 'surveillance|totalitarianism|social control',
+    насилие: 'violence|violent',
+    независимость: 'independence|personal freedom',
+    искупление: 'redemption|atone',
+    'добро и зло': 'good and evil|moral dilemma',
+    ответственность: 'responsibility',
+    неравенство: 'inequality|discrimination',
+    классы: 'class struggle|social class',
+    эпоха: 'historical fiction|historical era',
+    война: 'war(?:s)?(?![\\p{L}])|armed conflict',
+    'технологический прогресс': 'technological advancement|technological progress',
+    ии: 'artificial intelligence',
+    космос: 'outer space|interstellar|space travel',
+    эксперимент: 'experiment',
+    искусство: 'paintings?|sculpture|works of art',
+    мастерство: 'craftsmanship',
+    стратегия: 'strategy|strategic',
+    инициация: 'coming[- ]of[- ]age|rite of passage',
+    память: 'memory loss|collective memory',
+    амбиции: 'ambition',
+    карьера: 'career',
+    империи: 'empire',
+    'столкновение культур': 'culture clash|cultural conflict',
+};
+
+const tagPatterns = TAG_NAMES.map(tag => {
+    const signal = SIGNALS[tag] ?? (tag + '(?![\\p{L}\\p{N}])');
+    return [tag, new RegExp('(?<![\\p{L}\\p{N}])(?:' + [signal, ENGLISH_SIGNALS[tag]].filter(Boolean).join('|') + ')', 'gu')];
+});
+
+// Suggestions use vocabulary found in a synopsis. The reader can adjust each weight.
+export function suggestBookTags(description) {
+    const source = normalizeTitle(description);
+    const tags = [];
+    for (const [tag, pattern] of tagPatterns) {
+        const hits = [...source.matchAll(pattern)].length;
+        if (hits) tags.push([tag, Math.min(5, hits + 2)]);
+    }
+    return Object.fromEntries(tags.sort((a, b) => b[1] - a[1]).slice(0, 8));
+}
+
+export async function findBookSynopsis({ title, author }, signal) {
+    const safeTitle = title.replace(/["\\]/g, ' ').trim();
+    const authorWords = normalizeTitle(author).match(/\p{L}{3,}/gu) ?? [];
+    const surname = authorWords.at(-1) ?? '';
+    const authorStem = surname.length >= 5 ? surname.slice(0, -2) : surname;
+    const authorPattern = authorStem ? new RegExp('(?<!\\p{L})' + authorStem, 'u') : null;
+    const language = /\p{Script=Cyrillic}/u.test(title) ? 'ru' : 'en';
+    const base = {
+        action: 'query', prop: 'extracts|pageprops', ppprop: 'disambiguation',
+        exintro: '1', explaintext: '1', exchars: '1200',
+        format: 'json', formatversion: '2', origin: '*',
+    };
+    const matchesBook = page => {
+        const pageTitle = page.title.replace(/\s+\([^)]*\)$/u, '');
+        if (normalizeTitle(pageTitle) !== normalizeTitle(title) || Object.hasOwn(page.pageprops ?? {}, 'disambiguation')) return false;
+        if (/\((?:фильм|телесериал|сериал|мультфильм|спектакль|опер[аы]|игра|песня|альбом|(?:\d{4} )?film|TV|television|musical|video game|song|album)/iu.test(page.title)) return false;
+        const extract = normalizeTitle(page.extract).slice(0, 450);
+        return /роман|книг[аиуеы]|повесть|рассказ|произведени|сборник|пьеса|\b(?:novel|book|memoir|anthology|short story|play)\b/u.test(extract)
+            && (!authorPattern || authorPattern.test(extract));
+    };
+    async function queryWiki(options) {
+        const params = new URLSearchParams({ ...base, ...options });
+        const response = await fetch('https://' + language + '.wikipedia.org/w/api.php?' + params, { signal, credentials: 'omit' });
+        if (!response.ok) return '';
+        const { query } = await response.json();
+        const matches = (query?.pages ?? []).filter(matchesBook);
+        return matches.length === 1 ? matches[0].extract : '';
+    }
+    const suffixes = language === 'ru' ? ['роман', 'книга', 'повесть'] : ['novel', 'book', 'short story'];
+    const titles = [safeTitle, ...suffixes.map(suffix => safeTitle + ' (' + suffix + ')')].join('|');
+    const direct = await queryWiki({ titles, redirects: '1' });
+    return direct || queryWiki({ generator: 'search', gsrsearch: 'intitle:"' + safeTitle + '" ' + surname, gsrnamespace: '0', gsrlimit: '8' });
+}

@@ -173,6 +173,7 @@ export async function syncWithCloud(silent = false) {
 
             if (cloudClub && (!localClub || (cloudClub.savedAt || 0) > (localClub.savedAt || 0))) {
                 localStorage.setItem('bookuniverse_my_club_v1', JSON.stringify(cloudClub));
+                window.dispatchEvent(new Event('selectedClubUpdated'));
             } else if (localClub && !cloudClub) {
                 syncClubToCloud(localClub).catch(() => {});
             }
@@ -375,7 +376,7 @@ function parseCloudClubId(rawClubId, savedAt) {
     };
 }
 
-function getSelectedClub() {
+export function getSelectedClub() {
     try {
         const raw = localStorage.getItem('bookuniverse_my_club_v1');
         if (raw) {
@@ -413,6 +414,7 @@ function saveSelectedClubData(payload) {
     try {
         localStorage.setItem('bookuniverse_my_club_v1', JSON.stringify(data));
     } catch (_) {}
+    window.dispatchEvent(new Event('selectedClubUpdated'));
     return data;
 }
 
@@ -432,6 +434,18 @@ function getOnlineCityIds(db) {
     return (db.cities || [])
         .filter(c => isOnlineCityObj(c))
         .map(c => c.id);
+}
+
+export function selectCatalogClub(clubId, db = getDB()) {
+    const current = getSelectedClub();
+    if (clubId === current?.clubId) return true;
+    const club = db.clubs.find(item => item.id === clubId);
+    if (!club || !canChangeClub(current)) return false;
+    const isOnline = club.isOnline || club.online || club.cityId === 'online' || getOnlineCityIds(db).includes(club.cityId);
+    const cityName = isOnline ? 'Онлайн' : db.cities.find(city => city.id === club.cityId)?.name ?? '';
+    const data = saveSelectedClubData({ clubId, clubName: club.name, clubColor: club.color, cityName, isCustom: false });
+    syncClubToCloud(data).catch(() => {});
+    return true;
 }
 
 function buildClubHeroBadgeHtml(db) {
@@ -640,21 +654,8 @@ function attachClubSelectorListeners(container, db) {
         saveBtn.disabled = !clubSelect.value;
     });
 
-    saveBtn.addEventListener('click', async () => {
-        const clubId = clubSelect.value;
-        if (!clubId) return;
-        const clubObj = (db.clubs || []).find(c => c.id === clubId);
-        const isOnline = clubObj && (clubObj.isOnline || clubObj.online || clubObj.cityId === 'online' || onlineCityIds.includes(clubObj.cityId));
-        const cityObj = clubObj ? (isOnline ? { name: 'Онлайн' } : (db.cities || []).find(c => c.id === clubObj.cityId)) : null;
-
-        const data = saveSelectedClubData({
-            clubId,
-            clubName: clubObj?.name || '',
-            clubColor: clubObj?.color || '#a78bfa',
-            cityName: cityObj?.name || '',
-            isCustom: false
-        });
-        syncClubToCloud(data).catch(() => {});
+    saveBtn.addEventListener('click', () => {
+        if (!clubSelect.value || !selectCatalogClub(clubSelect.value, db)) return;
         showToast('Клуб сохранён!', 'ph-users-three');
         renderProfile();
     });

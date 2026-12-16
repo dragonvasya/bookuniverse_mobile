@@ -9,7 +9,9 @@ import { isPastTimedEvent } from '../event-time.js';
 import { createCinemaCover, createCinemaTag, formatCinemaTitle, isCinemaEvent } from '../cinema-event.js';
 import { createSharedReadingDate, createSharedReadingTag, eventStartDate, isSharedReading, sharedReadingStatus, watchSharedReadings } from '../shared-reading.js';
 import { buildClubRecommendations } from '../data/club-recommendations.js';
-import { openBookStatusPicker, getBookStatus } from './profile.js';
+import { isBookDiscussion } from '../data/reading-rankings.js';
+import { REACTIONS } from '../data/intellectual-map.js';
+import { openBookStatusPicker, getBookStatus, getSelectedClub } from './profile.js';
 
 const TODAY = new Date();
 TODAY.setHours(0, 0, 0, 0);
@@ -207,7 +209,7 @@ function buildClubMeetings(books, allowRegistration) {
     return list;
 }
 
-function buildClubDetail(club, db) {
+function buildClubDetail(club, db, bookTools) {
     const container = document.getElementById('club-detail-content');
     container.innerHTML = '';
 
@@ -350,6 +352,34 @@ function buildClubDetail(club, db) {
     booksSecTitle.innerHTML = `<i class="ph ph-books"></i> Книги клуба`;
     container.appendChild(booksSecTitle);
 
+    if (bookTools && books.some(isBookDiscussion)) {
+        const key = 'bookuniverse_club_constellation_tip:' + club.id;
+        try {
+            if (!localStorage.getItem(key)) {
+                const hint = document.createElement('div');
+                hint.className = 'm-club-constellation-tip';
+                hint.setAttribute('role', 'status');
+                hint.innerHTML = '<i class="ph ph-asterisk" aria-hidden="true"></i><span>Отмечайте прочитанное закладкой. Значок созвездия открывает выбор реакции и добавляет книгу на вашу карту.</span><button type="button" aria-label="Закрыть подсказку"><i class="ph ph-x" aria-hidden="true"></i></button>';
+                container.appendChild(hint);
+                const remember = () => {
+                    try { localStorage.setItem(key, 'seen'); } catch {}
+                };
+                const observer = new IntersectionObserver(entries => {
+                    if (entries.some(entry => entry.isIntersecting)) {
+                        remember();
+                        observer.disconnect();
+                    }
+                });
+                observer.observe(hint);
+                hint.querySelector('button').addEventListener('click', () => {
+                    remember();
+                    observer.disconnect();
+                    hint.remove();
+                });
+            }
+        } catch {}
+    }
+
     // Year pills
     if (allYears.length > 1) {
         const pillsWrap = document.createElement('div');
@@ -438,6 +468,21 @@ function buildClubDetail(club, db) {
                 openBookStatusPicker(book);
             });
             coverWrap.appendChild(markBtn);
+
+            if (bookTools && isBookDiscussion(book)) {
+                const reaction = REACTIONS[bookTools.getReaction(book)];
+                const constellation = document.createElement('button');
+                constellation.type = 'button';
+                constellation.className = 'm-club-constellation-btn' + (reaction ? ' is-rated' : '');
+                constellation.title = reaction ? 'Созвездия · ' + reaction.label : 'Выбрать реакцию для созвездия';
+                constellation.setAttribute('aria-label', constellation.title + ' — ' + book.title);
+                constellation.innerHTML = '<i class="ph ph-asterisk" aria-hidden="true"></i>';
+                constellation.addEventListener('click', event => {
+                    event.stopPropagation();
+                    bookTools.rateClubBook(book);
+                });
+                coverWrap.appendChild(constellation);
+            }
             item.appendChild(coverWrap);
 
             const titleEl = document.createElement('div');
@@ -453,11 +498,8 @@ function buildClubDetail(club, db) {
         });
     }
 
-    window.addEventListener('profileUpdated', () => {
-        renderBooksGrid();
-    });
-
     renderBooksGrid();
+    return { renderBooksGrid, revealBooks: () => booksSecTitle.scrollIntoView({ block: 'start' }) };
 }
 
 function buildFallback(book) {
@@ -471,7 +513,7 @@ function buildFallback(book) {
 
 // ── Main init ────────────────────────────────────────────────────────
 
-export function initClubs() {
+export function initClubs(bookTools) {
     const db = getDB();
     const listEl = document.getElementById('clubs-list');
     const listView = document.getElementById('clubs-list-view');
@@ -512,27 +554,45 @@ export function initClubs() {
     });
 
     let selectedClub;
-    function showDetail(club) {
+    let bookList;
+    function renderDetail(club) {
+        return buildClubDetail(club, db, getSelectedClub()?.clubId === club.id ? bookTools : null);
+    }
+    function showDetail(club, { books = false } = {}) {
         selectedClub = club;
         listView.classList.add('hidden');
         detailView.classList.remove('hidden');
-        buildClubDetail(club, db);
+        bookList = renderDetail(club);
         detailView.scrollTop = 0;
+        if (books) requestAnimationFrame(() => {
+            if (selectedClub === club) bookList.revealBooks();
+        });
     }
 
     function showList() {
         selectedClub = undefined;
+        bookList = undefined;
         detailView.classList.add('hidden');
         listView.classList.remove('hidden');
     }
 
     backBtn.addEventListener('click', showList);
+    function refreshBooks() { bookList?.renderBooksGrid(); }
+    window.addEventListener('profileUpdated', refreshBooks);
+    window.addEventListener('mapReactionUpdated', refreshBooks);
+    window.addEventListener('selectedClubUpdated', () => {
+        if (selectedClub) bookList = renderDetail(selectedClub);
+    });
     const sharedReadingClubs = new Set(db.books.filter(isSharedReading).map(book => book.clubId));
     watchSharedReadings(db.books, () => {
         const activeClubs = getUpcomingClubIds();
         for (const clubId of sharedReadingClubs) {
             clubCards.get(clubId)?.querySelector('.m-club-upcoming').classList.toggle('hidden', !activeClubs.has(clubId));
         }
-        if (selectedClub && sharedReadingClubs.has(selectedClub.id)) buildClubDetail(selectedClub, db);
+        if (selectedClub && sharedReadingClubs.has(selectedClub.id)) bookList = renderDetail(selectedClub);
     });
+    return (clubId, options) => {
+        const club = visibleClubs.find(item => item.id === clubId);
+        if (club) showDetail(club, options);
+    };
 }
