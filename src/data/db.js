@@ -2996,8 +2996,8 @@ const SEED = {
         {
             id: 'b_pdk_finellette_persinet', title: 'Прелестница и Персинет', author: 'Мари-Катрин д’Онуа',
             clubId: 'cl34', color: '#2b2d42', year: 2026,
-            meetingDate: '2026-12-17', meetingTime: '19:00',
-            location: 'ГМИИ им. А. С. Пушкина, Главное здание, зал № 29, ул. Волхонка, 12',
+            meetingDate: '2026-12-17', meetingTime: '19:00', meetingUtcOffset: '+03:00',
+            location: 'ГМИИ им. А. С. Пушкина, Главное здание, зал № 21 «Искусство Франции XVII века», ул. Волхонка, 12',
             venueId: 'pushkin_museum',
             genreRibbon: 'Спецформат',
             registerUrl: 'https://tickets.pushkinmuseum.art/event/95694D6422B413B3524594409FCD73B13ADD9D87/2026-12-17/19:00',
