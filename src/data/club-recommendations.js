@@ -1,4 +1,58 @@
 const recommendationsByClub = {
+    cl20: {
+        title: '«Ты, твой друг и книга» рекомендует',
+        groups: [
+            {
+                title: 'Нон-фикшн',
+                books: [
+                    { title: 'Моя Лола. Записки мать-и-мачехи', author: 'Наталья Ремиш' },
+                    { title: 'Наука быть живым', author: 'Джеймс Бьюдженталь' },
+                    { title: 'Люся, стоп!', author: 'Людмила Гурченко' },
+                    { title: 'Книга Уткина', author: 'Василий Уткин' },
+                    { title: 'Собрание важных пустячков. Письма сестре и близким', author: 'Джейн Остин' },
+                    { title: 'Психология любви', author: 'Александр Асмолов' },
+                    { title: 'Путь к себе. Освобождение от иллюзий', author: 'Арсен Акопян' },
+                    { title: 'Когда заходит солнце. Семейство Томаса Манна в Санари', author: 'Флориан Иллиес' },
+                ],
+            },
+            {
+                title: 'Современная русскоязычная проза',
+                books: [
+                    { title: 'С неба упали три яблока', author: 'Наринэ Абгарян' },
+                    { title: 'Любимчик Эпохи', author: 'Катя Качур' },
+                    { title: 'Невьянская башня', author: 'Алексей Иванов' },
+                    { title: 'Жребий праведных грешниц', author: 'Наталья Нестерова' },
+                    { title: 'Истории моей мамы', author: 'Маша Трауб' },
+                    { title: 'Моя бабушка — Лермонтов', author: 'Маша Трауб' },
+                    { title: 'Базар-вокзал', author: 'Маша Трауб' },
+                    { title: 'Бабушка, которая хотела стать деревом', author: 'Маша Трауб' },
+                    { title: 'Наша девочка', author: 'Маша Трауб' },
+                ],
+            },
+            {
+                title: 'Зарубежная литература',
+                books: [
+                    { title: 'Вторая жизнь Уве', author: 'Фредрик Бакман' },
+                    { title: 'Всё красное', author: 'Иоанна Хмелевская' },
+                    { title: 'Там, где раки поют', author: 'Делия Оуэнс' },
+                    { title: 'Изумительный Морис и его учёные грызуны', author: 'Терри Пратчетт' },
+                    { title: 'Велнесс', author: 'Нейтан Хилл' },
+                ],
+            },
+            {
+                title: 'Классика',
+                books: [
+                    { title: 'Сержант милиции', author: 'Иван Лазутин' },
+                    { title: 'Тихий Дон', author: 'Михаил Шолохов' },
+                    { title: 'Я, бабушка, Илико и Илларион', author: 'Нодар Думбадзе' },
+                    { title: 'Новеллы', author: 'Стефан Цвейг' },
+                    { title: 'Вечный зов', author: 'Анатолий Иванов' },
+                    { title: 'Монахиня', author: 'Дени Дидро' },
+                    { title: 'Каменный пояс', author: 'Евгений Фёдоров' },
+                ],
+            },
+        ],
+    },
     cl24: {
         title: 'Лама рекомендует',
         groups: [
@@ -73,9 +127,12 @@ export function buildClubRecommendations(clubId) {
             title.textContent = `«${book.title}»`;
             const author = document.createElement('span');
             author.textContent = book.author;
-            const description = document.createElement('p');
-            description.textContent = book.description;
-            item.append(title, author, description);
+            item.append(title, author);
+            if (book.description) {
+                const description = document.createElement('p');
+                description.textContent = book.description;
+                item.appendChild(description);
+            }
             list.appendChild(item);
         }
 
