@@ -2,13 +2,16 @@ import { getDB } from '@db';
 import { isBookDiscussion, normalizeTitle } from '../data/reading-rankings.js';
 import {
     MIN_BOOKS, REACTIONS, THEMES, cleanDraft, decodeShelf, encodeShelf, exampleBooks,
-    makePublicShelf, mapThemeScores, profileDescription, ratedBooks, recommendBooks, themeGroups,
+    makePublicShelf, mapThemeScores, profileDescription, ratedBooks, reactionWeight, recommendBooks, themeGroups,
 } from '../data/intellectual-map.js';
 import { bookKey, openBookLibrary } from '../data/book-library.js';
 import { bookThemeScores, rankedThemes } from '../data/book-themes.js';
 import { findBookSynopsis, suggestBookTags } from '../data/book-annotation.js';
 import { rankMatchingClubs } from '../data/club-matching.js';
 import { readingMotivations } from '../data/reading-motivations.js';
+import { summarizeReadingAxes } from '../data/reading-axes.js';
+import { estimateReadingAxes } from '../data/reading-axis-annotation.js';
+import { bookReadingAxes, personalReadingAxes } from './reading-axes-panel.js';
 import { drawConstellation, downloadBlob, downloadPoster } from './constellation.js';
 import { getBookStatus, getProfile, getSelectedClub, selectCatalogClub, setBookStatus } from './profile.js';
 import '../intellectual-map.css';
@@ -22,6 +25,7 @@ const disabled = value => value ? ' disabled' : '';
 const icon = name => `<i class="ph ph-${name}" aria-hidden="true"></i>`;
 const formatThemeShare = new Intl.NumberFormat('ru', { style: 'percent', maximumFractionDigits: 1 }).format;
 const bookMeta = book => [book.author && esc(book.author), THEMES[book.theme]?.name].filter(Boolean).join(' · ');
+const scoredBooks = (books, axesFor) => books.filter(book => reactionWeight(book) && (book.theme || axesFor(book)));
 
 export function isIntellectualMapLink() {
     return ['#thinking', '#thinking-start'].includes(location.hash) || location.hash.startsWith(PUBLIC_PREFIX);
@@ -165,8 +169,8 @@ function editForm(book) {
     </form>`;
 }
 
-function queueContent(books, draft, inProgress) {
-    const done = ratedBooks(books).length;
+function queueContent(books, draft, inProgress, axesFor) {
+    const done = scoredBooks(books, axesFor).length;
     const pending = books.filter(book => !book.reaction).length;
     const savedKeys = new Set(draft.books.map(bookKey));
     return `<h3>Реакции на книги</h3>
@@ -174,13 +178,16 @@ function queueContent(books, draft, inProgress) {
         ${books.length ? `<ol>${books.map((book, index) => {
             const reaction = REACTIONS[book.reaction];
             const label = reaction ? reaction.icon + ' ' + reaction.label : 'Реакция не выбрана';
+            const hasAxes = Boolean(reaction && axesFor(book));
+            const needsAnalysis = !book.theme || !hasAxes;
             return `<li>
                 <span class="thinking-dot" style="--star-color:${THEMES[book.theme]?.color ?? '#9ba8c7'}"></span>
                 <div><strong>${esc(book.title)}</strong>${book.author ? `<span>${esc(book.author)}</span>` : ''}
                     <button type="button" class="thinking-reaction-chip${reaction ? '' : ' is-pending'}" data-action="rate" data-index="${index}" aria-label="${label} — ${esc(book.title)}">${label}</button>
-                    ${reaction && !book.theme ? inProgress.has(bookKey(book)) ?
-                        '<span>Определяем темы…</span>' :
-                        `<span>Темы пока не определены</span><button type="button" class="thinking-reaction-chip" data-action="retry-analysis" data-index="${index}">Повторить анализ</button>` : ''}
+                    ${reaction && needsAnalysis ? inProgress.has(bookKey(book)) ?
+                        '<span>Анализируем описание…</span>' :
+                        `<span>${!book.theme && !hasAxes ? 'Темы и оси пока не рассчитаны' : book.theme ? 'Оценки по осям пока нет' : 'Темы пока не определены'}</span>
+                        <button type="button" class="thinking-reaction-chip" data-action="retry-analysis" data-index="${index}">Повторить анализ</button>` : ''}
                 </div>
                 <button type="button" class="thinking-icon-btn" data-action="edit" data-index="${index}" aria-label="Изменить «${esc(book.title)}»">${icon('pencil-simple')}</button>
                 ${savedKeys.has(bookKey(book)) ? `<button type="button" class="thinking-icon-btn" data-action="remove" data-index="${index}" aria-label="Убрать «${esc(book.title)}»">${icon('x')}</button>` : ''}
@@ -188,11 +195,11 @@ function queueContent(books, draft, inProgress) {
         }).join('')}</ol>` : '<p class="thinking-muted">Отметьте книгу как прочитанную или добавьте её по названию.</p>'}
         <div class="thinking-build-action">
             <button type="button" class="thinking-primary" data-action="finish"${disabled(done < MIN_BOOKS)}>${icon('asterisk')} Построить карту</button>
-            ${done < MIN_BOOKS ? '<p class="thinking-muted">Для карты нужна хотя бы одна книга с реакцией и тегами.</p>' : ''}
+            ${done < MIN_BOOKS ? '<p class="thinking-muted">Для карты нужна хотя бы одна проанализированная книга с реакцией.</p>' : ''}
         </div>`;
 }
 
-function editPage(draft, editing, books, inProgress) {
+function editPage(draft, editing, books, inProgress, axesFor) {
     const club = selectedClub();
     return `<div class="thinking-flow">
         ${topHeading('Книги, которые вас сформировали', 'Отметьте, как вы отнеслись к прочитанному. Темы определяются по тегам книги.',
@@ -200,7 +207,7 @@ function editPage(draft, editing, books, inProgress) {
                 '<button type="button" class="thinking-quiet" data-action="pick-club">Выбрать клуб</button>')}
         <div class="thinking-build-grid">
             <section class="thinking-panel thinking-entry" aria-label="Добавление книги">${editForm(editing)}</section>
-            <section class="thinking-panel thinking-book-list" data-thinking-queue>${queueContent(books, draft, inProgress)}</section>
+            <section class="thinking-panel thinking-book-list" data-thinking-queue>${queueContent(books, draft, inProgress, axesFor)}</section>
         </div>
     </div>`;
 }
@@ -237,37 +244,44 @@ function publicControls(draft) {
     </details>`;
 }
 
-function clubMatches(themes) {
-    const matches = rankMatchingClubs(getDB(), themes).filter(match => match.similarity > 0);
-    if (!matches.length) return '<section class="thinking-panel"><h3>Подбор клубов</h3><p>Для этих тем пока нет совпадений.</p></section>';
+function clubMatches(taste, axesFor) {
+    const matches = rankMatchingClubs(getDB(), taste, axesFor);
+    if (!matches.length) return '<section class="thinking-panel"><h3>Подбор клубов</h3><p>Совместимость появится после расчёта литературного вкуса.</p></section>';
     return `<section class="thinking-panel thinking-club-matches"><h3>Клубы, которые вам подходят</h3>
-        <ul>${matches.map(({ club, similarity, bookCount: count }) => `<li>
+        <ul>${matches.map(({ club, fit, profile, currentFit, historicalFit }) => {
+            const ranked = currentFit === null ? profile.historical : profile.current;
+            const period = currentFit === null ? 'Исторический' : 'Актуальный';
+            return `<li>
             <button type="button" data-action="open-club" data-club-id="${esc(club.id)}">
-                <span><strong>${esc(club.name)}</strong><small>${bookCount(count)}</small></span>
-                <span class="thinking-club-percent">${Math.round(similarity * 100)}% ${icon('arrow-up-right')}</span>
+                <span><strong>${esc(club.name)}</strong><small>${period} профиль · ${ranked.count} из ${ranked.total} книг</small>
+                    ${currentFit === null ? '' : `<small>Исторический профиль · ${Math.round(historicalFit)}%</small>`}</span>
+                <span class="thinking-club-percent">${Math.round(fit)}% ${icon('arrow-up-right')}</span>
             </button>
-        </li>`).join('')}</ul>
+        </li>`;
+        }).join('')}</ul>
     </section>`;
 }
 
 function results(draft, library, books) {
     const ready = ratedBooks(books);
-    const pending = books.length - ready.length;
+    const pending = books.filter(book => !reactionWeight(book)).length;
+    const taste = summarizeReadingAxes(books, library.axesFor, reactionWeight);
     const themes = mapThemeScores(ready);
     const recommendations = recommendBooks(ready, library.list());
     const motivations = readingMotivations(themes).slice(0, 4);
     return `<div class="thinking-flow thinking-result">
-        ${topHeading('Моя интеллектуальная карта', bookCount(ready.length),
+        ${topHeading('Моя интеллектуальная карта', bookCount(scoredBooks(books, library.axesFor).length),
             `<button type="button" class="thinking-quiet" data-action="edit-map">${pending ? 'Дополнить реакции (' + pending + ')' : 'Изменить книги'}</button>`)}
         <div class="thinking-result-grid">
             <div class="thinking-result-aside">
-                ${starChart(ready)}
-                ${clubMatches(themes)}
+                ${ready.length ? starChart(ready) : ''}
+                ${personalReadingAxes(taste)}
+                ${clubMatches(taste, library.axesFor)}
             </div>
             <aside class="thinking-result-aside">
-                <section class="thinking-panel"><h3>Читательский профиль</h3><p>${esc(profileDescription(ready))}</p>
+                ${ready.length ? `<section class="thinking-panel"><h3>Читательский профиль</h3><p>${esc(profileDescription(ready))}</p>
                     <button type="button" class="thinking-primary" data-action="poster">${icon('download-simple')} Скачать постер PNG</button>
-                </section>
+                </section>` : ''}
                 ${motivations.length ? `<section class="thinking-panel thinking-motivations"><h3>Зачем вы читаете</h3>
                     <ol>${motivations.map(([label, score]) => `<li><span>${label}</span><strong>${Math.round(100 * score / motivations[0][1])}%</strong></li>`).join('')}</ol>
                 </section>` : ''}
@@ -326,7 +340,7 @@ export function initIntellectualMap(openClub) {
     const draft = readDraft(library);
     let books = readQueue(draft, library);
     let suggestions = [];
-    let mode = draft.finishedAt ? (ratedBooks(books).length >= MIN_BOOKS ? 'result' : 'edit') : 'landing';
+    let mode = draft.finishedAt ? (scoredBooks(books, library.axesFor).length >= MIN_BOOKS ? 'result' : 'edit') : 'landing';
     let editing = null;
     const annotationRequests = new Set();
     const attempted = new Set();
@@ -366,7 +380,7 @@ export function initIntellectualMap(openClub) {
         shareVersion++;
         books = readQueue(draft, library);
         root.innerHTML = publicShelf ? visitorPage(publicShelf) : mode === 'result' ? results(draft, library, books) :
-            mode === 'edit' ? editPage(draft, editing, books, annotationRequests) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
+            mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks);
         if (root.querySelector('[data-chart]')) {
             drawConstellation(root.querySelector('[data-chart]'), publicShelf?.books ?? ratedBooks(books), book => {
@@ -374,6 +388,7 @@ export function initIntellectualMap(openClub) {
                     `<strong>${esc(book.title)}</strong><span>${bookMeta(book)}</span>
                     ${book.reaction ? `<span>${REACTIONS[book.reaction].label}</span>` : ''}
                     ${Object.keys(book.tags).length ? `<span>${themeSummary(book.tags)}</span>` : ''}
+                    ${bookReadingAxes(library.axesFor(book))}
                     ${book.note ? `<p>${esc(book.note)}</p>` : ''}`;
             });
         }
@@ -425,9 +440,9 @@ export function initIntellectualMap(openClub) {
     function refreshQueue() {
         books = readQueue(draft, library);
         const queue = root.querySelector('[data-thinking-queue]');
-        if (queue) queue.innerHTML = queueContent(books, draft, annotationRequests);
+        if (queue) queue.innerHTML = queueContent(books, draft, annotationRequests, library.axesFor);
         if (mode === 'result' && !publicShelf) {
-            const pending = books.length - ratedBooks(books).length;
+            const pending = books.filter(book => !reactionWeight(book)).length;
             root.querySelector('[data-action="edit-map"]').textContent = pending ? 'Дополнить реакции (' + pending + ')' : 'Изменить книги';
         }
     }
@@ -443,7 +458,8 @@ export function initIntellectualMap(openClub) {
 
     async function annotateBook(book, retry = false) {
         const key = bookKey(book);
-        if (book.theme || annotationRequests.has(key) || (!retry && attempted.has(key))) return;
+        const hasAxes = library.axesFor(book);
+        if ((book.theme && hasAxes) || annotationRequests.has(key) || (!retry && attempted.has(key))) return;
         attempted.add(key);
         annotationRequests.add(key);
         refreshQueue();
@@ -452,13 +468,17 @@ export function initIntellectualMap(openClub) {
         let changed = false;
         try {
             const cached = library.lookup(book);
-            const tags = cached?.tags ?? suggestBookTags(await findBookSynopsis(book, controller.signal));
+            const knownTags = Object.keys(book.tags ?? {}).length ? book.tags : cached?.tags ?? {};
+            const synopsis = !hasAxes || !Object.keys(knownTags).length ? await findBookSynopsis(book, controller.signal) : '';
+            const tags = Object.keys(knownTags).length ? knownTags : suggestBookTags(synopsis);
+            const axes = hasAxes ? null : estimateReadingAxes(synopsis, book.genreRibbon);
             const theme = rankedThemes(bookThemeScores(tags))[0]?.[0];
             const current = draft.books.find(item => bookKey(item) === key);
-            if (theme && current && !current.theme) {
-                if (!cached) library.save({ ...current, tags });
-                saveBook({ ...current, tags, theme });
-                changed = true;
+            if (current) {
+                if ((theme && !current.theme) || axes) library.save({ ...current, tags, axes });
+                if (theme && !current.theme) saveBook({ ...current, tags, theme });
+                changed = Boolean(theme && !current.theme) || Boolean(axes && library.axesFor(current));
+                if (changed) window.dispatchEvent(new Event('readingAxesUpdated'));
             }
         } catch {
             // The reaction stays saved when no usable catalogue description is available.
@@ -472,7 +492,7 @@ export function initIntellectualMap(openClub) {
 
     async function resumeAnalysis() {
         for (const book of draft.books) {
-            if (book.reaction && !book.theme) await annotateBook(book);
+            if (book.reaction && (!book.theme || !library.axesFor(book))) await annotateBook(book);
         }
     }
 
@@ -510,7 +530,7 @@ export function initIntellectualMap(openClub) {
         if (reaction) annotateBook(updated);
         window.dispatchEvent(new Event('mapReactionUpdated'));
         if (mode === 'result' && !publicShelf) {
-            if (!ratedBooks(draft.books).length) mode = 'edit';
+            if (!scoredBooks(draft.books, library.axesFor).length) mode = 'edit';
             render();
         } else refreshQueue();
     });
@@ -675,7 +695,7 @@ export function initIntellectualMap(openClub) {
             break;
         }
         case 'finish':
-            if (ratedBooks(books).length < MIN_BOOKS) return;
+            if (scoredBooks(books, library.axesFor).length < MIN_BOOKS) return;
             draft.finishedAt ||= new Date().toISOString();
             mode = 'result';
             if (location.hash === '#thinking-start') history.replaceState(null, '', '#thinking');
@@ -766,5 +786,7 @@ export function initIntellectualMap(openClub) {
         },
         getReaction: book => draft.books.find(item => bookKey(item) === bookKey(book))?.reaction ?? '',
         rateClubBook: book => showRating(book, true),
+        axesFor: library.axesFor,
+        getReadingTaste: () => summarizeReadingAxes(draft.books, library.axesFor, reactionWeight),
     };
 }

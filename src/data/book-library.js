@@ -1,6 +1,9 @@
 import { normalizeAuthorName, normalizeTitle } from './reading-rankings.js';
 import { BOOK_ANNOTATIONS, REVIEWED_BOOK_ANNOTATIONS } from './book-library-seed.js';
 import { cleanTags } from './book-themes.js';
+import { cleanReadingAxes } from './reading-axes.js';
+import { CATALOG_READING_AXES } from './catalog-reading-axes.js';
+import { REVIEWED_READING_AXES } from './reviewed-reading-axes.js';
 
 const STORAGE_PREFIX = 'bookuniverse_book_annotation_v1:';
 
@@ -29,13 +32,18 @@ const reviewed = new Map(REVIEWED_BOOK_ANNOTATIONS.map(({ title, author, tags })
     return [bookKey(book), book];
 }));
 
+const axesIndex = entries => new Map(entries.map(([title, author, axes]) => [bookKey({ title, author }), axes]));
+const catalogAxes = axesIndex(CATALOG_READING_AXES);
+const reviewedAxes = axesIndex(REVIEWED_READING_AXES);
+
 export function openBookLibrary(storage) {
     function fromStorage(key) {
         try {
             const item = JSON.parse(storage.getItem(STORAGE_PREFIX + key));
             if (typeof item?.title !== 'string' || typeof item.author !== 'string' || bookKey(item) !== key) return;
             const tags = cleanTags(item.tags);
-            if (Object.keys(tags).length) return { title: item.title, author: item.author, tags };
+            const axes = cleanReadingAxes(item.axes);
+            if (Object.keys(tags).length || axes) return { title: item.title, author: item.author, tags, axes };
         } catch {}
     }
 
@@ -43,6 +51,10 @@ export function openBookLibrary(storage) {
         lookup(book) {
             const key = bookKey(book);
             return reviewed.get(key) ?? fromStorage(key) ?? seed.get(key);
+        },
+        axesFor(book) {
+            const key = bookKey(book);
+            return reviewedAxes.get(key) ?? catalogAxes.get(key) ?? fromStorage(key)?.axes ?? null;
         },
         list() {
             const books = new Map([...seed, ...reviewed]);
@@ -58,17 +70,22 @@ export function openBookLibrary(storage) {
             } catch {}
             return [...books.values()];
         },
-        save({ title, author, tags }) {
-            const book = { title, author, tags: cleanTags(tags) };
-            const key = bookKey(book);
-            if (reviewed.has(key)) return true;
-            if (!Object.keys(book.tags).length) return false;
-            const existing = fromStorage(key) ?? seed.get(key);
-            const fields = Object.entries(book.tags);
+        save({ title, author, tags, axes }) {
+            const key = bookKey({ title, author });
+            const stored = fromStorage(key);
+            const fallback = reviewed.get(key) ?? seed.get(key);
+            const validTags = cleanTags(tags);
+            const savedTags = reviewed.get(key)?.tags ??
+                (Object.keys(validTags).length ? validTags : stored?.tags ?? fallback?.tags ?? {});
+            const savedAxes = cleanReadingAxes(axes) ?? stored?.axes ?? null;
+            if (!Object.keys(savedTags).length && !savedAxes) return false;
+            const existing = stored ?? fallback;
+            const fields = Object.entries(savedTags);
             if (existing && Object.keys(existing.tags).length === fields.length &&
-                fields.every(([tag, weight]) => existing.tags[tag] === weight)) return true;
+                fields.every(([tag, weight]) => existing.tags[tag] === weight) &&
+                JSON.stringify(existing.axes ?? null) === JSON.stringify(savedAxes)) return true;
             try {
-                storage.setItem(STORAGE_PREFIX + key, JSON.stringify(book));
+                storage.setItem(STORAGE_PREFIX + key, JSON.stringify({ title, author, tags: savedTags, axes: savedAxes }));
                 return true;
             } catch {
                 return false;

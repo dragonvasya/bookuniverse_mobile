@@ -1,41 +1,73 @@
-const CLUB_THEME_VECTORS = {
-    'cl1':  { 'Психология':0.30, 'Самореализация':0.25, 'Смысл жизни':0.20, 'Достижения':0.15, 'Будущее':0.10 },
-    'cl8':  { 'Психология':0.30, 'Наука':0.25, 'Общество':0.20, 'Мораль':0.15, 'Вера':0.10 },
-    'cl21': { 'История':0.40, 'Общество':0.20, 'Семья':0.20, 'Психология':0.10, 'Любовь':0.10 },
-    'cl22': { 'История':0.40, 'Общество':0.25, 'Психология':0.20, 'Любовь':0.15 },
-    'cl23': { 'Психология':0.28, 'История':0.18, 'Мораль':0.17, 'Любовь':0.12, 'Смысл жизни':0.10, 'Отношения':0.10, 'Взросление':0.05 },
-    'cl15': { 'Психология':0.25, 'Смысл жизни':0.20, 'История':0.20, 'Общество':0.20, 'Взросление':0.15 },
-    'cl9':  { 'Любовь':0.30, 'Психология':0.25, 'История':0.20, 'Семья':0.15, 'Мораль':0.10 },
-    'cl10': { 'Мораль':0.25, 'Смысл жизни':0.25, 'Психология':0.25, 'Общество':0.15, 'Вера':0.10 },
-};
+import { isCinemaEvent } from '../cinema-event.js';
+import { isPastTimedEvent } from '../event-time.js';
+import { isSharedReading } from '../shared-reading.js';
+import { bookKey } from './book-library.js';
+import { isBookDiscussion } from './reading-rankings.js';
+import { readingStyleFit, summarizeReadingAxes } from './reading-axes.js';
 
-function cosineSim(a, b) {
-    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-    let dot = 0, magA = 0, magB = 0;
-    keys.forEach(k => {
-        const va = a[k] || 0, vb = b[k] || 0;
-        dot += va * vb; magA += va * va; magB += vb * vb;
-    });
-    return (magA && magB) ? dot / (Math.sqrt(magA) * Math.sqrt(magB)) : 0;
+export const CURRENT_CLUB_BOOK_LIMIT = 15;
+const dateInMoscow = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+function discussionDate(book, today, now) {
+    if (isSharedReading(book)) {
+        const end = book.sharedReading?.endsOn;
+        return end && end < today ? end : null;
+    }
+
+    const [date, embeddedTime] = (book.meetingDate ?? '').trim().split(/\s+/);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        const hasPastStart = isPastTimedEvent({
+            ...book, meetingTime: book.meetingTime || embeddedTime, meetingUtcOffset: book.meetingUtcOffset || '+03:00',
+        }, now);
+        return (hasPastStart ?? date < today) ? date : null;
+    }
+    if (/^\d{4}-\d{2}$/.test(date)) return date < today.slice(0, 7) ? date : null;
+    if (/^\d{4}$/.test(date)) return date < today.slice(0, 4) ? date : null;
+
+    // Undated entries are listed in the club's historical reading archive.
+    const year = Number(book.year);
+    return year > Number(today.slice(0, 4)) ? null : year > 0 ? String(year) : '';
 }
 
-export function rankMatchingClubs(db, themes) {
-    const scores = Object.entries(themes).filter(([, score]) => score > 0);
-    if (!scores.length) return [];
-    const themeMax = Math.max(1, ...scores.map(([, score]) => score));
-    const userThemes = Object.fromEntries(scores.map(([theme, score]) => [theme, score / themeMax]));
-    const bookCounts = new Map();
-    for (const book of db.books) bookCounts.set(book.clubId, (bookCounts.get(book.clubId) ?? 0) + 1);
+export function clubReadingProfiles(books, axesFor, now = new Date()) {
+    const today = dateInMoscow.format(now);
+    const clubs = new Map();
+    for (const book of books) {
+        if (!book.clubId || !book.title || !book.author?.trim() || !isBookDiscussion(book) ||
+            isCinemaEvent(book) || book.genreRibbon === 'Спецформат') continue;
+        const date = discussionDate(book, today, now);
+        if (date === null) continue;
+        if (!clubs.has(book.clubId)) clubs.set(book.clubId, new Map());
+        const discussed = clubs.get(book.clubId);
+        const key = bookKey(book);
+        if (!discussed.has(key) || date > discussed.get(key).date) discussed.set(key, { book, date });
+    }
 
-    return db.clubs.filter(club => bookCounts.get(club.id) >= 10).map(club => {
-        let clubVec = CLUB_THEME_VECTORS[club.id];
-        if (!clubVec) {
-            let hash = 0;
-            for (let i = 0; i < club.name.length; i++) hash = club.name.charCodeAt(i) + ((hash << 5) - hash);
-            const fallback = ['Психология', 'Смысл жизни', 'История', 'Общество', 'Мораль'];
-            const ti = Math.abs(hash) % fallback.length;
-            clubVec = { [fallback[ti]]: 0.5, [fallback[(ti + 1) % fallback.length]]: 0.3 };
-        }
-        return { club, similarity: cosineSim(userThemes, clubVec), bookCount: bookCounts.get(club.id) };
-    }).sort((a, b) => b.similarity - a.similarity).slice(0, 3);
+    const profiles = new Map();
+    for (const [id, discussed] of clubs) {
+        const entries = [...discussed.values()].sort((a, b) => b.date.localeCompare(a.date));
+        const current = entries.filter(entry => entry.date).slice(0, CURRENT_CLUB_BOOK_LIMIT);
+        profiles.set(id, {
+            historical: summarizeReadingAxes(entries.map(({ book }) => book), axesFor),
+            current: summarizeReadingAxes(current.map(({ book }) => book), axesFor),
+        });
+    }
+    return profiles;
+}
+
+export function rankMatchingClubs(db, taste, axesFor, now) {
+    if (!taste.axes) return [];
+    const profiles = clubReadingProfiles(db.books, axesFor, now);
+    return db.clubs.flatMap(club => {
+        if (club.tickerOnly) return [];
+        const profile = profiles.get(club.id);
+        if (!profile?.historical.axes) return [];
+        const currentFit = readingStyleFit(taste, profile.current);
+        const historicalFit = readingStyleFit(taste, profile.historical);
+        return [{ club, profile, currentFit, historicalFit, fit: currentFit ?? historicalFit }];
+    }).sort((a, b) => b.fit - a.fit ||
+        (b.currentFit === null ? b.profile.historical.count : b.profile.current.count) -
+        (a.currentFit === null ? a.profile.historical.count : a.profile.current.count)).slice(0, 3);
 }

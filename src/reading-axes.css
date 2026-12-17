@@ -1,0 +1,29 @@
+.reading-axes-panel {
+    --axis-current: #f0cc91;
+    --axis-history: #afa8ee;
+    color: var(--thinking-text, var(--text));
+}
+.reading-axes-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; }
+.reading-axes-title h3 { margin: 0; font-size: 16px; line-height: 1.35; }
+.reading-axes-title small, .reading-axis-note { color: var(--thinking-muted, var(--text2)); font-size: 12px; line-height: 1.5; }
+.reading-axis-list { list-style: none; display: grid; gap: 14px; margin-block: 15px; }
+.reading-axis-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; }
+.reading-axis-values { display: flex; gap: 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reading-axes-panel .is-current { --mark-color: var(--axis-current); }
+.reading-axes-panel .is-history { --mark-color: var(--axis-history); }
+.reading-axis-values span { color: var(--mark-color); min-width: 25px; text-align: end; }
+.reading-axis-track { position: relative; height: 5px; margin: 9px 5px 7px; border-radius: 4px; background: #515674; }
+.reading-axis-track::after { content: ''; position: absolute; left: 50%; top: -2px; height: 9px; width: 1px; background: #969bb2; }
+.reading-axis-mark { position: absolute; z-index: 1; left: var(--at); top: 50%; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--mark-color); }
+.reading-axis-mark.is-history { width: 13px; height: 13px; background: transparent; border: 1px solid var(--mark-color); z-index: 2; }
+.reading-axis-spread { position: absolute; height: 100%; left: var(--start); width: calc(var(--end) - var(--start)); background: #f0cc9170; border-radius: inherit; }
+.reading-axis-labels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; color: var(--thinking-muted, var(--text2)); font-size: 10px; line-height: 1.25; }
+.reading-axis-labels span:nth-child(2) { text-align: center; }
+.reading-axis-labels span:last-child { text-align: end; }
+.reading-breadth { display: flex; justify-content: space-between; gap: 10px; padding-block: 10px; border-top: 1px solid var(--thinking-line, var(--border2)); font-size: 13px; }
+.reading-breadth span { color: var(--axis-current); font-weight: 600; white-space: nowrap; }
+.reading-axes-club { margin: 0 0 14px; padding: 14px; border: 1px solid var(--border2); border-radius: var(--radius); background: var(--bg2); }
+.reading-club-periods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.reading-club-periods > div { display: grid; gap: 2px; padding: 8px; border: 1px solid var(--border2); border-radius: 8px; font-size: 12px; }
+.reading-club-periods strong, .reading-club-periods span { color: var(--mark-color); }
+.reading-club-periods small { color: var(--text2); }

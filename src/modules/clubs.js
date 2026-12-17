@@ -11,6 +11,8 @@ import { createSharedReadingDate, createSharedReadingTag, eventStartDate, isShar
 import { buildClubRecommendations } from '../data/club-recommendations.js';
 import { isBookDiscussion } from '../data/reading-rankings.js';
 import { REACTIONS } from '../data/intellectual-map.js';
+import { clubReadingProfiles } from '../data/club-matching.js';
+import { clubReadingAxes } from './reading-axes-panel.js';
 import { openBookStatusPicker, getBookStatus, getSelectedClub } from './profile.js';
 
 const TODAY = new Date();
@@ -209,12 +211,13 @@ function buildClubMeetings(books, allowRegistration) {
     return list;
 }
 
-function buildClubDetail(club, db, bookTools) {
+function buildClubDetail(club, db, readingTools) {
     const container = document.getElementById('club-detail-content');
     container.innerHTML = '';
 
     const city = db.cities.find(c => c.id === club.cityId);
     const clubEntries = db.books.filter(b => b.clubId === club.id);
+    const bookTools = getSelectedClub()?.clubId === club.id ? readingTools : null;
     const books = clubEntries.filter(book => !isCinemaEvent(book));
     const upcomingBooks = clubEntries.filter(isUpcomingEvent)
         .sort((a, b) => eventStartDate(a).localeCompare(eventStartDate(b)));
@@ -321,6 +324,14 @@ function buildClubDetail(club, db, bookTools) {
 
         container.appendChild(block);
     }
+
+    const readingProfile = document.createElement('div');
+    function refreshReadingProfile() {
+        const profile = clubReadingProfiles(clubEntries, readingTools.axesFor).get(club.id);
+        readingProfile.innerHTML = clubReadingAxes(profile, readingTools.getReadingTaste());
+    }
+    refreshReadingProfile();
+    container.appendChild(readingProfile);
 
     // Upcoming events for this club
     if (upcomingBooks.length > 0) {
@@ -499,7 +510,7 @@ function buildClubDetail(club, db, bookTools) {
     }
 
     renderBooksGrid();
-    return { renderBooksGrid, revealBooks: () => booksSecTitle.scrollIntoView({ block: 'start' }) };
+    return { renderBooksGrid, refreshReadingProfile, revealBooks: () => booksSecTitle.scrollIntoView({ block: 'start' }) };
 }
 
 function buildFallback(book) {
@@ -556,7 +567,7 @@ export function initClubs(bookTools) {
     let selectedClub;
     let bookList;
     function renderDetail(club) {
-        return buildClubDetail(club, db, getSelectedClub()?.clubId === club.id ? bookTools : null);
+        return buildClubDetail(club, db, bookTools);
     }
     function showDetail(club, { books = false } = {}) {
         selectedClub = club;
@@ -579,7 +590,11 @@ export function initClubs(bookTools) {
     backBtn.addEventListener('click', showList);
     function refreshBooks() { bookList?.renderBooksGrid(); }
     window.addEventListener('profileUpdated', refreshBooks);
-    window.addEventListener('mapReactionUpdated', refreshBooks);
+    window.addEventListener('mapReactionUpdated', () => {
+        refreshBooks();
+        bookList?.refreshReadingProfile();
+    });
+    window.addEventListener('readingAxesUpdated', () => bookList?.refreshReadingProfile());
     window.addEventListener('selectedClubUpdated', () => {
         if (selectedClub) bookList = renderDetail(selectedClub);
     });

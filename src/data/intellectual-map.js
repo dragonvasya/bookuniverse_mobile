@@ -177,10 +177,12 @@ export function profileDescription(books) {
 export function recommendBooks(books, library) {
     const used = new Set(books.map(bookKey));
     const profile = mapThemeScores(books);
-    return library.filter(book => !used.has(bookKey(book))).map(book => {
+    return library.filter(book => !used.has(bookKey(book))).flatMap(book => {
         const scores = bookThemeScores(book.tags);
+        const [primary] = rankedThemes(scores);
+        if (!primary) return [];
         const dot = Object.entries(scores).reduce((sum, [theme, score]) => sum + score * (profile[theme] ?? 0), 0);
         const similarity = dot / Math.hypot(...Object.values(scores));
-        return { ...book, theme: rankedThemes(scores)[0][0], similarity };
+        return [{ ...book, theme: primary[0], similarity }];
     }).filter(book => book.similarity > 0).sort((a, b) => b.similarity - a.similarity).slice(0, 3);
 }

@@ -66,6 +66,8 @@ initEvents(initTrends(), () => {
 const showClub = initClubs({
     getReaction: book => thinking.getReaction(book),
     rateClubBook: book => thinking.rateClubBook(book),
+    axesFor: book => thinking.axesFor(book),
+    getReadingTaste: () => thinking.getReadingTaste(),
 });
 initSearch();
 initStats();
