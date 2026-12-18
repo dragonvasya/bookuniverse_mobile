@@ -13,8 +13,8 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
     const groups = constellationGroups(books).slice(0, maxGroups);
     columns = Math.min(columns, Math.max(1, groups.length));
     const cellWidth = WIDTH / columns;
-    const maxRadius = columns === 1 ? 210 : cellWidth * .29;
-    const rowHeight = Math.ceil(maxRadius * 2 + 170);
+    const maxRadius = columns === 1 ? 160 : cellWidth * .235;
+    const rowHeight = Math.ceil(maxRadius * 2 + 125);
     const height = Math.max(rowHeight, Math.ceil(groups.length / columns) * rowHeight);
     const maxScore = groups[0]?.score ?? 1;
     const maxContribution = Math.max(0, ...groups.flatMap(group => group.books.map(entry => entry.contribution))) || 1;
@@ -23,10 +23,10 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
         const rowSize = Math.min(groups.length - row * columns, columns);
         const labelWidth = cellWidth * .78;
         const horizontalShift = Math.sin(row * 2.1 + .8) * cellWidth * .13 + (noise(groupIndex * 3 + 12) - .5) * cellWidth * .08;
-        const verticalShift = Math.sin(groupIndex * 2.7 + row * 1.8 - .9) * 43;
+        const verticalShift = Math.sin(groupIndex * 2.7 + row * 1.8 - .9) * 25;
         const center = (groupIndex % columns + .5) * cellWidth + (columns - rowSize) * cellWidth / 2 + horizontalShift;
         const cx = Math.max(labelWidth / 2 + 8, Math.min(WIDTH - labelWidth / 2 - 8, center));
-        const cy = row * rowHeight + maxRadius + 34 + verticalShift;
+        const cy = row * rowHeight + maxRadius + 27 + verticalShift;
         const radius = maxRadius * Math.sqrt(group.score / maxScore);
         const visible = group.books.filter(entry => entry.visible);
         const points = visible.map((entry, index) => {
@@ -35,8 +35,8 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
             const angle = visible.length <= 8
                 ? ring * 2 * Math.PI / Math.max(1, visible.length - 1) - 1.4 + groupIndex * .8 + (noise(groupIndex * 17 + index) - .5) * .55
                 : ring * 2.399963 + groupIndex * .35;
-            const distance = index === 0 ? 0 : (radius - size - 12) * (visible.length <= 8
-                ? .67 + noise(groupIndex * 23 + index) * .33
+            const distance = index === 0 ? 0 : (radius - size - 8) * (visible.length <= 8
+                ? .74 + noise(groupIndex * 23 + index) * .26
                 : Math.sqrt(index / (visible.length - 1)));
             return {
                 ...entry,
@@ -47,7 +47,7 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
         });
         return {
             ...group, cx, points,
-            labelY: Math.max(cy, ...points.map(point => point.y + point.size * 1.55)) + 38,
+            labelY: Math.max(cy, ...points.map(point => point.y + point.size * 1.55)) + 33,
             labelWidth,
         };
     });
@@ -115,7 +115,7 @@ function drawSky(context, { groups, height }, selectedKey = '') {
         context.fillText(name, cx, labelY, labelWidth);
         context.font = '27px Inter, sans-serif';
         context.fillStyle = '#c1cadf';
-        context.fillText(formatShare(share), cx, labelY + 34, labelWidth);
+        context.fillText(formatShare(share), cx, labelY + 30, labelWidth);
     }
 }
 
@@ -166,7 +166,7 @@ export function drawConstellation(target, books, { onSelect, onTheme, columns = 
             label.type = 'button';
             label.className = 'thinking-theme-hit';
             label.style.left = `${100 * cx / WIDTH}%`;
-            label.style.top = `${100 * (labelY + 4) / height}%`;
+            label.style.top = `${100 * (labelY + 14) / height}%`;
             label.style.width = `${100 * labelWidth / WIDTH}%`;
             label.setAttribute('aria-label', `Все книги темы «${name}» · ${formatShare(share)}`);
             label.addEventListener('click', () => onTheme(name));
