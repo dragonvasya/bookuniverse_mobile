@@ -1,75 +1,90 @@
-import { reactionWeight, themeGroups, THEMES } from '../data/intellectual-map.js';
+import { reactionWeight, themeGroups } from '../data/intellectual-map.js';
 
 const WIDTH = 1000;
-const HEIGHT = 680;
-const ANCHORS = [
-    [],
-    [[.5, .46]],
-    [[.28, .35], [.72, .60]],
-    [[.27, .27], [.72, .36], [.48, .70]],
-    [[.25, .26], [.74, .29], [.28, .71], [.74, .71]],
-    [[.22, .24], [.69, .20], [.50, .48], [.19, .74], [.77, .73]],
-    [[.23, .17], [.72, .18], [.28, .46], [.77, .49], [.23, .76], [.71, .78]],
-];
+const formatShare = new Intl.NumberFormat('ru', { style: 'percent', maximumFractionDigits: 1 }).format;
+const formatPoints = new Intl.NumberFormat('ru', { maximumFractionDigits: 3 }).format;
 
 function noise(index) {
     const value = Math.sin(index * 12.9898 + 54.233) * 43758.5453;
     return value - Math.floor(value);
 }
 
-function layout(books) {
-    const groups = themeGroups(books);
-    const columns = groups.length <= 9 ? 3 : 4;
-    const rows = Math.ceil(groups.length / columns);
-    return groups.map((group, groupIndex) => {
+function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
+    const groups = themeGroups(books).slice(0, maxGroups);
+    columns = Math.min(columns, Math.max(1, groups.length));
+    const cellWidth = WIDTH / columns;
+    const maxRadius = columns === 1 ? 220 : cellWidth * .36;
+    const rowHeight = maxRadius * 2 + 110;
+    const height = Math.max(rowHeight, Math.ceil(groups.length / columns) * rowHeight);
+    const maxScore = groups[0]?.score ?? 1;
+    const maxContribution = Math.max(0, ...groups.flatMap(group => group.books.map(entry => entry.contribution))) || 1;
+    const placed = groups.map((group, groupIndex) => {
         const row = Math.floor(groupIndex / columns);
         const rowSize = Math.min(groups.length - row * columns, columns);
-        const [cx, cy] = ANCHORS[groups.length]?.[groupIndex] ??
-            [(groupIndex % columns + .5) / rowSize, (row + .42) / rows];
-        const radius = groups.length === 1 ? .30 : groups.length <= 3 ? .16 : groups.length <= 6 ? .125 : .085;
-        const points = group.books.map((book, index) => {
-            const angle = index * 2.399963 + .35 * (groupIndex + 1);
-            const distance = index === 0 ? 0 : .29 + .71 * Math.sqrt(index / (group.books.length - 1));
+        const cx = (groupIndex % columns + .5) * cellWidth + (columns - rowSize) * cellWidth / 2;
+        const cy = row * rowHeight + maxRadius + 15;
+        const radius = maxRadius * Math.sqrt(group.score / maxScore);
+        const visible = group.books.filter(entry => entry.visible);
+        const points = visible.map((entry, index) => {
+            const size = 24 * Math.sqrt(entry.contribution / maxContribution);
+            const ring = Math.max(0, index - 1);
+            const angle = visible.length <= 8
+                ? ring * 2 * Math.PI / Math.max(1, visible.length - 1) - 1.4 + groupIndex * .32
+                : ring * 2.399963 + groupIndex * .35;
+            const distance = index === 0 ? 0 : (radius - size - 12) * (visible.length <= 8 ? .85 : Math.sqrt(index / (visible.length - 1)));
             return {
-                book,
-                x: (cx + Math.cos(angle) * radius * distance) * WIDTH,
-                y: (cy + Math.sin(angle) * radius * .92 * distance) * HEIGHT,
+                ...entry,
+                size,
+                x: cx + Math.cos(angle) * Math.max(0, distance),
+                y: cy + Math.sin(angle) * Math.max(0, distance),
             };
         });
-        return { ...group, cx: cx * WIDTH, points, labelWidth: groups.length <= 6 ? 355 : WIDTH / columns - 20 };
+        return {
+            ...group, cx, cy, radius, points,
+            labelY: row * rowHeight + maxRadius * 2 + 50,
+            labelWidth: cellWidth - 22,
+        };
     });
+    return { groups: placed, height };
 }
 
-function drawSky(context, groups, { showLabels = true } = {}) {
-    const sky = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
+function drawSky(context, { groups, height }, selectedKey = '') {
+    const sky = context.createLinearGradient(0, 0, WIDTH, height);
     sky.addColorStop(0, '#141b33');
     sky.addColorStop(.65, '#111626');
     sky.addColorStop(1, '#18192c');
     context.fillStyle = sky;
-    context.fillRect(0, 0, WIDTH, HEIGHT);
+    context.fillRect(0, 0, WIDTH, height);
     context.strokeStyle = '#9fb5ed12';
     context.lineWidth = 1;
     for (let x = 40; x < WIDTH; x += 46) {
         context.beginPath();
         context.moveTo(x, 0);
-        context.lineTo(x, HEIGHT);
+        context.lineTo(x, height);
         context.stroke();
     }
-    for (let y = 20; y < HEIGHT; y += 46) {
+    for (let y = 20; y < height; y += 46) {
         context.beginPath();
         context.moveTo(0, y);
         context.lineTo(WIDTH, y);
         context.stroke();
     }
-    for (let i = 0; i < 155; i++) {
+    for (let i = 0; i < Math.ceil(height / 680 * 155); i++) {
         const radius = .5 + noise(i * 7) * 1.4;
         context.fillStyle = i % 11 ? '#c2d2ff57' : '#e7edffac';
         context.beginPath();
-        context.arc(noise(i * 2) * WIDTH, noise(i * 3 + 6) * HEIGHT, radius, 0, Math.PI * 2);
+        context.arc(noise(i * 2) * WIDTH, noise(i * 3 + 6) * height, radius, 0, Math.PI * 2);
         context.fill();
     }
 
-    for (const { name, color, cx, points, labelWidth } of groups) {
+    for (const { color, cx, cy, radius, points } of groups) {
+        context.beginPath();
+        context.arc(cx, cy, radius, 0, Math.PI * 2);
+        context.fillStyle = color + '0b';
+        context.fill();
+        context.strokeStyle = color + '52';
+        context.lineWidth = 2;
+        context.stroke();
         context.strokeStyle = color + '85';
         context.lineWidth = 2;
         points.forEach(({ x, y }, index) => {
@@ -81,10 +96,27 @@ function drawSky(context, groups, { showLabels = true } = {}) {
             context.lineTo(x, y);
             context.stroke();
         });
+    }
 
-        for (const { book, x, y } of points) {
-            const weight = reactionWeight(book);
-            const size = 4 + weight * 2.8;
+    if (selectedKey) {
+        const related = groups.flatMap(group => group.points.filter(point => point.key === selectedKey));
+        context.strokeStyle = '#f1d29ed9';
+        context.lineWidth = 3;
+        context.setLineDash([12, 8]);
+        for (let index = 1; index < related.length; index++) {
+            const point = related[index];
+            const nearest = related.slice(0, index).reduce((best, candidate) =>
+                Math.hypot(candidate.x - point.x, candidate.y - point.y) < Math.hypot(best.x - point.x, best.y - point.y) ? candidate : best);
+            context.beginPath();
+            context.moveTo(nearest.x, nearest.y);
+            context.lineTo(point.x, point.y);
+            context.stroke();
+        }
+        context.setLineDash([]);
+    }
+
+    for (const { name, color, cx, points, labelWidth, labelY, share } of groups) {
+        for (const { key, x, y, size } of points) {
             const glow = context.createRadialGradient(x, y, 0, x, y, size * 3.3);
             glow.addColorStop(0, color + '9b');
             glow.addColorStop(1, color + '00');
@@ -102,46 +134,79 @@ function drawSky(context, groups, { showLabels = true } = {}) {
             context.beginPath();
             context.arc(x, y, size * .28, 0, Math.PI * 2);
             context.fill();
+            if (selectedKey && key === selectedKey) {
+                context.beginPath();
+                context.arc(x, y, size * 1.9 + 4, 0, Math.PI * 2);
+                context.strokeStyle = '#fff4d8';
+                context.lineWidth = 3;
+                context.stroke();
+            }
         }
-        if (showLabels) {
-            context.font = '600 29px Inter, sans-serif';
-            context.textAlign = 'center';
-            context.fillStyle = color;
-            context.fillText(name, cx, Math.min(HEIGHT - 19, Math.max(...points.map(point => point.y)) + 53), labelWidth);
-        }
+        context.font = '600 34px Inter, sans-serif';
+        context.textAlign = 'center';
+        context.fillStyle = color;
+        context.fillText(name, cx, labelY, labelWidth);
+        context.font = '27px Inter, sans-serif';
+        context.fillStyle = '#c1cadf';
+        context.fillText(formatShare(share), cx, labelY + 34, labelWidth);
     }
 }
 
-export function drawConstellation(target, books, onSelect, showLabels = true) {
+export function drawConstellation(target, books, { onSelect, onTheme, columns = 2, maxGroups = Infinity } = {}) {
     if (!target) return;
-    const groups = layout(books);
+    const map = layout(books, { columns, maxGroups });
+    const { groups, height } = map;
     const canvas = document.createElement('canvas');
     canvas.width = WIDTH;
-    canvas.height = HEIGHT;
+    canvas.height = height;
     canvas.setAttribute('aria-hidden', 'true');
-    drawSky(canvas.getContext('2d'), groups, { showLabels });
+    target.style.aspectRatio = WIDTH + '/' + height;
+    const context = canvas.getContext('2d');
+    drawSky(context, map);
     target.replaceChildren(canvas);
     if (!onSelect) return;
     const buttons = [];
-    for (const { color, points } of groups) {
-        for (const { book, x, y } of points) {
+    function select(key, theme) {
+        const group = groups.find(item => item.name === theme);
+        const entry = group?.books.find(item => item.key === key);
+        if (!entry) return;
+        buttons.forEach(({ button, bookKey }) => button.setAttribute('aria-pressed', String(bookKey === key)));
+        drawSky(context, map, key);
+        onSelect(entry, group);
+    }
+    function clear() {
+        buttons.forEach(({ button }) => button.setAttribute('aria-pressed', 'false'));
+        drawSky(context, map);
+        onSelect(null);
+    }
+    for (const { name, color, points, cx, labelY, labelWidth, share } of groups) {
+        for (const { book, key, contribution, x, y } of points) {
             const star = document.createElement('button');
             star.type = 'button';
             star.className = 'thinking-star-hit';
             star.style.left = `${100 * x / WIDTH}%`;
-            star.style.top = `${100 * y / HEIGHT}%`;
+            star.style.top = `${100 * y / height}%`;
             star.style.setProperty('--star-color', color);
-            star.title = book.title;
-            star.setAttribute('aria-label', `${book.title}, ${book.author}`);
-            star.addEventListener('click', () => {
-                buttons.forEach(button => button.setAttribute('aria-pressed', String(button === star)));
-                onSelect(book);
-            });
-            buttons.push(star);
+            star.title = `${book.title} · ${name} · ${formatPoints(contribution)}`;
+            star.setAttribute('aria-label', star.title);
+            star.addEventListener('click', () => select(key, name));
+            buttons.push({ button: star, bookKey: key });
             star.setAttribute('aria-pressed', 'false');
             target.appendChild(star);
         }
+        if (onTheme) {
+            const label = document.createElement('button');
+            label.type = 'button';
+            label.className = 'thinking-theme-hit';
+            label.style.left = `${100 * cx / WIDTH}%`;
+            label.style.top = `${100 * (labelY + 4) / height}%`;
+            label.style.width = `${100 * labelWidth / WIDTH}%`;
+            label.setAttribute('aria-label', `Все книги темы «${name}» · ${formatShare(share)}`);
+            label.addEventListener('click', () => onTheme(name));
+            target.appendChild(label);
+        }
     }
+    return { select, clear };
 }
 
 export function downloadBlob(blob, filename) {
@@ -164,10 +229,12 @@ function fitText(context, text, maxWidth) {
 
 export async function downloadPoster(books) {
     await document.fonts?.ready;
+    const map = layout(books, { columns: 3 });
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     const split = Math.ceil(books.length / 2);
-    canvas.height = Math.max(1350, 1088 + split * 35);
+    const listStart = 304 + map.height + 51;
+    canvas.height = Math.max(1350, listStart + 72 + split * 35);
     if (canvas.height > 16000) return false;
     const context = canvas.getContext('2d');
     context.fillStyle = '#101421';
@@ -185,15 +252,15 @@ export async function downloadPoster(books) {
 
     context.save();
     context.translate(40, 304);
-    drawSky(context, layout(books));
+    drawSky(context, map);
     context.restore();
     context.strokeStyle = '#566484';
-    context.strokeRect(40, 304, 1000, 680);
+    context.strokeRect(40, 304, 1000, map.height);
 
     books.forEach((book, index) => {
         const x = index < split ? 54 : 560;
-        const y = 1035 + (index % split) * 35;
-        context.fillStyle = THEMES[book.theme].color;
+        const y = listStart + (index % split) * 35;
+        context.fillStyle = '#e8ca9e';
         context.beginPath();
         context.arc(x, y - 6, 4 + reactionWeight(book), 0, Math.PI * 2);
         context.fill();

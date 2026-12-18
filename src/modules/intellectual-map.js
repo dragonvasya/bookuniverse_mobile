@@ -24,6 +24,8 @@ const checked = value => value ? ' checked' : '';
 const disabled = value => value ? ' disabled' : '';
 const icon = name => `<i class="ph ph-${name}" aria-hidden="true"></i>`;
 const formatThemeShare = new Intl.NumberFormat('ru', { style: 'percent', maximumFractionDigits: 1 }).format;
+const formatContribution = new Intl.NumberFormat('ru', { maximumFractionDigits: 3 }).format;
+const PREVIEW_THEMES = 6;
 const bookMeta = book => [book.author && esc(book.author), THEMES[book.theme]?.name].filter(Boolean).join(' · ');
 const scoredBooks = (books, axesFor) => books.filter(book => reactionWeight(book) && (book.theme || axesFor(book)));
 
@@ -110,17 +112,28 @@ function bookCount(n) {
 }
 
 function legend(books) {
-    return themeGroups(books).map(({ name, color, books: items }) =>
-        `<li style="--star-color:${color}"><span class="thinking-dot"></span>${name}<span class="thinking-legend-count">${items.length}</span></li>`).join('');
+    return themeGroups(books).slice(0, PREVIEW_THEMES).map(({ name, color, share }) =>
+        `<li style="--star-color:${color}"><span class="thinking-dot"></span>${name}<span class="thinking-legend-count">${formatThemeShare(share)}</span></li>`).join('');
 }
 
 function starChart(books) {
+    const groups = themeGroups(books);
     return `<figure class="thinking-chart">
-        <div class="thinking-sky" data-chart aria-label="Книги на карте в виде звёзд"></div>
-        <ul class="thinking-legend" aria-label="Темы на карте">${legend(books)}</ul>
         <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite">
-            Нажмите на звезду, чтобы узнать, какая это книга.
+            Нажмите на звезду, чтобы увидеть вклад книги. Нажмите на тему, чтобы открыть все её книги.
         </figcaption>
+        <div class="thinking-sky" data-chart aria-label="Книги на карте в виде звёзд"></div>
+        <div class="thinking-theme-list" aria-label="Все темы и связанные книги">
+            ${groups.map(group => `<details data-constellation-group="${esc(group.name)}" style="--star-color:${group.color}">
+                <summary><span class="thinking-dot"></span><strong>${group.name}</strong><span>${formatThemeShare(group.share)} · ${bookCount(group.books.length)}</span></summary>
+                <ul>${group.books.map(entry => `<li>
+                    <button type="button" data-constellation-book="${esc(entry.key)}" data-constellation-theme="${esc(group.name)}" aria-pressed="false">
+                        <span>${esc(entry.book.title)}<small>${esc(entry.book.author)}${entry.visible ? '' : ' · дополнительная связь'}</small></span>
+                        <span><strong>${formatContribution(entry.contribution)}</strong><small>${formatThemeShare(entry.themeShare)} темы</small></span>
+                    </button>
+                </li>`).join('')}</ul>
+            </details>`).join('')}
+        </div>
     </figure>`;
 }
 
@@ -143,7 +156,7 @@ function landing(books, clubStepDone) {
         </div>
         <figure class="thinking-preview">
             <div class="thinking-sky" data-preview aria-label="Пример карты из девяти книг"></div>
-            <figcaption><span>Пример интеллектуальной карты</span><ul class="thinking-legend">${legend(exampleBooks)}</ul></figcaption>
+            <figcaption><span>Фрагмент интеллектуальной карты</span><ul class="thinking-legend">${legend(exampleBooks)}</ul></figcaption>
         </figure>
     </div>`;
 }
@@ -212,8 +225,26 @@ function editPage(draft, editing, books, inProgress, axesFor) {
     </div>`;
 }
 
-function themeSummary(tags) {
-    return rankedThemes(bookThemeScores(tags)).map(([name, share]) => name + ' ' + formatThemeShare(share)).join(' · ');
+function constellationBookDetail(entry, group, axesFor) {
+    const { book, key, contribution, themeShare } = entry;
+    const reaction = REACTIONS[book.reaction];
+    const tags = Object.keys(book.tags).length ? bookThemeScores(book.tags) : { [book.theme]: 1 };
+    const covers = getDB().books.filter(item => item.coverUrl && !item.coverUrl.startsWith('data:image/svg') && bookKey(item) === key);
+    const cover = (covers.find(item => item.coverUrl.startsWith('/')) ?? covers[0])?.coverUrl;
+    return `<div class="thinking-star-heading">
+        <div class="thinking-star-cover">${icon('book-open')}${cover ? `<img src="${esc(cover)}" alt="">` : ''}</div>
+        <div><strong>${esc(book.title)}</strong><span>${esc(book.author)}</span><span>${reaction.label} · ×${reaction.weight}</span></div>
+        <button type="button" class="thinking-icon-btn" data-clear-constellation aria-label="Снять выделение">${icon('x')}</button>
+    </div>
+    <p class="thinking-star-contribution"><strong style="color:${group.color}">${group.name}</strong> · ${formatContribution(contribution)} балла · ${formatThemeShare(themeShare)} темы</p>
+    <ul class="thinking-book-theme-shares" aria-label="Доли тем и баллы книги">
+        ${rankedThemes(tags).map(([name, share]) => `<li style="--star-color:${THEMES[name].color}"><span class="thinking-dot"></span>${name} <strong>${formatThemeShare(share)}</strong><small>${formatContribution(share * reaction.weight)}</small></li>`).join('')}
+    </ul>
+    <details class="thinking-star-more">
+        <summary>Читательские оси и заметка</summary>
+        ${bookReadingAxes(axesFor(book))}
+        ${book.note ? `<p>${esc(book.note)}</p>` : ''}
+    </details>`;
 }
 
 function publicControls(draft) {
@@ -381,15 +412,32 @@ export function initIntellectualMap(openClub) {
         books = readQueue(draft, library);
         root.innerHTML = publicShelf ? visitorPage(publicShelf) : mode === 'result' ? results(draft, library, books) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
-        if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks);
-        if (root.querySelector('[data-chart]')) {
-            drawConstellation(root.querySelector('[data-chart]'), publicShelf?.books ?? ratedBooks(books), book => {
-                root.querySelector('#thinking-star-detail').innerHTML =
-                    `<strong>${esc(book.title)}</strong><span>${bookMeta(book)}</span>
-                    ${book.reaction ? `<span>${REACTIONS[book.reaction].label}</span>` : ''}
-                    ${Object.keys(book.tags).length ? `<span>${themeSummary(book.tags)}</span>` : ''}
-                    ${bookReadingAxes(library.axesFor(book))}
-                    ${book.note ? `<p>${esc(book.note)}</p>` : ''}`;
+        if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
+        const chart = root.querySelector('[data-chart]');
+        if (chart) {
+            const figure = chart.closest('.thinking-chart');
+            const detail = figure.querySelector('#thinking-star-detail');
+            const initialDetail = detail.innerHTML;
+            const controls = drawConstellation(chart, publicShelf?.books ?? ratedBooks(books), {
+                onSelect(entry, group) {
+                    detail.innerHTML = entry ? constellationBookDetail(entry, group, library.axesFor) : initialDetail;
+                    detail.classList.toggle('is-selected', Boolean(entry));
+                    figure.querySelectorAll('[data-constellation-book]').forEach(button =>
+                        button.setAttribute('aria-pressed', String(button.dataset.constellationBook === entry?.key)));
+                    detail.querySelector('img')?.addEventListener('error', event => event.target.remove(), { once: true });
+                },
+                onTheme(theme) {
+                    const section = [...figure.querySelectorAll('[data-constellation-group]')].find(item => item.dataset.constellationGroup === theme);
+                    if (!section) return;
+                    section.open = true;
+                    section.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    section.querySelector('summary')?.focus({ preventScroll: true });
+                },
+            });
+            figure.addEventListener('click', event => {
+                const select = event.target.closest('[data-constellation-book]');
+                if (select) controls.select(select.dataset.constellationBook, select.dataset.constellationTheme);
+                if (event.target.closest('[data-clear-constellation]')) controls.clear();
             });
         }
         if (focusTitle) root.querySelector('#thinking-book-title')?.focus();

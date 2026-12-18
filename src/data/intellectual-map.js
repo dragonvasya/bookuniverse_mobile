@@ -153,15 +153,34 @@ export function mapThemeScores(books) {
 }
 
 export function themeGroups(books) {
-    const scores = mapThemeScores(books);
     const groups = new Map();
-    ratedBooks(books).forEach((book, index) => {
-        if (!groups.has(book.theme)) {
-            groups.set(book.theme, { id: book.theme, books: [], score: scores[book.theme], ...THEMES[book.theme] });
+    for (const book of ratedBooks(books)) {
+        const key = bookKey(book);
+        const weight = reactionWeight(book);
+        for (const [theme, bookShare] of Object.entries(scoresForBook(book))) {
+            if (bookShare <= 0) continue;
+            if (!groups.has(theme)) {
+                groups.set(theme, { id: theme, score: 0, books: [], ...THEMES[theme] });
+            }
+            const group = groups.get(theme);
+            const contribution = bookShare * weight;
+            group.score += contribution;
+            group.books.push({ book, key, contribution, bookShare });
         }
-        groups.get(book.theme).books.push({ ...book, index });
-    });
-    return [...groups.values()].sort((a, b) => b.score - a.score);
+    }
+    const total = [...groups.values()].reduce((sum, group) => sum + group.score, 0);
+    return [...groups.values()].sort((a, b) => b.score - a.score).map(group => ({
+        ...group,
+        share: group.score / total,
+        books: group.books.sort((a, b) => b.contribution - a.contribution).map(entry => {
+            const themeShare = entry.contribution / group.score;
+            return {
+                ...entry,
+                themeShare,
+                visible: entry.bookShare >= .15 || themeShare >= .10,
+            };
+        }),
+    }));
 }
 
 export function profileDescription(books) {
