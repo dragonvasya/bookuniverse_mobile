@@ -183,6 +183,10 @@ export function themeGroups(books) {
     }));
 }
 
+export function constellationGroups(books) {
+    return themeGroups(books).filter(group => group.share + Number.EPSILON >= .05);
+}
+
 export function profileDescription(books) {
     const [[first] = [], [second] = []] = rankedThemes(mapThemeScores(books));
     if (!first) return 'Реакции помогут определить, какие темы вас притягивают.';

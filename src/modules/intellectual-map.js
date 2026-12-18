@@ -2,7 +2,7 @@ import { getDB } from '@db';
 import { isBookDiscussion, normalizeTitle } from '../data/reading-rankings.js';
 import {
     MIN_BOOKS, REACTIONS, THEMES, cleanDraft, decodeShelf, encodeShelf, exampleBooks,
-    makePublicShelf, mapThemeScores, profileDescription, ratedBooks, reactionWeight, recommendBooks, themeGroups,
+    makePublicShelf, mapThemeScores, profileDescription, ratedBooks, reactionWeight, recommendBooks, constellationGroups,
 } from '../data/intellectual-map.js';
 import { bookKey, openBookLibrary } from '../data/book-library.js';
 import { bookThemeScores, rankedThemes } from '../data/book-themes.js';
@@ -112,18 +112,18 @@ function bookCount(n) {
 }
 
 function legend(books) {
-    return themeGroups(books).slice(0, PREVIEW_THEMES).map(({ name, color, share }) =>
+    return constellationGroups(books).slice(0, PREVIEW_THEMES).map(({ name, color, share }) =>
         `<li style="--star-color:${color}"><span class="thinking-dot"></span>${name}<span class="thinking-legend-count">${formatThemeShare(share)}</span></li>`).join('');
 }
 
 function starChart(books) {
-    const groups = themeGroups(books);
+    const groups = constellationGroups(books);
     return `<figure class="thinking-chart">
         <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite">
-            Нажмите на звезду, чтобы увидеть вклад книги. Нажмите на тему, чтобы открыть все её книги.
+            На карте — темы от 5% вашего профиля. Нажмите на звезду, чтобы увидеть книгу, или на тему, чтобы раскрыть её список.
         </figcaption>
         <div class="thinking-sky" data-chart aria-label="Книги на карте в виде звёзд"></div>
-        <div class="thinking-theme-list" aria-label="Все темы и связанные книги">
+        <div class="thinking-theme-list" aria-label="Темы от 5% и связанные книги">
             ${groups.map(group => `<details data-constellation-group="${esc(group.name)}" style="--star-color:${group.color}">
                 <summary><span class="thinking-dot"></span><strong>${group.name}</strong><span>${formatThemeShare(group.share)} · ${bookCount(group.books.length)}</span></summary>
                 <ul>${group.books.map(entry => `<li>

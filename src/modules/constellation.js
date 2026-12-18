@@ -1,4 +1,4 @@
-import { reactionWeight, themeGroups } from '../data/intellectual-map.js';
+import { reactionWeight, constellationGroups } from '../data/intellectual-map.js';
 
 const WIDTH = 1000;
 const formatShare = new Intl.NumberFormat('ru', { style: 'percent', maximumFractionDigits: 1 }).format;
@@ -10,28 +10,34 @@ function noise(index) {
 }
 
 function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
-    const groups = themeGroups(books).slice(0, maxGroups);
+    const groups = constellationGroups(books).slice(0, maxGroups);
     columns = Math.min(columns, Math.max(1, groups.length));
     const cellWidth = WIDTH / columns;
-    const maxRadius = columns === 1 ? 220 : cellWidth * .36;
-    const rowHeight = maxRadius * 2 + 110;
+    const maxRadius = columns === 1 ? 210 : cellWidth * .29;
+    const rowHeight = Math.ceil(maxRadius * 2 + 170);
     const height = Math.max(rowHeight, Math.ceil(groups.length / columns) * rowHeight);
     const maxScore = groups[0]?.score ?? 1;
     const maxContribution = Math.max(0, ...groups.flatMap(group => group.books.map(entry => entry.contribution))) || 1;
     const placed = groups.map((group, groupIndex) => {
         const row = Math.floor(groupIndex / columns);
         const rowSize = Math.min(groups.length - row * columns, columns);
-        const cx = (groupIndex % columns + .5) * cellWidth + (columns - rowSize) * cellWidth / 2;
-        const cy = row * rowHeight + maxRadius + 15;
+        const labelWidth = cellWidth * .78;
+        const horizontalShift = Math.sin(row * 2.1 + .8) * cellWidth * .13 + (noise(groupIndex * 3 + 12) - .5) * cellWidth * .08;
+        const verticalShift = Math.sin(groupIndex * 2.7 + row * 1.8 - .9) * 43;
+        const center = (groupIndex % columns + .5) * cellWidth + (columns - rowSize) * cellWidth / 2 + horizontalShift;
+        const cx = Math.max(labelWidth / 2 + 8, Math.min(WIDTH - labelWidth / 2 - 8, center));
+        const cy = row * rowHeight + maxRadius + 34 + verticalShift;
         const radius = maxRadius * Math.sqrt(group.score / maxScore);
         const visible = group.books.filter(entry => entry.visible);
         const points = visible.map((entry, index) => {
-            const size = 24 * Math.sqrt(entry.contribution / maxContribution);
+            const size = 15 * Math.sqrt(entry.contribution / maxContribution);
             const ring = Math.max(0, index - 1);
             const angle = visible.length <= 8
-                ? ring * 2 * Math.PI / Math.max(1, visible.length - 1) - 1.4 + groupIndex * .32
+                ? ring * 2 * Math.PI / Math.max(1, visible.length - 1) - 1.4 + groupIndex * .8 + (noise(groupIndex * 17 + index) - .5) * .55
                 : ring * 2.399963 + groupIndex * .35;
-            const distance = index === 0 ? 0 : (radius - size - 12) * (visible.length <= 8 ? .85 : Math.sqrt(index / (visible.length - 1)));
+            const distance = index === 0 ? 0 : (radius - size - 12) * (visible.length <= 8
+                ? .67 + noise(groupIndex * 23 + index) * .33
+                : Math.sqrt(index / (visible.length - 1)));
             return {
                 ...entry,
                 size,
@@ -40,9 +46,9 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
             };
         });
         return {
-            ...group, cx, cy, radius, points,
-            labelY: row * rowHeight + maxRadius * 2 + 50,
-            labelWidth: cellWidth - 22,
+            ...group, cx, points,
+            labelY: Math.max(cy, ...points.map(point => point.y + point.size * 1.55)) + 38,
+            labelWidth,
         };
     });
     return { groups: placed, height };
@@ -50,58 +56,23 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
 
 function drawSky(context, { groups, height }, selectedKey = '') {
     const sky = context.createLinearGradient(0, 0, WIDTH, height);
-    sky.addColorStop(0, '#141b33');
-    sky.addColorStop(.65, '#111626');
-    sky.addColorStop(1, '#18192c');
+    sky.addColorStop(0, '#11172b');
+    sky.addColorStop(.6, '#090e1d');
+    sky.addColorStop(1, '#121627');
     context.fillStyle = sky;
     context.fillRect(0, 0, WIDTH, height);
-    context.strokeStyle = '#9fb5ed12';
-    context.lineWidth = 1;
-    for (let x = 40; x < WIDTH; x += 46) {
-        context.beginPath();
-        context.moveTo(x, 0);
-        context.lineTo(x, height);
-        context.stroke();
-    }
-    for (let y = 20; y < height; y += 46) {
-        context.beginPath();
-        context.moveTo(0, y);
-        context.lineTo(WIDTH, y);
-        context.stroke();
-    }
-    for (let i = 0; i < Math.ceil(height / 680 * 155); i++) {
-        const radius = .5 + noise(i * 7) * 1.4;
-        context.fillStyle = i % 11 ? '#c2d2ff57' : '#e7edffac';
+    for (let i = 0; i < Math.ceil(height / 680 * 210); i++) {
+        const radius = .45 + noise(i * 7) * 1.25;
+        context.fillStyle = i % 13 ? '#c2d2ff50' : '#dce6ffab';
         context.beginPath();
         context.arc(noise(i * 2) * WIDTH, noise(i * 3 + 6) * height, radius, 0, Math.PI * 2);
         context.fill();
     }
 
-    for (const { color, cx, cy, radius, points } of groups) {
-        context.beginPath();
-        context.arc(cx, cy, radius, 0, Math.PI * 2);
-        context.fillStyle = color + '0b';
-        context.fill();
-        context.strokeStyle = color + '52';
-        context.lineWidth = 2;
-        context.stroke();
-        context.strokeStyle = color + '85';
-        context.lineWidth = 2;
-        points.forEach(({ x, y }, index) => {
-            if (!index) return;
-            const from = points.slice(0, index).reduce((nearest, point) =>
-                Math.hypot(x - point.x, y - point.y) < Math.hypot(x - nearest.x, y - nearest.y) ? point : nearest);
-            context.beginPath();
-            context.moveTo(from.x, from.y);
-            context.lineTo(x, y);
-            context.stroke();
-        });
-    }
-
     if (selectedKey) {
         const related = groups.flatMap(group => group.points.filter(point => point.key === selectedKey));
-        context.strokeStyle = '#f1d29ed9';
-        context.lineWidth = 3;
+        context.strokeStyle = '#f1d29e9b';
+        context.lineWidth = 2;
         context.setLineDash([12, 8]);
         for (let index = 1; index < related.length; index++) {
             const point = related[index];
@@ -117,12 +88,15 @@ function drawSky(context, { groups, height }, selectedKey = '') {
 
     for (const { name, color, cx, points, labelWidth, labelY, share } of groups) {
         for (const { key, x, y, size } of points) {
-            const glow = context.createRadialGradient(x, y, 0, x, y, size * 3.3);
-            glow.addColorStop(0, color + '9b');
+            const selected = selectedKey && key === selectedKey;
+            const halo = size * (selected ? 5 : 3.8);
+            const glow = context.createRadialGradient(x, y, 0, x, y, halo);
+            glow.addColorStop(0, selected ? '#fff2c9f0' : color + 'ee');
+            glow.addColorStop(.3, color + '7c');
             glow.addColorStop(1, color + '00');
             context.fillStyle = glow;
-            context.fillRect(x - size * 3.3, y - size * 3.3, size * 6.6, size * 6.6);
-            context.fillStyle = color;
+            context.fillRect(x - halo, y - halo, halo * 2, halo * 2);
+            context.fillStyle = selected ? '#fff0ce' : color;
             context.beginPath();
             context.moveTo(x, y - size * 1.55);
             context.quadraticCurveTo(x + size * .26, y - size * .26, x + size * 1.25, y);
@@ -132,15 +106,8 @@ function drawSky(context, { groups, height }, selectedKey = '') {
             context.fill();
             context.fillStyle = '#fff8ed';
             context.beginPath();
-            context.arc(x, y, size * .28, 0, Math.PI * 2);
+            context.arc(x, y, size * .35, 0, Math.PI * 2);
             context.fill();
-            if (selectedKey && key === selectedKey) {
-                context.beginPath();
-                context.arc(x, y, size * 1.9 + 4, 0, Math.PI * 2);
-                context.strokeStyle = '#fff4d8';
-                context.lineWidth = 3;
-                context.stroke();
-            }
         }
         context.font = '600 34px Inter, sans-serif';
         context.textAlign = 'center';
