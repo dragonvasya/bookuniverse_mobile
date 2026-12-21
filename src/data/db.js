@@ -2007,6 +2007,15 @@ const SEED = {
             registerUrl: 'https://librabookclub.ru/',
         },
         {
+            id: 'b_pod_oblozhkoy_secret_santa_2026_12_23', title: 'Тайный Санта',
+            clubId: 'cl38', color: '#6b7280', year: 2026,
+            coverUrl: '/cover-lama-secret-santa.webp',
+            meetingDate: '2026-12-23', meetingTime: '19:00', meetingUtcOffset: '+03:00',
+            location: 'Москва, ресторан «Пронто» в Таганском Пассаже (м. Таганская, м. Марксистская)',
+            genreRibbon: 'Спецформат',
+            eventOnly: true,
+        },
+        {
             id: 'b_annenkov_new_renaissance', title: 'Новый Ренессанс. Как человеку преуспеть в эпоху ИИ', author: 'Зак Касс',
             clubId: 'cl37', color: '#af4b3e', year: 2026,
             coverUrl: '/cover-annenkov-new-renaissance.jpg',
