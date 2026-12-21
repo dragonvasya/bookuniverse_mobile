@@ -1966,6 +1966,15 @@ const SEED = {
             registerUrl: 'https://t.me/ariadna_by',
         },
         {
+            id: 'ev_cherdak_die_hard_2026_12_23', title: 'Крепкий орешек',
+            eventType: 'cinema', eventOnly: true, filmYear: 1988, director: 'Джон МакТирнан',
+            clubId: 'cl19', color: '#8c3945', coverUrl: '/poster-die-hard-1988.jpg',
+            meetingDate: '2026-12-23', meetingTime: '19:00', meetingUtcOffset: '+03:00',
+            location: 'Фотолаборатория «Луч», Москва',
+            price: '800 ₽',
+            registerUrl: 'https://t.me/ariadna_by',
+        },
+        {
             id: 'b_cherdak_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
             clubId: 'cl19', color: '#f3b6c2', year: 2026,
             coverUrl: '/cover-east-of-eden.jpg',
