@@ -113,8 +113,105 @@ const SEED = {
         { id: 'cl36', name: 'В ожидании Кафки', cityId: 'c1', members: 139, memberLabel: 'подписчиков', color: '#56758f', hasLogo: true, logoUrl: '/waiting-for-kafka-logo.jpg' },
         { id: 'cl37', name: '"12" Павла Анненкова', cityId: 'c1', members: 9600, memberLabel: 'подписчиков', color: '#af4b3e' },
         { id: 'cl38', name: 'Под обложкой', cityId: 'c1', members: 3500, memberLabel: 'подписчиков', color: '#6b7280', hasLogo: true, logoUrl: '/pod-oblozhkoy-logo.jpg', website: 'https://librabookclub.ru/' },
+        { id: 'cl39', name: 'Просветитель', cityId: 'c6', members: 0, color: '#c9b59d', founded: 2022, hasLogo: true, logoUrl: '/prosvetitel-logo.jpg', website: 'https://club-prosvetitel.com/' },
     ],
     books: [
+        {
+            id: 'b_prosvetitel_boars_2026_01', title: 'Про кабанов, бобров и выхухолей', author: 'Надежда Панкова',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-boars.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-01',
+            location: 'Онлайн',
+            eventUrl: 'https://t.me/prometa/3490',
+            // Обсуждение было заявлено на конец января 2026 года.
+        },
+        {
+            id: 'b_prosvetitel_orcas_2026_01', title: 'Облачно, возможны косатки', author: 'Ольга Филатова',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-orcas.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-01',
+            location: 'Онлайн',
+            eventUrl: 'https://t.me/prometa/3490',
+            // Обсуждение было заявлено на конец января 2026 года.
+        },
+        {
+            id: 'b_prosvetitel_poetry_2026_02', title: 'Полка. История русской поэзии', author: 'Коллектив авторов',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-poetry.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-02',
+            location: 'Онлайн',
+            eventUrl: 'https://t.me/prometa/3549',
+            // Февральское чтение и встреча с редактором Львом Обориным.
+        },
+        {
+            id: 'b_prosvetitel_architecture_2026_03', title: 'Анатомия архитектуры. Семь книг о логике, форме и смысле', author: 'Сергей Кавтарадзе',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-architecture.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-03',
+            location: 'Онлайн',
+            eventUrl: 'https://club-prosvetitel.com/books',
+            // Месяц определён по последовательности программы сезона 2025/26; точная дата не опубликована.
+        },
+        {
+            id: 'b_prosvetitel_play_2026_04', title: 'Царство игры', author: 'Дэвид Туми',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-play.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-04',
+            location: 'Онлайн',
+            eventUrl: 'https://t.me/prometa/3609',
+        },
+        {
+            id: 'b_prosvetitel_khrushchevka_2026_05_30', title: 'Хрущёвка. Советское и несоветское в пространстве повседневности', author: 'Наталия Лебина',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-khrushchevka.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-05-30',
+            location: 'Онлайн',
+            eventUrl: 'https://t.me/prometa/3633',
+        },
+        {
+            id: 'b_prosvetitel_language_2026_10_23', title: 'Русский язык на грани нервного срыва', author: 'Максим Кронгауз',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-language.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-10-23',
+            meetingTime: '19:00', meetingUtcOffset: '+03:00', isAuthorMeet: true,
+            location: 'Онлайн',
+            eventUrl: 'https://club-prosvetitel.com/krongauz',
+            // Клубные обсуждения 14, 16 и 17 октября. 23 октября — открытая встреча с автором.
+        },
+        {
+            id: 'b_prosvetitel_wolves_2026_10_24', title: 'Бегущая с волками', author: 'Кларисса Пинкола Эстес',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-wolves.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-10-24',
+            location: 'Онлайн',
+            eventUrl: 'https://t.me/prometa/3810',
+        },
+        {
+            id: 'b_prosvetitel_bayes_2026_11', title: 'Предсказать всё. Как теорема Байеса объясняет наш мир', author: 'Том Чиверс',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-bayes.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-11',
+            location: 'Онлайн',
+            eventUrl: 'https://t.me/prometa/3827',
+        },
+        {
+            id: 'b_prosvetitel_photography_2026_11_28', title: 'О фотографии', author: 'Сьюзан Сонтаг',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-photography.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-11-28',
+            location: 'Онлайн',
+            eventUrl: 'https://t.me/prometa/3842',
+        },
+        {
+            id: 'b_prosvetitel_climate_2026_12_22', title: 'Что случилось с климатом', author: 'Рамиз Алиев',
+            clubId: 'cl39', color: '#c9b59d', year: 2026,
+            coverUrl: '/cover-prosvetitel-climate.jpg',
+            genreRibbon: NONFICTION_GENRE, meetingDate: '2026-12-22',
+            meetingTime: '19:00', meetingUtcOffset: '+03:00', isAuthorMeet: true,
+            location: 'Онлайн, Zoom',
+            eventUrl: 'https://club-prosvetitel.com/aliev',
+            registerUrl: 'https://club-prosvetitel.com/aliev', price: 'Бесплатно',
+        },
                 
         
         
@@ -3392,7 +3489,7 @@ function applyMigrations(db) {
         b1017.meetingDate = '2026-10-29';
     }
     // Add catalog clubs introduced after the local data was saved.
-    for (const clubId of ['cl34', 'cl35', 'cl36', 'cl37', 'cl38']) {
+    for (const clubId of ['cl34', 'cl35', 'cl36', 'cl37', 'cl38', 'cl39']) {
         const seedClub = SEED.clubs.find(club => club.id === clubId);
         if (!seedClub) continue;
         const existing = db.clubs.find(club => club.id === clubId);
