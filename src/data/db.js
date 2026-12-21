@@ -1684,6 +1684,24 @@ const SEED = {
             meetingTime: '19:00',
             location: 'Екатеринбург',
         },
+        {
+            id: 'b_friend_book_reef_2027_01_18', title: 'Риф', author: 'Алексей Поляринов',
+            clubId: 'cl20', color: '#cc2222', year: 2027,
+            coverUrl: '/cover-reef-polyarinov.jpg',
+            meetingDate: '2027-01-18', meetingTime: '19:00', meetingUtcOffset: '+05:00',
+        },
+        {
+            id: 'b_friend_book_salt_souls_2027_01_18', title: 'Семь способов засолки душ', author: 'Вера Богданова',
+            clubId: 'cl20', color: '#cc2222', year: 2027,
+            coverUrl: '/cover-seven-ways-to-salt-souls.jpg',
+            meetingDate: '2027-01-18', meetingTime: '19:00', meetingUtcOffset: '+05:00',
+        },
+        {
+            id: 'b_friend_book_goldfinch_2027_01_24', title: 'Щегол', author: 'Донна Тартт',
+            clubId: 'cl20', color: '#cc2222', year: 2027,
+            coverUrl: '/cover-goldfinch.jpg',
+            meetingDate: '2027-01-24', meetingTime: '19:00', meetingUtcOffset: '+05:00',
+        },
         // ── Читули (cl22, Москва) ────────────────────────────────
         // Прочитанные книги 2025
         { id: 'b313', title: 'Авиатор', author: 'Евгений Водолазкин', clubId: 'cl22', color: '#334466', year: 2025, coverUrl: 'https://cv0.litres.ru/pub/c/cover/18910175.jpg', rating: 7.9 },
