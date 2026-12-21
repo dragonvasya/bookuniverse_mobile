@@ -10,7 +10,7 @@ import { createCinemaCover, createCinemaTag, formatCinemaTitle, isCinemaEvent } 
 import { createSharedReadingDate, createSharedReadingTag, eventStartDate, isSharedReading, sharedReadingStatus, watchSharedReadings } from '../shared-reading.js';
 import { buildClubRecommendations } from '../data/club-recommendations.js';
 import { isBookDiscussion } from '../data/reading-rankings.js';
-import { REACTIONS } from '../data/intellectual-map.js';
+import { reactionDetails } from '../data/intellectual-map.js';
 import { clubReadingProfiles } from '../data/club-matching.js';
 import { clubReadingAxes } from './reading-axes-panel.js';
 import { openBookStatusPicker, getBookStatus, getSelectedClub } from './profile.js';
@@ -481,11 +481,11 @@ function buildClubDetail(club, db, readingTools) {
             coverWrap.appendChild(markBtn);
 
             if (bookTools && isBookDiscussion(book)) {
-                const reaction = REACTIONS[bookTools.getReaction(book)];
+                const reaction = reactionDetails(bookTools.getReaction(book));
                 const constellation = document.createElement('button');
                 constellation.type = 'button';
-                constellation.className = 'm-club-constellation-btn' + (reaction ? ' is-rated' : '');
-                constellation.title = reaction ? 'Созвездия · ' + reaction.label : 'Выбрать реакцию для созвездия';
+                constellation.className = 'm-club-constellation-btn' + (reaction?.weight ? ' is-rated' : '');
+                constellation.title = reaction ? reaction.label : 'Выбрать реакцию для созвездия';
                 constellation.setAttribute('aria-label', constellation.title + ' — ' + book.title);
                 constellation.innerHTML = '<i class="ph ph-asterisk" aria-hidden="true"></i>';
                 constellation.addEventListener('click', event => {

@@ -1,8 +1,9 @@
 import { getDB } from '@db';
 import { isBookDiscussion, normalizeTitle } from '../data/reading-rankings.js';
 import {
-    MIN_BOOKS, REACTIONS, THEMES, cleanDraft, decodeShelf, encodeShelf, exampleBooks,
-    makePublicShelf, mapThemeScores, profileDescription, ratedBooks, reactionWeight, recommendBooks, constellationGroups,
+    MIN_BOOKS, REACTIONS, THEMES, LEGACY_DISCUSSION, cleanDraft, decodeShelf, encodeShelf, exampleBooks,
+    makePublicShelf, mapThemeScores, profileDescription, ratedBooks, reactionDetails, reactionWeight, needsReaction,
+    recommendBooks, constellationGroups,
 } from '../data/intellectual-map.js';
 import { bookKey, openBookLibrary } from '../data/book-library.js';
 import { bookThemeScores, rankedThemes } from '../data/book-themes.js';
@@ -13,7 +14,7 @@ import { summarizeReadingAxes } from '../data/reading-axes.js';
 import { estimateReadingAxes } from '../data/reading-axis-annotation.js';
 import { bookReadingAxes, personalReadingAxes } from './reading-axes-panel.js';
 import { drawConstellation, downloadBlob, downloadPoster } from './constellation.js';
-import { getBookStatus, getProfile, getSelectedClub, selectCatalogClub, setBookStatus } from './profile.js';
+import { getBookKey, getProfile, getSelectedClub, selectCatalogClub, setBookStatus } from './profile.js';
 import '../intellectual-map.css';
 
 const KEY = 'bookuniverse_intellectual_map_v1';
@@ -101,8 +102,10 @@ function clubStep() {
 }
 
 function reactionOptions(value) {
-    return '<option value="">Реакция не выбрана</option>' + Object.entries(REACTIONS).map(([key, reaction]) =>
-        `<option value="${key}"${key === value ? ' selected' : ''}>${reaction.icon} ${reaction.label} · ×${reaction.weight}</option>`).join('');
+    const legacy = value === LEGACY_DISCUSSION
+        ? `<option value="${LEGACY_DISCUSSION}" selected>${reactionDetails(value).label}</option>` : '';
+    return '<option value="">Реакция не выбрана</option>' + legacy + Object.entries(REACTIONS).map(([key, reaction]) =>
+        `<option value="${key}"${key === value ? ' selected' : ''}>${reaction.icon} ${reaction.label} · ${reaction.weight ? '×' + reaction.weight : 'в планах'}</option>`).join('');
 }
 
 function bookCount(n) {
@@ -184,20 +187,24 @@ function editForm(book) {
 
 function queueContent(books, draft, inProgress, axesFor) {
     const done = scoredBooks(books, axesFor).length;
-    const pending = books.filter(book => !book.reaction).length;
+    const pending = books.filter(needsReaction).length;
+    const hasUnconfirmedDiscussion = books.some(book => book.reaction === LEGACY_DISCUSSION);
+    const planned = books.filter(book => reactionDetails(book.reaction)?.readingStatus === 'want').length;
     const savedKeys = new Set(draft.books.map(bookKey));
     return `<h3>Реакции на книги</h3>
-        ${pending ? `<p class="thinking-muted">Книг без реакции — ${pending}. Прочитанные книги из профиля появляются здесь автоматически.</p>` : ''}
+        ${pending ? `<p class="thinking-muted">Уточните реакции на книги (${pending}). Прочитанные книги из профиля появляются здесь автоматически.</p>` : ''}
+        ${hasUnconfirmedDiscussion ? '<p class="thinking-muted">Для прежних реакций «Хочу обсудить» подтвердите, прочитана ли книга. До уточнения они исключены из расчёта.</p>' : ''}
+        ${planned ? `<p class="thinking-muted">В планах — ${bookCount(planned)}. После чтения выберите реакцию на прочитанную книгу.</p>` : ''}
         ${books.length ? `<ol>${books.map((book, index) => {
-            const reaction = REACTIONS[book.reaction];
+            const reaction = reactionDetails(book.reaction);
             const label = reaction ? reaction.icon + ' ' + reaction.label : 'Реакция не выбрана';
-            const hasAxes = Boolean(reaction && axesFor(book));
-            const needsAnalysis = !book.theme || !hasAxes;
+            const hasAxes = Boolean(axesFor(book));
+            const needsAnalysis = reactionWeight(book) > 0 && (!book.theme || !hasAxes);
             return `<li>
                 <span class="thinking-dot" style="--star-color:${THEMES[book.theme]?.color ?? '#9ba8c7'}"></span>
                 <div><strong>${esc(book.title)}</strong>${book.author ? `<span>${esc(book.author)}</span>` : ''}
-                    <button type="button" class="thinking-reaction-chip${reaction ? '' : ' is-pending'}" data-action="rate" data-index="${index}" aria-label="${label} — ${esc(book.title)}">${label}</button>
-                    ${reaction && needsAnalysis ? inProgress.has(bookKey(book)) ?
+                    <button type="button" class="thinking-reaction-chip${needsReaction(book) ? ' is-pending' : ''}" data-action="rate" data-index="${index}" aria-label="${label} — ${esc(book.title)}">${label}</button>
+                    ${needsAnalysis ? inProgress.has(bookKey(book)) ?
                         '<span>Анализируем описание…</span>' :
                         `<span>${!book.theme && !hasAxes ? 'Темы и оси пока не рассчитаны' : book.theme ? 'Оценки по осям пока нет' : 'Темы пока не определены'}</span>
                         <button type="button" class="thinking-reaction-chip" data-action="retry-analysis" data-index="${index}">Повторить анализ</button>` : ''}
@@ -215,7 +222,7 @@ function queueContent(books, draft, inProgress, axesFor) {
 function editPage(draft, editing, books, inProgress, axesFor) {
     const club = selectedClub();
     return `<div class="thinking-flow">
-        ${topHeading('Книги, которые вас сформировали', 'Отметьте, как вы отнеслись к прочитанному. Темы определяются по тегам книги.',
+        ${topHeading('Книги, которые вас сформировали', 'Отметьте реакции на прочитанное и книги в планах. Темы карты определяются по прочитанным книгам.',
             club ? `<button type="button" class="thinking-quiet" data-action="club-books" data-club-id="${esc(club.id)}">${icon('books')} Книги моего клуба</button>` :
                 '<button type="button" class="thinking-quiet" data-action="pick-club">Выбрать клуб</button>')}
         <div class="thinking-build-grid">
@@ -257,7 +264,7 @@ function publicControls(draft) {
                 <legend>Что показать по ссылке</legend>
                 <label class="thinking-check"><input type="checkbox" data-setting="showPerson"${checked(draft.showPerson)}> Имя, должность и компания</label>
                 <button type="button" class="thinking-quiet" data-action="select-books">Отметить все книги</button>
-                ${draft.books.map(({ title, reaction, theme, note, showBook, showNote }, index) => reaction && theme ? `<div class="thinking-public-book">
+                ${draft.books.map(({ title, reaction, theme, note, showBook, showNote }, index) => reactionWeight({ reaction }) && theme ? `<div class="thinking-public-book">
                     <label class="thinking-check"><input type="checkbox" data-setting="showBook" data-index="${index}"${checked(showBook)}> ${esc(title)}</label>
                     ${note ? `<label class="thinking-check thinking-note-opt"><input type="checkbox" data-setting="showNote" data-index="${index}"${checked(showNote)}${disabled(!showBook)}> Показать комментарий</label>` : ''}
                 </div>` : '').join('')}
@@ -295,7 +302,7 @@ function clubMatches(taste, axesFor) {
 
 function results(draft, library, books) {
     const ready = ratedBooks(books);
-    const pending = books.filter(book => !reactionWeight(book)).length;
+    const pending = books.filter(needsReaction).length;
     const taste = summarizeReadingAxes(books, library.axesFor, reactionWeight);
     const themes = mapThemeScores(ready);
     const recommendations = recommendBooks(ready, library.list());
@@ -490,7 +497,7 @@ export function initIntellectualMap(openClub) {
         const queue = root.querySelector('[data-thinking-queue]');
         if (queue) queue.innerHTML = queueContent(books, draft, annotationRequests, library.axesFor);
         if (mode === 'result' && !publicShelf) {
-            const pending = books.filter(book => !reactionWeight(book)).length;
+            const pending = books.filter(needsReaction).length;
             root.querySelector('[data-action="edit-map"]').textContent = pending ? 'Дополнить реакции (' + pending + ')' : 'Изменить книги';
         }
     }
@@ -502,6 +509,19 @@ export function initIntellectualMap(openClub) {
         else draft.books[index] = book;
         draft.changedAt = new Date().toISOString();
         save();
+    }
+
+    function syncReactionStatus(book, fromClub = false) {
+        const reaction = REACTIONS[book.reaction];
+        const status = reaction?.readingStatus ?? (fromClub && reaction?.weight ? 'read' : null);
+        if (!status) return;
+        const key = bookKey(book);
+        const shelf = getProfile().books;
+        const saved = shelf[getBookKey(book)] ?? Object.values(shelf).find(item => bookKey(item) === key);
+        if (saved?.status === status) return;
+        const coverUrl = book.coverUrl || saved?.coverUrl || getDB().books.find(item =>
+            item.coverUrl && bookKey(item) === key)?.coverUrl;
+        setBookStatus({ ...book, ...saved, coverUrl }, status);
     }
 
     async function annotateBook(book, retry = false) {
@@ -540,7 +560,7 @@ export function initIntellectualMap(openClub) {
 
     async function resumeAnalysis() {
         for (const book of draft.books) {
-            if (book.reaction && (!book.theme || !library.axesFor(book))) await annotateBook(book);
+            if (reactionWeight(book) && (!book.theme || !library.axesFor(book))) await annotateBook(book);
         }
     }
 
@@ -550,10 +570,10 @@ export function initIntellectualMap(openClub) {
         rating = { book, fromClub };
         dialog.innerHTML = `<div class="thinking-rating-head"><h3 id="thinking-rating-title">${esc(book.title)}</h3>
             <button type="button" data-close-rating aria-label="Закрыть">${icon('x')}</button></div>
-            <p>Как вам книга?</p>
+            <p>${current?.reaction === LEGACY_DISCUSSION ? 'Уточните, прочитали ли вы книгу.' : 'Как вы относитесь к этой книге?'}</p>
             <div class="thinking-rating-options">
                 ${Object.entries(REACTIONS).map(([key, { label, icon: emoji, weight }]) =>
-                    `<button type="button" data-reaction="${key}" aria-pressed="${current?.reaction === key}"><span>${emoji}</span>${label}<small>×${weight}</small></button>`).join('')}
+                    `<button type="button" data-reaction="${key}" aria-pressed="${current?.reaction === key}"><span>${emoji}</span>${label}<small>${weight ? '×' + weight : 'В планах'}</small></button>`).join('')}
             </div>
             ${current?.reaction ? '<button type="button" class="thinking-rating-clear" data-reaction="">Снять реакцию</button>' : ''}`;
         dialog.showModal();
@@ -574,8 +594,8 @@ export function initIntellectualMap(openClub) {
         const updated = { title: book.title, author: book.author ?? '', ...existing, reaction, tags, theme };
         dialog.close();
         if (reaction || existing) saveBook(updated);
-        if (fromClub && reaction && getBookStatus(book) !== 'read') setBookStatus(book, 'read');
-        if (reaction) annotateBook(updated);
+        syncReactionStatus({ ...book, ...updated }, fromClub);
+        if (reactionWeight(updated)) annotateBook(updated);
         window.dispatchEvent(new Event('mapReactionUpdated'));
         if (mode === 'result' && !publicShelf) {
             if (!scoredBooks(draft.books, library.axesFor).length) mode = 'edit';
@@ -661,7 +681,8 @@ export function initIntellectualMap(openClub) {
         book.theme = rankedThemes(bookThemeScores(book.tags))[0]?.[0] ?? '';
         book.reaction ||= !editing ? existing?.reaction ?? '' : '';
         saveBook(book, editing ?? book);
-        annotateBook(book);
+        if (existing?.reaction !== book.reaction) syncReactionStatus(book);
+        if (!book.reaction || reactionWeight(book)) annotateBook(book);
         window.dispatchEvent(new Event('mapReactionUpdated'));
         editing = null;
         render({ focusTitle: true });

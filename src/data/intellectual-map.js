@@ -7,9 +7,15 @@ export const MIN_BOOKS = 1;
 export const REACTIONS = {
     read: { label: 'Читал', icon: '📖', weight: 1 },
     liked: { label: 'Понравилась', icon: '👍', weight: 2 },
-    discuss: { label: 'Хочу обсудить', icon: '💬', weight: 4 },
+    discussRead: { label: 'Хочу обсудить (читал)', icon: '💬', weight: 4, readingStatus: 'read' },
+    discussWant: { label: 'Хочу прочитать и обсудить', icon: '📚', weight: 0, readingStatus: 'want' },
     changed: { label: 'Изменила меня', icon: '✨', weight: 5 },
 };
+export const LEGACY_DISCUSSION = 'discuss';
+export const reactionDetails = reaction => reaction === LEGACY_DISCUSSION
+    ? { label: 'Хочу обсудить — уточнить статус чтения', icon: '💬', weight: 0 }
+    : REACTIONS[reaction];
+export const needsReaction = book => !book.reaction || book.reaction === LEGACY_DISCUSSION;
 const LEGACY_REACTIONS = { ok: 'read', favorite: 'liked' };
 const LEGACY_IMPACTS = { 1: 'read', 2: 'liked', 3: 'changed' };
 export const reactionWeight = book => REACTIONS[book.reaction]?.weight ?? 0;
@@ -25,7 +31,7 @@ const EXAMPLE_TITLES = [
     'Братья Карамазовы', 'Преступление и наказание', 'Стоунер', 'Мартин Иден',
 ];
 
-const EXAMPLE_REACTIONS = Object.keys(REACTIONS);
+const EXAMPLE_REACTIONS = Object.keys(REACTIONS).filter(key => REACTIONS[key].weight > 0);
 export const exampleBooks = EXAMPLE_TITLES.map((title, index) => {
     const [, author, tags] = BOOK_ANNOTATIONS.find(([name]) => name === title);
     return { title, author, tags, theme: rankedThemes(bookThemeScores(tags))[0][0], reaction: EXAMPLE_REACTIONS[index % EXAMPLE_REACTIONS.length] };
@@ -37,7 +43,8 @@ function cleanReaction(book) {
     if (!Object.hasOwn(book, 'reaction')) {
         return Object.hasOwn(LEGACY_IMPACTS, book.impact) ? LEGACY_IMPACTS[book.impact] : '';
     }
-    if (Object.hasOwn(REACTIONS, book.reaction)) return book.reaction;
+    // Older discussion reactions did not record whether the book had been read.
+    if (book.reaction === LEGACY_DISCUSSION || Object.hasOwn(REACTIONS, book.reaction)) return book.reaction;
     return Object.hasOwn(LEGACY_REACTIONS, book.reaction) ? LEGACY_REACTIONS[book.reaction] : '';
 }
 
