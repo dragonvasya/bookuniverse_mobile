@@ -2476,6 +2476,17 @@ const SEED = {
             registerUrl: 'https://t.me/bookclub_msu/1100',
         },
         {
+            id: 'b_msu_secret_santa_2026_12_27', title: 'Тайный Санта',
+            clubId: 'cl17', color: '#aa33ff', year: 2026,
+            coverUrl: '/cover-lama-secret-santa.webp',
+            meetingDate: '2026-12-27', meetingTime: '18:00–21:00', meetingUtcOffset: '+03:00',
+            location: 'Москва, Циферблат на Пушкинской',
+            price: '1 000–1 250 ₽',
+            genreRibbon: 'Спецформат',
+            eventOnly: true,
+            registerUrl: 'https://t.me/bookclub_msu',
+        },
+        {
             id: 'b1024', title: 'День рождения клуба (6 лет)', author: 'Книжный клуб МГУ',
             clubId: 'cl17', color: '#aa33ff', year: 2026,
             coverUrl: '/mgu-logo.jpg',
