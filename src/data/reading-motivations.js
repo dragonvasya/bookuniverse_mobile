@@ -25,8 +25,10 @@ export function readingMotivations(themes) {
     const motivations = {};
     for (const [theme, score] of Object.entries(themes)) {
         if (score <= 0) continue;
-        for (const [motivation, weight] of Object.entries(THEME_TO_MOTIVATION[theme] ?? {})) {
-            if (weight > 0) motivations[motivation] = (motivations[motivation] ?? 0) + score * weight;
+        const links = Object.entries(THEME_TO_MOTIVATION[theme] ?? {}).filter(([, weight]) => weight > 0);
+        const totalWeight = links.reduce((sum, [, weight]) => sum + weight, 0);
+        for (const [motivation, weight] of links) {
+            motivations[motivation] = (motivations[motivation] ?? 0) + score * weight / totalWeight;
         }
     }
     return Object.entries(motivations).sort((a, b) => b[1] - a[1]);
