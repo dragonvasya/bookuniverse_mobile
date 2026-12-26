@@ -48,7 +48,7 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
     return { groups: placed, height };
 }
 
-function drawSky(context, { groups, height }, selectedKey = '', drawLabels = true) {
+function drawSky(context, { groups, height }, selectedKey = '', drawLabels = true, stepBook) {
     const sky = context.createLinearGradient(0, 0, WIDTH, height);
     sky.addColorStop(0, '#11172b');
     sky.addColorStop(.6, '#090e1d');
@@ -112,6 +112,12 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
                 context.beginPath();
                 context.arc(x, y, Math.max(10, size * 1.72), 0, Math.PI * 2);
                 context.stroke();
+                if (book === stepBook) {
+                    context.strokeStyle = '#fff4d2';
+                    context.beginPath();
+                    context.arc(x, y, Math.max(10, size * 1.72) + 6, 0, Math.PI * 2);
+                    context.stroke();
+                }
             }
             context.fillStyle = selected ? '#fff0ce' : light;
             context.beginPath();
@@ -134,7 +140,7 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
     }
 }
 
-export function drawConstellation(target, books, { onSelect, onTheme, columns = 2, maxGroups = Infinity } = {}) {
+export function drawConstellation(target, books, { onSelect, onTheme, stepBook, columns = 2, maxGroups = Infinity } = {}) {
     if (!target) return;
     const map = layout(books, { columns, maxGroups });
     const { groups, height } = map;
@@ -144,7 +150,7 @@ export function drawConstellation(target, books, { onSelect, onTheme, columns = 
     canvas.setAttribute('aria-hidden', 'true');
     target.style.aspectRatio = WIDTH + '/' + height;
     const context = canvas.getContext('2d');
-    const paint = key => drawSky(context, map, key, !onTheme);
+    const paint = key => drawSky(context, map, key, !onTheme, stepBook);
     paint();
     target.replaceChildren(canvas);
     if (!onSelect) return;

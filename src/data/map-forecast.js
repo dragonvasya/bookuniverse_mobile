@@ -19,10 +19,10 @@ export function readingSnapshot(books, added, axesFor) {
         const [gain] = Object.entries(themes).map(([name, score]) =>
             [name, score / future - (before[name] ?? 0) / base]).sort((a, b) => b[1] - a[1]);
         if (gain?.[1] > 1e-8) description += ` Больше всего вырастет доля темы «${gain[0]}».`;
-        const latest = projected[projected.length - 1];
-        description += ` Книга «${latest.title}» усилит тему «${latest.theme}».`;
     }
-    return { projected, taste, motivations, description, forecast: added.length > 0 };
+    const stepBook = added[added.length - 1];
+    const stepThemes = stepBook ? rankedThemes(mapThemeScores([stepBook])).map(([name]) => name) : [];
+    return { projected, taste, motivations, description, forecast: added.length > 0, stepBook, stepThemes };
 }
 
 // These copies only live in the preview. Never enqueue them for shelf or map sync.
@@ -30,9 +30,9 @@ export function plannedBooks(books, shelf, library) {
     const existing = new Map(books.map(book => [bookKey(book), book]));
     const seen = new Set([...books.filter(reactionWeight), ...Object.values(shelf).filter(b => b?.status === 'read')].map(bookKey));
     const plans = [];
-    const queue = Object.values(shelf).filter(b => b?.status === 'want' && b.title)
-        .sort((a, b) => (a.dateAdded ?? '').localeCompare(b.dateAdded ?? ''));
-    for (const item of [...queue, ...books.filter(b => b.reaction === 'discussWant')]) {
+    // The profile's shelf determines membership and order. Map entries only supply annotations.
+    for (const item of Object.values(shelf)) {
+        if (item?.status !== 'want' || !item.title) continue;
         const key = bookKey(item);
         if (seen.has(key)) continue;
         seen.add(key);

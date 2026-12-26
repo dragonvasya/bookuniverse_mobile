@@ -110,6 +110,12 @@
 .thinking-live-changes:not(:empty) { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--thinking-line); display: grid; gap: 6px; font-size: 12px; line-height: 1.4; }
 .thinking-live-changes > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; overflow-wrap: anywhere; }
 .thinking-live-changes strong { margin-left: auto; white-space: nowrap; }
+.thinking-step-book { overflow-wrap: anywhere; border-bottom: 1px solid var(--thinking-line); padding-bottom: 9px; margin-bottom: 2px; }
+.thinking-step-book h4 { color: var(--thinking-text); font: 600 19px/1.25 var(--font-serif); margin: 0 0 3px; }
+.thinking-step-book > span { color: #c0d9e7; }
+.thinking-step-themes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; color: var(--thinking-muted); }
+.thinking-step-themes button { display: inline-flex; align-items: center; gap: 5px; color: var(--star-color); border: 1px solid #9caed43b; border-radius: 16px; background: #11172999; padding: 5px 9px; }
+.thinking-step-themes button:hover { border-color: currentColor; }
 .thinking-before { color: var(--thinking-muted); font-weight: 400; }
 .thinking-after, .thinking-recommendations li div > span.thinking-after { color: #92faff; }
 .thinking-live-changes, .thinking-motivations, .thinking-club-percent { font-variant-numeric: tabular-nums; }

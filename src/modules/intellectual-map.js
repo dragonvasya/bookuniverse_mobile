@@ -124,7 +124,7 @@ function starChart(books, count = books.length, plans = null) {
                 <input type="range" min="0" max="${plans.length || 1}" step="1" value="0" aria-label="Добавить книги из планов в прогноз" aria-valuetext="Текущая карта" ${disabled(!plans.length)}>
                 <button type="button" data-step="${plans.length}" aria-pressed="false" ${disabled(!plans.length)}>Стало</button>
             </div>
-            <div class="thinking-forecast-key"><span aria-hidden="true">✦</span><output>${plans.length ? 'Передвиньте ползунок, чтобы добавить книги из «Хочу прочитать и обсудить».' : 'Для прогноза отметьте книги «Хочу прочитать и обсудить».'}</output></div>
+            <div class="thinking-forecast-key"><span aria-hidden="true">✦</span><output>${plans.length ? 'Каждый шаг добавляет одну книгу с полки «В планах» в порядке профиля.' : 'Для прогноза добавьте книги на полку «В планах».'}</output></div>
             <div class="thinking-live-changes" data-live-changes aria-live="polite" aria-atomic="true"></div>
             <div data-missing-plans></div>
         </div>` : ''}
@@ -357,7 +357,7 @@ function forecastPanels(snapshot, context) {
     };
 }
 
-function liveChanges({ forecast, motives, clubs, recommendations }) {
+function liveChanges({ forecast, motives, clubs, stepBook, stepThemes }) {
     if (!forecast) return '';
     function highlight(label, rows) {
         const change = row => Math.abs(row.value - (row.before ?? row.value));
@@ -365,9 +365,13 @@ function liveChanges({ forecast, motives, clubs, recommendations }) {
         if (!row) return '';
         return `<div><span>${label} · ${esc(row.name)}</span><strong>${comparison(row.value, row.before)}</strong></div>`;
     }
-    const related = recommendations.find(book => book.follows) ?? recommendations[0];
-    return `${highlight('Мотив', motives)}${highlight('Клуб', clubs)}
-        ${related ? `<div><span>Читать дальше · <b>${esc(related.title)}</b></span></div>` : ''}`;
+    return `<section class="thinking-step-book">
+        <h4>«${esc(stepBook.title)}»</h4>
+        ${stepBook.author ? `<span>${esc(stepBook.author)}</span>` : ''}
+        ${stepThemes.length ? `<div class="thinking-step-themes">Усиливает
+            ${stepThemes.map(name => `<button type="button" data-step-theme="${esc(name)}" aria-haspopup="dialog" style="--star-color:${THEMES[name].color}"><span class="thinking-dot"></span>${esc(name)}</button>`).join('')}
+        </div>` : '<div>Пока нет разметки по темам. Книга ещё не учтена в созвездиях.</div>'}
+    </section>${highlight('Мотив', motives)}${highlight('Клуб', clubs)}`;
 }
 
 function recommendationPanel(recommendations) {
@@ -714,19 +718,23 @@ export function initIntellectualMap(openClub) {
                 const hint = output.textContent;
                 const missing = figure.querySelector('[data-missing-plans]');
                 const ends = figure.querySelectorAll('[data-step]');
+                figure.querySelector('[data-live-changes]').addEventListener('click', event => {
+                    const button = event.target.closest('[data-step-theme]');
+                    if (button) options.onTheme(button.dataset.stepTheme);
+                });
                 function preview() {
                     const count = Number(slider.value);
                     const added = plans.slice(0, count);
                     const snapshot = forecastPanels(readingSnapshot(books, added, library.axesFor), context);
                     const { projected, taste } = snapshot;
-                    const message = count ? `Из планов добавлено ${projected.length - current.length} из ${plans.length}. Голубое кольцо отмечает будущие звёзды.` : hint;
+                    const message = count ? `В планах · Шаг ${count} из ${plans.length}` : hint;
                     output.textContent = message;
-                    slider.setAttribute('aria-valuetext', count ? message : 'Текущая карта');
+                    slider.setAttribute('aria-valuetext', count ? `${message}. ${snapshot.stepBook.title}. ${snapshot.stepThemes.join(', ')}` : 'Текущая карта');
                     slider.style.setProperty('--progress', (100 * count / plans.length) + '%');
                     ends.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.step) === count)));
                     options.onSelect(null);
-                    if (count) detail.querySelector('#map-guide').textContent = 'Книги из планов учтены с весом «Читал». Под ползунком показаны самые заметные изменения среди ведущих мотивов и клубов. Стрелки сравнивают прогноз с текущей картой. Рекомендации исключают всю полку и планы.';
-                    controls = drawConstellation(chart, projected, options);
+                    if (count) detail.querySelector('#map-guide').textContent = 'Голубое кольцо отмечает книги из планов, двойное — книгу текущего шага. Для неё перечислены все темы по убыванию вклада, в том числе малые темы за пределами карты. Нажмите на тему, чтобы увидеть расчёт. Стрелки сравнивают прогноз с текущей картой.';
+                    controls = drawConstellation(chart, projected, { ...options, stepBook: snapshot.stepBook });
                     calculation.querySelector('.thinking-calculation-body').innerHTML = calculationBody(projected, taste);
                     const open = ['motivation-info', 'club-fit-info'].filter(id => root.querySelector('#' + id)?.hidden === false);
                     root.querySelector('[data-forecast-reader]').innerHTML = readerPanels(snapshot);

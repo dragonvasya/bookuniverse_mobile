@@ -44,18 +44,24 @@ test('moving the slider recalculates the profile, motives and ranked clubs and i
     assert.deepEqual([before, middle, after].map(s => s.matches[0].fit), [100, 70, 80]);
     assert.notEqual(before.motivations[0][0], after.motivations[0][0]);
     assert.notEqual(before.description, middle.description);
-    assert.notEqual(middle.description, after.description);
+    assert.equal(middle.stepBook.title, 'B');
+    assert.equal(after.stepBook.title, 'C');
+    assert.deepEqual(after.stepThemes, ['Любовь']);
     assert.deepEqual(before, step(0));
 });
 
-test('projection combines discussion wishes with shelf plans once, without changing reactions', () => {
+test('only profile plans appear, in shelf order, ignoring stale map wishes and dates', () => {
     const [read, both, shelfOnly, mapOnly, removed] = exampleBooks;
     const books = [read, ...[both, mapOnly, removed].map(b => ({ ...b, reaction: 'discussWant' }))];
-    const shelf = [{ ...shelfOnly, status: 'want' }, { ...both, status: 'want' },
+    const shelf = [{ ...shelfOnly, status: 'want', dateAdded: '2026-12-27' }, { ...both, status: 'want', dateAdded: '2026-12-01' },
         { ...read, status: 'want' }, { ...removed, status: 'read' }];
     const before = JSON.stringify({ books, shelf });
     const plans = plannedBooks(books, shelf, library);
-    assert.deepEqual(plans.map(bookKey), [shelfOnly, both, mapOnly].map(bookKey));
+    assert.deepEqual(plans.map(bookKey), [shelfOnly, both].map(bookKey));
+    assert.deepEqual(plannedBooks(books, {}, library), []);
+    const snapshot = readingSnapshot(books, plans, library.axesFor);
+    assert.equal(snapshot.stepBook.title, both.title);
+    assert.deepEqual(new Set(snapshot.stepThemes), new Set(Object.keys(mapThemeScores([plans[1]]))));
     assert.ok(plans.every(b => b.planned && b.theme && b.reaction === 'read'));
     assert.deepEqual(mapThemeScores(books), mapThemeScores([read]));
     assert.equal(JSON.stringify({ books, shelf }), before);
@@ -65,6 +71,9 @@ test('an unannotated plan is kept for analysis without inventing a theme', () =>
     const [plan] = plannedBooks([], [{ title: 'Unknown', status: 'want' }], library);
     assert.equal(plan.theme, '');
     assert.deepEqual(constellationGroups([plan]), []);
+    const snapshot = readingSnapshot([], [...exampleBooks, plan], library.axesFor);
+    assert.equal(snapshot.stepBook.title, 'Unknown');
+    assert.deepEqual(snapshot.stepThemes, []);
 });
 
 test('a forecast can reveal a minor theme while leaving the original map intact', () => {
