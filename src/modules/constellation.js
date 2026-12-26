@@ -1,8 +1,7 @@
 import { reactionWeight, constellationGroups } from '../data/intellectual-map.js';
+import { infoButton } from './map-info.js';
 
 const WIDTH = 1000;
-const formatShare = new Intl.NumberFormat('ru', { style: 'percent', maximumFractionDigits: 1 }).format;
-const formatPoints = new Intl.NumberFormat('ru', { maximumFractionDigits: 3 }).format;
 
 function noise(index) {
     const value = Math.sin(index * 12.9898 + 54.233) * 43758.5453;
@@ -54,7 +53,7 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
     return { groups: placed, height };
 }
 
-function drawSky(context, { groups, height }, selectedKey = '') {
+function drawSky(context, { groups, height }, selectedKey = '', drawLabels = true) {
     const sky = context.createLinearGradient(0, 0, WIDTH, height);
     sky.addColorStop(0, '#11172b');
     sky.addColorStop(.6, '#090e1d');
@@ -86,7 +85,7 @@ function drawSky(context, { groups, height }, selectedKey = '') {
         context.setLineDash([]);
     }
 
-    for (const { name, color, cx, points, labelWidth, labelY, share } of groups) {
+    for (const { name, color, cx, points, labelWidth, labelY } of groups) {
         for (const { key, x, y, size } of points) {
             const selected = selectedKey && key === selectedKey;
             const halo = size * (selected ? 5 : 3.8);
@@ -109,13 +108,11 @@ function drawSky(context, { groups, height }, selectedKey = '') {
             context.arc(x, y, size * .35, 0, Math.PI * 2);
             context.fill();
         }
+        if (!drawLabels) continue;
         context.font = '600 34px Inter, sans-serif';
         context.textAlign = 'center';
         context.fillStyle = color;
         context.fillText(name, cx, labelY, labelWidth);
-        context.font = '27px Inter, sans-serif';
-        context.fillStyle = '#c1cadf';
-        context.fillText(formatShare(share), cx, labelY + 30, labelWidth);
     }
 }
 
@@ -129,7 +126,8 @@ export function drawConstellation(target, books, { onSelect, onTheme, columns = 
     canvas.setAttribute('aria-hidden', 'true');
     target.style.aspectRatio = WIDTH + '/' + height;
     const context = canvas.getContext('2d');
-    drawSky(context, map);
+    const paint = key => drawSky(context, map, key, !onTheme);
+    paint();
     target.replaceChildren(canvas);
     if (!onSelect) return;
     const buttons = [];
@@ -138,23 +136,23 @@ export function drawConstellation(target, books, { onSelect, onTheme, columns = 
         const entry = group?.books.find(item => item.key === key);
         if (!entry) return;
         buttons.forEach(({ button, bookKey }) => button.setAttribute('aria-pressed', String(bookKey === key)));
-        drawSky(context, map, key);
+        paint(key);
         onSelect(entry, group);
     }
     function clear() {
         buttons.forEach(({ button }) => button.setAttribute('aria-pressed', 'false'));
-        drawSky(context, map);
+        paint();
         onSelect(null);
     }
-    for (const { name, color, points, cx, labelY, labelWidth, share } of groups) {
-        for (const { book, key, contribution, x, y } of points) {
+    for (const [index, { name, color, points, cx, labelY, labelWidth }] of groups.entries()) {
+        for (const { book, key, x, y } of points) {
             const star = document.createElement('button');
             star.type = 'button';
             star.className = 'thinking-star-hit';
             star.style.left = `${100 * x / WIDTH}%`;
             star.style.top = `${100 * y / height}%`;
             star.style.setProperty('--star-color', color);
-            star.title = `${book.title} · ${name} · ${formatPoints(contribution)}`;
+            star.title = `${book.title} · ${name}`;
             star.setAttribute('aria-label', star.title);
             star.addEventListener('click', () => select(key, name));
             buttons.push({ button: star, bookKey: key });
@@ -162,15 +160,21 @@ export function drawConstellation(target, books, { onSelect, onTheme, columns = 
             target.appendChild(star);
         }
         if (onTheme) {
+            const caption = document.createElement('div');
+            caption.className = 'thinking-sky-label';
+            caption.style.left = `${100 * cx / WIDTH}%`;
+            caption.style.top = `${100 * (labelY - 5) / height}%`;
+            caption.style.width = `${100 * labelWidth / WIDTH}%`;
+            caption.style.setProperty('--star-color', color);
             const label = document.createElement('button');
             label.type = 'button';
             label.className = 'thinking-theme-hit';
-            label.style.left = `${100 * cx / WIDTH}%`;
-            label.style.top = `${100 * (labelY + 14) / height}%`;
-            label.style.width = `${100 * labelWidth / WIDTH}%`;
-            label.setAttribute('aria-label', `Все книги темы «${name}» · ${formatShare(share)}`);
+            label.textContent = name;
+            label.setAttribute('aria-label', `Все книги темы «${name}»`);
             label.addEventListener('click', () => onTheme(name));
-            target.appendChild(label);
+            caption.appendChild(label);
+            caption.insertAdjacentHTML('beforeend', infoButton('theme-info-' + index, `О созвездии «${name}»`));
+            target.appendChild(caption);
         }
     }
     return { select, clear };

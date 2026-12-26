@@ -14,6 +14,7 @@ import { summarizeReadingAxes } from '../data/reading-axes.js';
 import { estimateReadingAxes } from '../data/reading-axis-annotation.js';
 import { bookReadingAxes, personalReadingAxes } from './reading-axes-panel.js';
 import { drawConstellation, downloadBlob, downloadPoster } from './constellation.js';
+import { infoButton, initMapInfo } from './map-info.js';
 import { getAccountId, getBookKey, getProfile, getSelectedClub, selectCatalogClub, setBookStatus } from './profile.js';
 import { syncMapBooks } from '../services/supabase.js';
 import { mapStorageKey, loadMap, queueChanges, mergeMap, missingBooks } from '../services/map-sync.js';
@@ -100,7 +101,7 @@ function reactionOptions(value) {
     const legacy = value === LEGACY_DISCUSSION
         ? `<option value="${LEGACY_DISCUSSION}" selected>${reactionDetails(value).label}</option>` : '';
     return '<option value="">Реакция не выбрана</option>' + legacy + Object.entries(REACTIONS).map(([key, reaction]) =>
-        `<option value="${key}"${key === value ? ' selected' : ''}>${reaction.icon} ${reaction.label} · ${reaction.weight ? '×' + reaction.weight : 'в планах'}</option>`).join('');
+        `<option value="${key}"${key === value ? ' selected' : ''}>${reaction.icon} ${reaction.label}</option>`).join('');
 }
 
 function bookCount(n) {
@@ -110,27 +111,36 @@ function bookCount(n) {
 }
 
 function legend(books) {
-    return constellationGroups(books).slice(0, PREVIEW_THEMES).map(({ name, color, share }) =>
-        `<li style="--star-color:${color}"><span class="thinking-dot"></span>${name}<span class="thinking-legend-count">${formatThemeShare(share)}</span></li>`).join('');
+    return constellationGroups(books).slice(0, PREVIEW_THEMES).map(({ name, color }) =>
+        `<li style="--star-color:${color}"><span class="thinking-dot"></span>${name}</li>`).join('');
 }
 
-function starChart(books) {
+function starChart(books, count = books.length) {
     const groups = constellationGroups(books);
     return `<figure class="thinking-chart">
-        <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite">
-            На карте — темы от 5% вашего профиля. Нажмите на звезду, чтобы увидеть книгу, или на тему, чтобы раскрыть её список.
+        <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite" data-info-scope>
+            <div class="thinking-info-row"><span>Нажмите на звезду, чтобы увидеть книгу, или на название созвездия, чтобы открыть список книг.</span>
+                ${infoButton('map-guide', 'Как читать карту')}</div>
+            <p class="thinking-explanation" id="map-guide" hidden>В основе карты — ${bookCount(count)}. На карте видны темы с долей от 5%. Чем больше вклад книги в тему, тем крупнее её звезда. Одна книга может появиться в нескольких созвездиях.</p>
         </figcaption>
         <div class="thinking-sky" data-chart aria-label="Книги на карте в виде звёзд"></div>
-        <div class="thinking-theme-list" aria-label="Темы от 5% и связанные книги">
-            ${groups.map(group => `<details data-constellation-group="${esc(group.name)}" style="--star-color:${group.color}">
-                <summary><span class="thinking-dot"></span><strong>${group.name}</strong><span>${formatThemeShare(group.share)} · ${bookCount(group.books.length)}</span></summary>
+        <div class="thinking-theme-list" aria-label="Созвездия и связанные книги">
+            ${groups.map((group, index) => `<div class="thinking-theme-row" data-info-scope style="--star-color:${group.color}">
+              <details data-constellation-group="${esc(group.name)}">
+                <summary><span class="thinking-dot"></span><strong>${group.name}</strong></summary>
+                <div hidden class="thinking-explanation" data-theme-info id="theme-info-${index}">
+                    <p>На тему «${group.name}» приходится <strong>${formatThemeShare(group.share)}</strong> от общего веса всех тем. В этом созвездии — ${bookCount(group.books.length)}.</p>
+                    <p>Самый большой вклад у книги «${esc(group.books[0].book.title)}». Рядом с каждой книгой указаны её баллы и доля в этом созвездии.</p>
+                </div>
                 <ul>${group.books.map(entry => `<li>
                     <button type="button" data-constellation-book="${esc(entry.key)}" data-constellation-theme="${esc(group.name)}" aria-pressed="false">
                         <span>${esc(entry.book.title)}<small>${esc(entry.book.author)}${entry.visible ? '' : ' · дополнительная связь'}</small></span>
-                        <span><strong>${formatContribution(entry.contribution)}</strong><small>${formatThemeShare(entry.themeShare)} темы</small></span>
+                        <span data-map-value hidden><strong>${formatContribution(entry.contribution)}</strong><small>${formatThemeShare(entry.themeShare)} темы</small></span>
                     </button>
                 </li>`).join('')}</ul>
-            </details>`).join('')}
+              </details>
+              ${infoButton('theme-info-' + index, `Вклад книг в тему «${group.name}»`)}
+            </div>`).join('')}
         </div>
     </figure>`;
 }
@@ -142,8 +152,8 @@ function topHeading(title, description, extra = '') {
 }
 
 function landing(books, clubStepDone) {
-    const description = books.length ? `Для карты доступно ${bookCount(books.length)}. Поставьте реакции на прочитанное, чтобы построить карту тем.` :
-        'Добавьте книги, которые повлияли на ваши взгляды и решения. Из них мы соберём созвездия и подберём клубы. Для полной карты можно выбрать 7–15 книг.';
+    const description = books.length ? 'Поставьте реакции на прочитанное, чтобы построить карту тем.' :
+        'Добавьте книги, которые повлияли на ваши взгляды и решения. Из них мы соберём созвездия и подберём клубы.';
     return `<div class="thinking-landing">
         <div class="thinking-intro">
             <p class="thinking-brand">Авиарежим · Интеллектуальные биографии</p>
@@ -186,10 +196,14 @@ function queueContent(books, draft, inProgress, axesFor) {
     const hasUnconfirmedDiscussion = books.some(book => book.reaction === LEGACY_DISCUSSION);
     const planned = books.filter(book => reactionDetails(book.reaction)?.readingStatus === 'want').length;
     const savedKeys = new Set(draft.books.map(bookKey));
-    return `<h3>Реакции на книги</h3>
-        ${pending ? `<p class="thinking-muted">Уточните реакции на книги (${pending}). Прочитанные книги из профиля появляются здесь автоматически.</p>` : ''}
+    return `<div class="thinking-info-row"><h3>Реакции на книги</h3>${infoButton('queue-info', 'Как реакции влияют на карту')}</div>
+        <div id="queue-info" class="thinking-explanation" hidden>
+            <p>В расчёте — ${bookCount(done)}. Без уточнённой реакции — ${pending}. В планах — ${planned}.</p>
+            <p>Вес реакции определяет вклад книги в карту. ${Object.values(REACTIONS).filter(r => r.weight).map(r => '«' + r.label + '» ×' + r.weight).join(', ')}. Планы в расчёт не входят.</p>
+        </div>
+        ${pending ? '<p class="thinking-muted">Уточните реакции на книги. Прочитанные книги из профиля появляются здесь автоматически.</p>' : ''}
         ${hasUnconfirmedDiscussion ? '<p class="thinking-muted">Для прежних реакций «Хочу обсудить» подтвердите, прочитана ли книга. До уточнения они исключены из расчёта.</p>' : ''}
-        ${planned ? `<p class="thinking-muted">В планах — ${bookCount(planned)}. После чтения выберите реакцию на прочитанную книгу.</p>` : ''}
+        ${planned ? '<p class="thinking-muted">Книги из планов можно оценить после чтения.</p>' : ''}
         ${books.length ? `<ol>${books.map((book, index) => {
             const reaction = reactionDetails(book.reaction);
             const label = reaction ? reaction.icon + ' ' + reaction.label : 'Реакция не выбрана';
@@ -226,7 +240,7 @@ function editPage(draft, editing, books, inProgress, axesFor) {
             `<span data-club-action>${clubAction()}</span>`)}
         <div class="thinking-build-grid">
             <section class="thinking-panel thinking-entry" aria-label="Добавление книги">${editForm(editing)}</section>
-            <section class="thinking-panel thinking-book-list" data-thinking-queue>${queueContent(books, draft, inProgress, axesFor)}</section>
+            <section class="thinking-panel thinking-book-list" data-thinking-queue data-info-scope>${queueContent(books, draft, inProgress, axesFor)}</section>
         </div>
     </div>`;
 }
@@ -239,18 +253,21 @@ function constellationBookDetail(entry, group, axesFor) {
     const cover = (covers.find(item => item.coverUrl.startsWith('/')) ?? covers[0])?.coverUrl;
     return `<div class="thinking-star-heading">
         <div class="thinking-star-cover">${icon('book-open')}${cover ? `<img src="${esc(cover)}" alt="">` : ''}</div>
-        <div><strong>${esc(book.title)}</strong><span>${esc(book.author)}</span><span>${reaction.label} · ×${reaction.weight}</span></div>
+        <div><strong>${esc(book.title)}</strong><span>${esc(book.author)}</span><span>${reaction.label} · <b style="color:${group.color}">${group.name}</b></span></div>
+        ${infoButton('star-info', 'Как эта книга влияет на созвездие')}
         <button type="button" class="thinking-icon-btn" data-clear-constellation aria-label="Снять выделение">${icon('x')}</button>
     </div>
-    <p class="thinking-star-contribution"><strong style="color:${group.color}">${group.name}</strong> · ${formatContribution(contribution)} балла · ${formatThemeShare(themeShare)} темы</p>
+    <div id="star-info" class="thinking-explanation" hidden>
+    <p>На тему «${group.name}» приходится ${formatThemeShare(entry.bookShare)} веса книги. С учётом реакции «${reaction.label}» (×${reaction.weight}) вклад книги в созвездие составляет <strong>${formatThemeShare(themeShare)}</strong>.</p>
+    <p>Вклад в баллах — <strong>${formatContribution(contribution)}</strong>. Ниже показаны доли тем в книге и баллы за каждую тему.</p>
     <ul class="thinking-book-theme-shares" aria-label="Доли тем и баллы книги">
         ${rankedThemes(tags).map(([name, share]) => `<li style="--star-color:${THEMES[name].color}"><span class="thinking-dot"></span>${name} <strong>${formatThemeShare(share)}</strong><small>${formatContribution(share * reaction.weight)}</small></li>`).join('')}
     </ul>
-    <details class="thinking-star-more">
-        <summary>Читательские оси и заметка</summary>
+    <div class="thinking-star-more">
         ${bookReadingAxes(axesFor(book))}
         ${book.note ? `<p>${esc(book.note)}</p>` : ''}
-    </details>`;
+    </div>
+    </div>`;
 }
 
 function publicControls(draft) {
@@ -284,15 +301,17 @@ function publicControls(draft) {
 function clubMatches(taste, axesFor) {
     const matches = rankMatchingClubs(getDB(), taste, axesFor);
     if (!matches.length) return '<section class="thinking-panel"><h3>Подбор клубов</h3><p>Совместимость появится после расчёта литературного вкуса.</p></section>';
-    return `<section class="thinking-panel thinking-club-matches"><h3>Клубы, которые вам подходят</h3>
+    return `<section class="thinking-panel thinking-club-matches" data-info-scope>
+        <div class="thinking-info-row"><h3>Клубы, которые вам подходят</h3>${infoButton('club-fit-info', 'Как подобраны клубы')}</div>
+        <p id="club-fit-info" class="thinking-explanation" hidden>Чем ближе ваши читательские предпочтения к книгам клуба, тем выше процент совпадения. Актуальный профиль учитывает недавние обсуждения, исторический — все встречи.</p>
         <ul>${matches.map(({ club, fit, profile, currentFit, historicalFit }) => {
             const ranked = currentFit === null ? profile.historical : profile.current;
             const period = currentFit === null ? 'Исторический' : 'Актуальный';
             return `<li>
             <button type="button" data-action="open-club" data-club-id="${esc(club.id)}">
-                <span><strong>${esc(club.name)}</strong><small>${period} профиль · ${ranked.count} из ${ranked.total} книг</small>
-                    ${currentFit === null ? '' : `<small>Исторический профиль · ${Math.round(historicalFit)}%</small>`}</span>
-                <span class="thinking-club-percent">${Math.round(fit)}% ${icon('arrow-up-right')}</span>
+                <span><strong>${esc(club.name)}</strong><small hidden data-map-value>${period} профиль · ${ranked.count} из ${ranked.total} книг</small>
+                    ${currentFit === null ? '' : `<small hidden data-map-value>Исторический профиль · ${Math.round(historicalFit)}%</small>`}</span>
+                <span class="thinking-club-percent"><span hidden data-map-value>${Math.round(fit)}% </span>${icon('arrow-up-right')}</span>
             </button>
         </li>`;
         }).join('')}</ul>
@@ -307,11 +326,11 @@ function results(draft, library, books) {
     const recommendations = recommendBooks(ready, library.list());
     const motivations = readingMotivations(themes).slice(0, 4);
     return `<div class="thinking-flow thinking-result">
-        ${topHeading('Моя интеллектуальная карта', bookCount(scoredBooks(books, library.axesFor).length),
-            `<button type="button" class="thinking-quiet" data-action="edit-map">${pending ? 'Дополнить реакции (' + pending + ')' : 'Изменить книги'}</button>`)}
+        ${topHeading('Моя интеллектуальная карта', '',
+            `<button type="button" class="thinking-quiet" data-action="edit-map">${pending ? 'Дополнить реакции' : 'Изменить книги'}</button>`)}
         <div class="thinking-result-grid">
             <div class="thinking-result-aside">
-                ${ready.length ? starChart(ready) : ''}
+                ${ready.length ? starChart(ready, scoredBooks(books, library.axesFor).length) : ''}
                 ${personalReadingAxes(taste)}
                 ${clubMatches(taste, library.axesFor)}
             </div>
@@ -319,8 +338,10 @@ function results(draft, library, books) {
                 ${ready.length ? `<section class="thinking-panel"><h3>Читательский профиль</h3><p>${esc(profileDescription(ready))}</p>
                     <button type="button" class="thinking-primary" data-action="poster">${icon('download-simple')} Скачать постер PNG</button>
                 </section>` : ''}
-                ${motivations.length ? `<section class="thinking-panel thinking-motivations"><h3>Зачем вы читаете</h3>
-                    <ol>${motivations.map(([label, score]) => `<li><span>${label}</span><strong>${Math.round(100 * score / motivations[0][1])}%</strong></li>`).join('')}</ol>
+                ${motivations.length ? `<section class="thinking-panel thinking-motivations" data-info-scope>
+                    <div class="thinking-info-row"><h3>Зачем вы читаете</h3>${infoButton('motivation-info', 'Как сравниваются мотивы чтения')}</div>
+                    <p class="thinking-explanation" id="motivation-info" hidden>Главный мотив принят за 100%. Остальные проценты показывают, насколько сильно выражен каждый мотив по сравнению с главным.</p>
+                    <ol>${motivations.map(([label, score]) => `<li><span>${label}</span><strong hidden data-map-value>${Math.round(100 * score / motivations[0][1])}%</strong></li>`).join('')}</ol>
                 </section>` : ''}
                 ${recommendations.length ? `<section class="thinking-panel thinking-recommendations"><h3>Что почитать дальше</h3>
                     <ol>${recommendations.map(book => `<li><span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
@@ -357,7 +378,7 @@ function visitorPage(shelf) {
     return `<div class="thinking-flow thinking-result">
         <p class="thinking-brand">Авиарежим · Интеллектуальные биографии</p>
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
-            [role, company, bookCount(shelf.books.length)].filter(Boolean).map(esc).join(' · '),
+            [role, company].filter(Boolean).map(esc).join(' · '),
             '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
         ${ratedBooks(shelf.books).length ? starChart(shelf.books) : ''}
         <section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
@@ -373,6 +394,7 @@ function visitorPage(shelf) {
 export function initIntellectualMap(openClub) {
     const root = document.getElementById('thinking-content');
     if (!root) return;
+    initMapInfo(root);
     const library = openBookLibrary(localStorage);
     let owner = getAccountId();
     let epoch = 0;
@@ -401,6 +423,8 @@ export function initIntellectualMap(openClub) {
     let rating;
     const dialog = document.createElement('dialog');
     dialog.className = 'thinking-rating-dialog';
+    dialog.setAttribute('data-info-scope', '');
+    initMapInfo(dialog);
     dialog.setAttribute('aria-labelledby', 'thinking-rating-title');
     document.body.appendChild(dialog);
     let publicShelf;
@@ -568,6 +592,7 @@ export function initIntellectualMap(openClub) {
             const controls = drawConstellation(chart, publicShelf?.books ?? ratedBooks(books), {
                 onSelect(entry, group) {
                     detail.innerHTML = entry ? constellationBookDetail(entry, group, library.axesFor) : initialDetail;
+                    detail.scrollTop = 0;
                     detail.classList.toggle('is-selected', Boolean(entry));
                     figure.querySelectorAll('[data-constellation-book]').forEach(button =>
                         button.setAttribute('aria-pressed', String(button.dataset.constellationBook === entry?.key)));
@@ -577,7 +602,7 @@ export function initIntellectualMap(openClub) {
                     const section = [...figure.querySelectorAll('[data-constellation-group]')].find(item => item.dataset.constellationGroup === theme);
                     if (!section) return;
                     section.open = true;
-                    section.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    section.querySelector('summary')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
                     section.querySelector('summary')?.focus({ preventScroll: true });
                 },
             });
@@ -638,7 +663,7 @@ export function initIntellectualMap(openClub) {
         if (queue) queue.innerHTML = queueContent(books, draft, annotationRequests, library.axesFor);
         if (mode === 'result' && !publicShelf) {
             const pending = books.filter(needsReaction).length;
-            root.querySelector('[data-action="edit-map"]').textContent = pending ? 'Дополнить реакции (' + pending + ')' : 'Изменить книги';
+            root.querySelector('[data-action="edit-map"]').textContent = pending ? 'Дополнить реакции' : 'Изменить книги';
         }
     }
 
@@ -715,10 +740,12 @@ export function initIntellectualMap(openClub) {
         rating = { book };
         dialog.innerHTML = `<div class="thinking-rating-head"><h3 id="thinking-rating-title">${esc(book.title)}</h3>
             <button type="button" data-close-rating aria-label="Закрыть">${icon('x')}</button></div>
-            <p>${current?.reaction === LEGACY_DISCUSSION ? 'Уточните, прочитали ли вы книгу.' : 'Как вы относитесь к этой книге?'}</p>
+            <div class="thinking-info-row"><p>${current?.reaction === LEGACY_DISCUSSION ? 'Уточните, прочитали ли вы книгу.' : 'Как вы относитесь к этой книге?'}</p>
+                ${infoButton('rating-info', 'Вес реакций')}</div>
+            <p hidden id="rating-info">Чем выше вес реакции, тем заметнее книга на карте. Книги в планах пока не влияют на созвездия.</p>
             <div class="thinking-rating-options">
                 ${Object.entries(REACTIONS).map(([key, { label, icon: emoji, weight }]) =>
-                    `<button type="button" data-reaction="${key}" aria-pressed="${current?.reaction === key}"><span>${emoji}</span>${label}<small>${weight ? '×' + weight : 'В планах'}</small></button>`).join('')}
+                    `<button type="button" data-reaction="${key}" aria-pressed="${current?.reaction === key}"><span>${emoji}</span>${label}<small hidden data-map-value>${weight ? '×' + weight : 'В планах'}</small></button>`).join('')}
             </div>
             ${current?.reaction ? '<button type="button" class="thinking-rating-clear" data-reaction="">Снять реакцию</button>' : ''}`;
         dialog.showModal();
