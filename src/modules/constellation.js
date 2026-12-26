@@ -1,3 +1,5 @@
+import { constellationPattern } from '../data/constellation-patterns.js';
+import { bookKey } from '../data/book-library.js';
 import { reactionWeight, constellationGroups } from '../data/intellectual-map.js';
 import { infoButton } from './map-info.js';
 
@@ -17,6 +19,7 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
     const height = Math.max(rowHeight, Math.ceil(groups.length / columns) * rowHeight);
     const maxScore = groups[0]?.score ?? 1;
     const maxContribution = Math.max(0, ...groups.flatMap(group => group.books.map(entry => entry.contribution))) || 1;
+    const order = new Map(books.map((book, index) => [bookKey(book), index]));
     const placed = groups.map((group, groupIndex) => {
         const row = Math.floor(groupIndex / columns);
         const rowSize = Math.min(groups.length - row * columns, columns);
@@ -26,26 +29,18 @@ function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
         const center = (groupIndex % columns + .5) * cellWidth + (columns - rowSize) * cellWidth / 2 + horizontalShift;
         const cx = Math.max(labelWidth / 2 + 8, Math.min(WIDTH - labelWidth / 2 - 8, center));
         const cy = row * rowHeight + maxRadius + 27 + verticalShift;
-        const radius = maxRadius * Math.sqrt(group.score / maxScore);
-        const visible = group.books.filter(entry => entry.visible);
-        const points = visible.map((entry, index) => {
-            const size = 15 * Math.sqrt(entry.contribution / maxContribution);
-            const ring = Math.max(0, index - 1);
-            const angle = visible.length <= 8
-                ? ring * 2 * Math.PI / Math.max(1, visible.length - 1) - 1.4 + groupIndex * .8 + (noise(groupIndex * 17 + index) - .5) * .55
-                : ring * 2.399963 + groupIndex * .35;
-            const distance = index === 0 ? 0 : (radius - size - 8) * (visible.length <= 8
-                ? .74 + noise(groupIndex * 23 + index) * .26
-                : Math.sqrt(index / (visible.length - 1)));
-            return {
-                ...entry,
-                size,
-                x: cx + Math.cos(angle) * Math.max(0, distance),
-                y: cy + Math.sin(angle) * Math.max(0, distance),
-            };
+        const radius = (maxRadius - 14) * (.62 + .38 * Math.sqrt(group.score / maxScore));
+        const visible = group.books.filter(entry => entry.visible)
+            .sort((a, b) => order.get(a.key) - order.get(b.key));
+        const { points: slots, paths, capacity } = constellationPattern(group.name, visible.map(entry => entry.key));
+        const points = visible.map(entry => {
+            const slot = slots.get(entry.key);
+            const size = Math.min(15 * Math.sqrt(entry.contribution / maxContribution),
+                radius * .52 / Math.sqrt(visible.length));
+            return { ...entry, size, x: cx + slot.x * radius, y: cy + slot.y * radius };
         });
         return {
-            ...group, cx, points,
+            ...group, cx, cy, radius, points, paths, capacity,
             labelY: Math.max(cy, ...points.map(point => point.y + point.size * 1.55)) + 33,
             labelWidth,
         };
@@ -85,7 +80,22 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
         context.setLineDash([]);
     }
 
-    for (const { name, color, cx, points, labelWidth, labelY } of groups) {
+    for (const { name, color, cx, cy, radius, points, paths, capacity, labelWidth, labelY } of groups) {
+        context.save();
+        context.translate(cx, cy);
+        context.scale(radius, radius);
+        context.strokeStyle = color;
+        context.globalAlpha = (.22 + .42 * Math.min(1, points.length / capacity))
+            * Math.min(1, Math.sqrt(24 / Math.max(1, paths.length)));
+        context.lineWidth = 2.2 / radius;
+        context.beginPath();
+        for (const { a, b, center, radius: r, start, arc } of paths) {
+            context.moveTo(a.x, a.y);
+            if (center) context.arc(center.x, center.y, r, start, start + arc);
+            else context.lineTo(b.x, b.y);
+        }
+        context.stroke();
+        context.restore();
         for (const { key, x, y, size } of points) {
             const selected = selectedKey && key === selectedKey;
             const halo = size * (selected ? 5 : 3.8);
@@ -154,7 +164,16 @@ export function drawConstellation(target, books, { onSelect, onTheme, columns = 
             star.style.setProperty('--star-color', color);
             star.title = `${book.title} · ${name}`;
             star.setAttribute('aria-label', star.title);
-            star.addEventListener('click', () => select(key, name));
+            star.addEventListener('click', event => {
+                if (!event.detail) return select(key, name);
+                // On small screens several touch targets can overlap.
+                const box = target.getBoundingClientRect();
+                const px = (event.clientX - box.left) * WIDTH / box.width;
+                const py = (event.clientY - box.top) * height / box.height;
+                const distance = point => Math.hypot(point.x - px, point.y - py);
+                const nearest = points.reduce((a, b) => distance(a) < distance(b) ? a : b);
+                select(nearest.key, name);
+            });
             buttons.push({ button: star, bookKey: key });
             star.setAttribute('aria-pressed', 'false');
             target.appendChild(star);

@@ -14,6 +14,7 @@ import { summarizeReadingAxes } from '../data/reading-axes.js';
 import { estimateReadingAxes } from '../data/reading-axis-annotation.js';
 import { bookReadingAxes, personalReadingAxes } from './reading-axes-panel.js';
 import { drawConstellation, downloadBlob, downloadPoster } from './constellation.js';
+import { figureName } from '../data/constellation-patterns.js';
 import { infoButton, initMapInfo } from './map-info.js';
 import { getAccountId, getBookKey, getProfile, getSelectedClub, selectCatalogClub, setBookStatus } from './profile.js';
 import { syncMapBooks } from '../services/supabase.js';
@@ -143,6 +144,7 @@ function calculationWindow(books, taste) {
               <details data-constellation-group="${esc(group.name)}">
                 <summary><span class="thinking-dot"></span><strong>${group.name}</strong><span>${formatThemeShare(group.share)}</span></summary>
                 <div hidden class="thinking-explanation" data-theme-info id="theme-info-${index}">
+                    <p>Фигура созвездия — «${figureName(group.name)}». По мере того как появляются новые звёзды, между ними проступает узор.</p>
                     <p>На тему «${group.name}» приходится <strong>${formatThemeShare(group.share)}</strong> от общего веса всех тем. В этом созвездии — ${bookCount(group.books.length)}.</p>
                     <p>Самый большой вклад у книги «${esc(group.books[0].book.title)}». Рядом с каждой книгой указаны её баллы и доля в этом созвездии.</p>
                 </div>
