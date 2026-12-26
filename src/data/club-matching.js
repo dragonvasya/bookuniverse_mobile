@@ -59,8 +59,12 @@ export function clubReadingProfiles(books, axesFor, now = new Date()) {
 
 export function rankMatchingClubs(db, taste, axesFor, now) {
     if (!taste.axes) return [];
-    const profiles = clubReadingProfiles(db.books, axesFor, now);
-    return db.clubs.flatMap(club => {
+    return rankClubProfiles(db.clubs, taste, clubReadingProfiles(db.books, axesFor, now));
+}
+
+export function rankClubProfiles(clubs, taste, profiles) {
+    if (!taste.axes) return [];
+    return clubs.flatMap(club => {
         if (club.tickerOnly) return [];
         const profile = profiles.get(club.id);
         if (!profile?.historical.axes) return [];

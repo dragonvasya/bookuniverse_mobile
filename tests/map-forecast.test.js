@@ -1,10 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plannedBooks } from '../src/data/map-forecast.js';
+import { plannedBooks, readingSnapshot } from '../src/data/map-forecast.js';
+import { rankClubProfiles } from '../src/data/club-matching.js';
 import { bookKey, openBookLibrary } from '../src/data/book-library.js';
 import { constellationGroups, exampleBooks, mapThemeScores } from '../src/data/intellectual-map.js';
 
 const library = openBookLibrary({ getItem: () => null });
+
+test('moving the slider recalculates the profile, motives and ranked clubs and is reversible', () => {
+    const read = { title: 'A', theme: 'Наука', reaction: 'read', tags: {} };
+    const plans = ['B', 'C'].map(title => ({ title, theme: 'Любовь', reaction: 'read', tags: {}, planned: true }));
+    const axesFor = book => Array(5).fill(book === read ? -3 : 3);
+    const clubs = [{ id: 'a' }, { id: 'b' }];
+    const profiles = new Map(clubs.map((club, i) => {
+        const style = { axes: axesFor(i ? plans[0] : read), count: 2 };
+        return [club.id, { historical: style, current: style }];
+    }));
+    const step = n => {
+        const snapshot = readingSnapshot([read], plans.slice(0, n), axesFor);
+        const matches = rankClubProfiles(clubs, snapshot.taste, profiles);
+        return { ...snapshot, matches };
+    };
+    const before = step(0), middle = step(1), after = step(2);
+    assert.equal(before.matches[0].club.id, 'a');
+    assert.equal(after.matches[0].club.id, 'b');
+    assert.deepEqual([before, middle, after].map(s => s.matches[0].fit), [100, 70, 80]);
+    assert.notEqual(before.motivations[0][0], after.motivations[0][0]);
+    assert.notEqual(before.description, middle.description);
+    assert.notEqual(middle.description, after.description);
+    assert.deepEqual(before, step(0));
+});
 
 test('projection combines discussion wishes with shelf plans once, without changing reactions', () => {
     const [read, both, shelfOnly, mapOnly, removed] = exampleBooks;

@@ -106,6 +106,8 @@
 .thinking-build-grid, .thinking-result-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 .thinking-result-grid { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
 .thinking-result-aside, .thinking-settings-grid { display: grid; gap: 12px; }
+.thinking-result-aside > [data-forecast-reader], .thinking-result-aside > [data-forecast-clubs] { display: contents; }
+.thinking-prediction { display: block; color: #92faff; font-size: 12px; margin-top: 6px; }
 .thinking-settings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 .thinking-panel { min-width: 0; padding: 16px; background: var(--thinking-panel); border: 1px solid var(--thinking-line); border-radius: 13px; }
 .thinking-panel h3 { color: var(--thinking-text); font-size: 16px; font-weight: 600; margin-bottom: 11px; }
