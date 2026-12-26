@@ -3,7 +3,7 @@ import { isBookDiscussion, normalizeTitle } from '../data/reading-rankings.js';
 import {
     MIN_BOOKS, REACTIONS, THEMES, LEGACY_DISCUSSION, cleanDraft, decodeShelf, encodeShelf, exampleBooks,
     makePublicShelf, mapThemeScores, profileDescription, ratedBooks, reactionDetails, reactionWeight, needsReaction,
-    recommendBooks, constellationGroups,
+    recommendBooks, constellationGroups, themeGroups,
 } from '../data/intellectual-map.js';
 import { bookKey, openBookLibrary } from '../data/book-library.js';
 import { bookThemeScores, rankedThemes } from '../data/book-themes.js';
@@ -116,7 +116,6 @@ function legend(books) {
 }
 
 function starChart(books, count = books.length) {
-    const groups = constellationGroups(books);
     return `<figure class="thinking-chart">
         <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite" data-info-scope>
             <div class="thinking-info-row"><span>Нажмите на звезду, чтобы увидеть книгу, или на название созвездия, чтобы открыть список книг.</span>
@@ -124,10 +123,25 @@ function starChart(books, count = books.length) {
             <p class="thinking-explanation" id="map-guide" hidden>В основе карты — ${bookCount(count)}. На карте видны темы с долей от 5%. Чем больше вклад книги в тему, тем крупнее её звезда. Одна книга может появиться в нескольких созвездиях.</p>
         </figcaption>
         <div class="thinking-sky" data-chart aria-label="Книги на карте в виде звёзд"></div>
+    </figure>`;
+}
+
+function calculationWindow(books, taste) {
+    const groups = themeGroups(books);
+    return `<button type="button" class="thinking-calculation-link" aria-haspopup="dialog" data-open-calculation>Как мы считали</button>
+    <dialog class="thinking-calculation" aria-labelledby="calculation-title">
+      <header><h2 id="calculation-title">Как мы считали</h2>
+        <button type="button" class="thinking-icon-btn" aria-label="Закрыть" data-close-calculation autofocus>${icon('x')}</button>
+      </header>
+      <div class="thinking-calculation-body">
+        ${personalReadingAxes(taste)}
+        ${groups.length ? `<section class="thinking-panel">
+        <h3>Вклад книг в темы</h3>
+        <p>Вес каждой реакции распределяется между темами книги. Мы складываем баллы по каждой теме и делим на сумму баллов всех тем. На карте видны созвездия с долей от 5%. Здесь можно раскрыть любую тему.</p>
         <div class="thinking-theme-list" aria-label="Созвездия и связанные книги">
             ${groups.map((group, index) => `<div class="thinking-theme-row" data-info-scope style="--star-color:${group.color}">
               <details data-constellation-group="${esc(group.name)}">
-                <summary><span class="thinking-dot"></span><strong>${group.name}</strong></summary>
+                <summary><span class="thinking-dot"></span><strong>${group.name}</strong><span>${formatThemeShare(group.share)}</span></summary>
                 <div hidden class="thinking-explanation" data-theme-info id="theme-info-${index}">
                     <p>На тему «${group.name}» приходится <strong>${formatThemeShare(group.share)}</strong> от общего веса всех тем. В этом созвездии — ${bookCount(group.books.length)}.</p>
                     <p>Самый большой вклад у книги «${esc(group.books[0].book.title)}». Рядом с каждой книгой указаны её баллы и доля в этом созвездии.</p>
@@ -135,14 +149,16 @@ function starChart(books, count = books.length) {
                 <ul>${group.books.map(entry => `<li>
                     <button type="button" data-constellation-book="${esc(entry.key)}" data-constellation-theme="${esc(group.name)}" aria-pressed="false">
                         <span>${esc(entry.book.title)}<small>${esc(entry.book.author)}${entry.visible ? '' : ' · дополнительная связь'}</small></span>
-                        <span data-map-value hidden><strong>${formatContribution(entry.contribution)}</strong><small>${formatThemeShare(entry.themeShare)} темы</small></span>
+                        <span><strong>${formatContribution(entry.contribution)}</strong><small>${formatThemeShare(entry.themeShare)} темы</small></span>
                     </button>
                 </li>`).join('')}</ul>
               </details>
               ${infoButton('theme-info-' + index, `Вклад книг в тему «${group.name}»`)}
             </div>`).join('')}
         </div>
-    </figure>`;
+        </section>` : ''}
+      </div>
+    </dialog>`;
 }
 
 function topHeading(title, description, extra = '') {
@@ -311,7 +327,7 @@ function clubMatches(taste, axesFor) {
             <button type="button" data-action="open-club" data-club-id="${esc(club.id)}">
                 <span><strong>${esc(club.name)}</strong><small hidden data-map-value>${period} профиль · ${ranked.count} из ${ranked.total} книг</small>
                     ${currentFit === null ? '' : `<small hidden data-map-value>Исторический профиль · ${Math.round(historicalFit)}%</small>`}</span>
-                <span class="thinking-club-percent"><span hidden data-map-value>${Math.round(fit)}% </span>${icon('arrow-up-right')}</span>
+                <span class="thinking-club-percent">${Math.round(fit)}% ${icon('arrow-up-right')}</span>
             </button>
         </li>`;
         }).join('')}</ul>
@@ -331,7 +347,7 @@ function results(draft, library, books) {
         <div class="thinking-result-grid">
             <div class="thinking-result-aside">
                 ${ready.length ? starChart(ready, scoredBooks(books, library.axesFor).length) : ''}
-                ${personalReadingAxes(taste)}
+                ${calculationWindow(ready, taste)}
                 ${clubMatches(taste, library.axesFor)}
             </div>
             <aside class="thinking-result-aside">
@@ -341,7 +357,7 @@ function results(draft, library, books) {
                 ${motivations.length ? `<section class="thinking-panel thinking-motivations" data-info-scope>
                     <div class="thinking-info-row"><h3>Зачем вы читаете</h3>${infoButton('motivation-info', 'Как сравниваются мотивы чтения')}</div>
                     <p class="thinking-explanation" id="motivation-info" hidden>Главный мотив принят за 100%. Остальные проценты показывают, насколько сильно выражен каждый мотив по сравнению с главным.</p>
-                    <ol>${motivations.map(([label, score]) => `<li><span>${label}</span><strong hidden data-map-value>${Math.round(100 * score / motivations[0][1])}%</strong></li>`).join('')}</ol>
+                    <ol>${motivations.map(([label, score]) => `<li><span>${label}</span><strong>${Math.round(100 * score / motivations[0][1])}%</strong></li>`).join('')}</ol>
                 </section>` : ''}
                 ${recommendations.length ? `<section class="thinking-panel thinking-recommendations"><h3>Что почитать дальше</h3>
                     <ol>${recommendations.map(book => `<li><span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
@@ -373,7 +389,7 @@ function results(draft, library, books) {
     </div>`;
 }
 
-function visitorPage(shelf) {
+function visitorPage(shelf, axesFor) {
     const { name, role, company } = shelf.person;
     return `<div class="thinking-flow thinking-result">
         <p class="thinking-brand">Авиарежим · Интеллектуальные биографии</p>
@@ -381,6 +397,7 @@ function visitorPage(shelf) {
             [role, company].filter(Boolean).map(esc).join(' · '),
             '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
         ${ratedBooks(shelf.books).length ? starChart(shelf.books) : ''}
+        ${calculationWindow(shelf.books, summarizeReadingAxes(shelf.books, axesFor, reactionWeight))}
         <section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
             <ol>${shelf.books.map(book => `<li>
                 <span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
@@ -581,9 +598,20 @@ export function initIntellectualMap(openClub) {
         shareUrl = '';
         shareVersion++;
         books = readQueue(draft, library);
-        root.innerHTML = publicShelf ? visitorPage(publicShelf) : mode === 'result' ? results(draft, library, books) :
+        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor) : mode === 'result' ? results(draft, library, books) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
+        const calculation = root.querySelector('.thinking-calculation');
+        if (calculation) {
+            root.querySelector('[data-open-calculation]').addEventListener('click', () => {
+                calculation.showModal();
+                calculation.querySelector('.thinking-calculation-body').scrollTop = 0;
+            });
+            calculation.querySelector('[data-close-calculation]').addEventListener('click', () => calculation.close());
+            calculation.addEventListener('click', event => {
+                if (event.target === calculation) calculation.close();
+            });
+        }
         const chart = root.querySelector('[data-chart]');
         if (chart) {
             const figure = chart.closest('.thinking-chart');
@@ -594,21 +622,27 @@ export function initIntellectualMap(openClub) {
                     detail.innerHTML = entry ? constellationBookDetail(entry, group, library.axesFor) : initialDetail;
                     detail.scrollTop = 0;
                     detail.classList.toggle('is-selected', Boolean(entry));
-                    figure.querySelectorAll('[data-constellation-book]').forEach(button =>
+                    calculation.querySelectorAll('[data-constellation-book]').forEach(button =>
                         button.setAttribute('aria-pressed', String(button.dataset.constellationBook === entry?.key)));
                     detail.querySelector('img')?.addEventListener('error', event => event.target.remove(), { once: true });
                 },
                 onTheme(theme) {
-                    const section = [...figure.querySelectorAll('[data-constellation-group]')].find(item => item.dataset.constellationGroup === theme);
+                    const section = [...calculation.querySelectorAll('[data-constellation-group]')].find(item => item.dataset.constellationGroup === theme);
                     if (!section) return;
+                    calculation.showModal();
                     section.open = true;
                     section.querySelector('summary')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
                     section.querySelector('summary')?.focus({ preventScroll: true });
                 },
             });
-            figure.addEventListener('click', event => {
+            calculation.addEventListener('click', event => {
                 const select = event.target.closest('[data-constellation-book]');
-                if (select) controls.select(select.dataset.constellationBook, select.dataset.constellationTheme);
+                if (!select) return;
+                calculation.close();
+                controls.select(select.dataset.constellationBook, select.dataset.constellationTheme);
+                detail.scrollIntoView({ block: 'nearest' });
+            });
+            figure.addEventListener('click', event => {
                 if (event.target.closest('[data-clear-constellation]')) controls.clear();
             });
         }

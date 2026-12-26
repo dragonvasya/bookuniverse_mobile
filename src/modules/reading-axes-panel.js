@@ -8,7 +8,7 @@ const axisValue = new Intl.NumberFormat('ru', { maximumFractionDigits: 1, signDi
 const position = value => 50 + Math.max(-5, Math.min(5, value)) * 10;
 const prefix = (count, total) => count + ' из ' + total;
 
-function axisRows(series, hasSpread = false, hideNumbers = false) {
+function axisRows(series, hasSpread = false) {
     return `<ol class="reading-axis-list">${READING_AXES.map(({ title, low, middle, high }, index) => {
         const values = series.map(({ profile }) => profile.axes?.[index] ?? null);
         const deviation = hasSpread ? series[0].profile.spread[index] : 0;
@@ -18,7 +18,7 @@ function axisRows(series, hasSpread = false, hideNumbers = false) {
         return `<li class="reading-axis">
             <div class="reading-axis-heading">
                 <strong>${title}</strong>
-                <span class="reading-axis-values"${hideNumbers ? ' hidden data-map-value' : ''}>${series.map(({ label, className }, j) =>
+                <span class="reading-axis-values">${series.map(({ label, className }, j) =>
                     `<span class="${className}" aria-label="${label} ${values[j] === null ? 'нет оценки' : axisValue.format(values[j])}">${values[j] === null ? '—' : axisValue.format(values[j])}</span>`).join('')}</span>
             </div>
             <div class="reading-axis-track" aria-hidden="true">
@@ -46,9 +46,9 @@ export function personalReadingAxes(profile) {
     return `<section class="thinking-panel reading-axes-panel" data-personal-reading-axes data-info-scope>
         <div class="thinking-info-row"><h3>Литературный вкус</h3>${infoButton('taste-info', 'Как читать шкалы вкуса')}</div>
         <p class="thinking-explanation" id="taste-info" hidden>В расчёте — ${prefix(profile.count, profile.total)} книг с реакциями. Точка показывает среднюю оценку, полоса — разброс. Чем шире разброс, тем разнообразнее ваш вкус.</p>
-        ${axisRows([{ label: 'Ваш результат', profile, className: 'is-current' }], hasSpread, true)}
-        ${hasSpread ? `<div class="reading-breadth" hidden data-map-value><strong>Широта вкуса</strong><span>${decimal.format(profile.breadth)} из 100</span></div>` :
-            '<p class="reading-axis-note" hidden data-map-value>Широта вкуса появится, когда в расчёте будет хотя бы две книги.</p>'}
+        ${axisRows([{ label: 'Ваш результат', profile, className: 'is-current' }], hasSpread)}
+        ${hasSpread ? `<div class="reading-breadth"><strong>Широта вкуса</strong><span>${decimal.format(profile.breadth)} из 100</span></div>` :
+            '<p class="reading-axis-note">Широта вкуса появится, когда в расчёте будет хотя бы две книги.</p>'}
     </section>`;
 }
 

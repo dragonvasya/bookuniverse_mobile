@@ -23,10 +23,12 @@ export function initMapInfo(root) {
         const button = event.target.closest('[data-map-info]');
         if (!button) return;
         const id = button.getAttribute('aria-controls');
-        const expanded = button.getAttribute('aria-expanded') !== 'true';
+        const fromChart = button.closest('[data-chart]');
+        const expanded = Boolean(fromChart) || button.getAttribute('aria-expanded') !== 'true';
         setMapInfo(root, id, expanded);
-        if (expanded && button.closest('[data-chart]')) {
+        if (fromChart) {
             const summary = root.querySelector('#' + id).closest('details').querySelector('summary');
+            summary.closest('dialog').showModal();
             summary.scrollIntoView({ block: 'center', behavior: 'smooth' });
             summary.focus({ preventScroll: true });
         }
