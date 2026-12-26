@@ -50,7 +50,8 @@ export function openBookLibrary(storage) {
     return {
         lookup(book) {
             const key = bookKey(book);
-            return reviewed.get(key) ?? fromStorage(key) ?? seed.get(key);
+            const stored = fromStorage(key);
+            return reviewed.get(key) ?? (stored && Object.keys(stored.tags).length ? stored : seed.get(key) ?? stored);
         },
         axesFor(book) {
             const key = bookKey(book);

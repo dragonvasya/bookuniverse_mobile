@@ -96,16 +96,24 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
         }
         context.stroke();
         context.restore();
-        for (const { key, x, y, size } of points) {
+        for (const { key, book, x, y, size } of points) {
             const selected = selectedKey && key === selectedKey;
-            const halo = size * (selected ? 5 : 3.8);
+            const light = book.planned ? '#68efff' : color;
+            const halo = size * (selected ? 5 : book.planned ? 4.6 : 3.8);
             const glow = context.createRadialGradient(x, y, 0, x, y, halo);
-            glow.addColorStop(0, selected ? '#fff2c9f0' : color + 'ee');
-            glow.addColorStop(.3, color + '7c');
-            glow.addColorStop(1, color + '00');
+            glow.addColorStop(0, selected ? '#fff2c9f0' : light + 'ee');
+            glow.addColorStop(.3, light + '7c');
+            glow.addColorStop(1, light + '00');
             context.fillStyle = glow;
             context.fillRect(x - halo, y - halo, halo * 2, halo * 2);
-            context.fillStyle = selected ? '#fff0ce' : color;
+            if (book.planned) {
+                context.strokeStyle = '#92faff';
+                context.lineWidth = 2.4;
+                context.beginPath();
+                context.arc(x, y, size * 1.72, 0, Math.PI * 2);
+                context.stroke();
+            }
+            context.fillStyle = selected ? '#fff0ce' : light;
             context.beginPath();
             context.moveTo(x, y - size * 1.55);
             context.quadraticCurveTo(x + size * .26, y - size * .26, x + size * 1.25, y);
@@ -162,7 +170,7 @@ export function drawConstellation(target, books, { onSelect, onTheme, columns = 
             star.style.left = `${100 * x / WIDTH}%`;
             star.style.top = `${100 * y / height}%`;
             star.style.setProperty('--star-color', color);
-            star.title = `${book.title} · ${name}`;
+            star.title = `${book.title} · ${name}${book.planned ? ' · Хочу прочитать' : ''}`;
             star.setAttribute('aria-label', star.title);
             star.addEventListener('click', event => {
                 if (!event.detail) return select(key, name);
@@ -192,7 +200,7 @@ export function drawConstellation(target, books, { onSelect, onTheme, columns = 
             label.setAttribute('aria-label', `Все книги темы «${name}»`);
             label.addEventListener('click', () => onTheme(name));
             caption.appendChild(label);
-            caption.insertAdjacentHTML('beforeend', infoButton('theme-info-' + index, `О созвездии «${name}»`));
+            caption.insertAdjacentHTML('beforeend', infoButton('theme-info-' + (groups[index].infoIndex ?? index), `О созвездии «${name}»`));
             target.appendChild(caption);
         }
     }

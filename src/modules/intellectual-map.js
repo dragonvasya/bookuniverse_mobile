@@ -15,6 +15,7 @@ import { estimateReadingAxes } from '../data/reading-axis-annotation.js';
 import { bookReadingAxes, personalReadingAxes } from './reading-axes-panel.js';
 import { drawConstellation, downloadBlob, downloadPoster } from './constellation.js';
 import { figureName } from '../data/constellation-patterns.js';
+import { plannedBooks } from '../data/map-forecast.js';
 import { infoButton, initMapInfo } from './map-info.js';
 import { getAccountId, getBookKey, getProfile, getSelectedClub, selectCatalogClub, setBookStatus } from './profile.js';
 import { syncMapBooks } from '../services/supabase.js';
@@ -116,8 +117,17 @@ function legend(books) {
         `<li style="--star-color:${color}"><span class="thinking-dot"></span>${name}</li>`).join('');
 }
 
-function starChart(books, count = books.length) {
+function starChart(books, count = books.length, plans = null) {
     return `<figure class="thinking-chart">
+        ${plans ? `<div class="thinking-forecast">
+            <div class="thinking-forecast-range">
+                <button type="button" data-step="0" aria-pressed="true">Было</button>
+                <input type="range" min="0" max="${plans.length || 1}" step="1" value="0" aria-label="Добавить книги из планов в прогноз" aria-valuetext="Текущая карта" ${disabled(!plans.length)}>
+                <button type="button" data-step="${plans.length}" aria-pressed="false" ${disabled(!plans.length)}>Стало</button>
+            </div>
+            <div class="thinking-forecast-key"><span aria-hidden="true">✦</span><output>${plans.length ? 'Передвиньте ползунок, чтобы добавить книги из «Хочу прочитать и обсудить».' : 'Для прогноза отметьте книги «Хочу прочитать и обсудить».'}</output></div>
+            <div data-missing-plans></div>
+        </div>` : ''}
         <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite" data-info-scope>
             <div class="thinking-info-row"><span>Нажмите на звезду, чтобы увидеть книгу, или на название созвездия, чтобы открыть список книг.</span>
                 ${infoButton('map-guide', 'Как читать карту')}</div>
@@ -128,17 +138,26 @@ function starChart(books, count = books.length) {
 }
 
 function calculationWindow(books, taste) {
-    const groups = themeGroups(books);
     return `<button type="button" class="thinking-calculation-link" aria-haspopup="dialog" data-open-calculation>Как мы считали</button>
     <dialog class="thinking-calculation" aria-labelledby="calculation-title">
       <header><h2 id="calculation-title">Как мы считали</h2>
         <button type="button" class="thinking-icon-btn" aria-label="Закрыть" data-close-calculation autofocus>${icon('x')}</button>
       </header>
       <div class="thinking-calculation-body">
+        ${calculationBody(books, taste)}
+      </div>
+    </dialog>`;
+}
+
+function calculationBody(books, taste) {
+    const groups = themeGroups(books);
+    const forecast = books.some(book => book.planned);
+    return `
+        ${forecast ? '<p class="thinking-forecast-note">Прогноз. Для книг из планов взят вес «Читал». Их настоящие реакции появятся после чтения.</p>' : ''}
         ${personalReadingAxes(taste)}
         ${groups.length ? `<section class="thinking-panel">
         <h3>Вклад книг в темы</h3>
-        <p>Вес каждой реакции распределяется между темами книги. Мы складываем баллы по каждой теме и делим на сумму баллов всех тем. На карте видны созвездия с долей от 5%. Здесь можно раскрыть любую тему.</p>
+        <p>Вес каждой реакции распределяется между темами книги. Мы складываем баллы по каждой теме и делим на сумму баллов всех тем. На карте видны созвездия с долей от 5%.${forecast ? ' Для книг из планов также показаны небольшие темы, если иначе у книги не было бы звезды.' : ''} Здесь можно раскрыть любую тему.</p>
         <div class="thinking-theme-list" aria-label="Созвездия и связанные книги">
             ${groups.map((group, index) => `<div class="thinking-theme-row" data-info-scope style="--star-color:${group.color}">
               <details data-constellation-group="${esc(group.name)}">
@@ -150,7 +169,7 @@ function calculationWindow(books, taste) {
                 </div>
                 <ul>${group.books.map(entry => `<li>
                     <button type="button" data-constellation-book="${esc(entry.key)}" data-constellation-theme="${esc(group.name)}" aria-pressed="false">
-                        <span>${esc(entry.book.title)}<small>${esc(entry.book.author)}${entry.visible ? '' : ' · дополнительная связь'}</small></span>
+                        <span>${esc(entry.book.title)}<small>${esc(entry.book.author)}${entry.book.planned ? ' · в планах' : ''}${entry.visible ? '' : ' · дополнительная связь'}</small></span>
                         <span><strong>${formatContribution(entry.contribution)}</strong><small>${formatThemeShare(entry.themeShare)} темы</small></span>
                     </button>
                 </li>`).join('')}</ul>
@@ -158,9 +177,7 @@ function calculationWindow(books, taste) {
               ${infoButton('theme-info-' + index, `Вклад книг в тему «${group.name}»`)}
             </div>`).join('')}
         </div>
-        </section>` : ''}
-      </div>
-    </dialog>`;
+        </section>` : ''}`;
 }
 
 function topHeading(title, description, extra = '') {
@@ -271,12 +288,12 @@ function constellationBookDetail(entry, group, axesFor) {
     const cover = (covers.find(item => item.coverUrl.startsWith('/')) ?? covers[0])?.coverUrl;
     return `<div class="thinking-star-heading">
         <div class="thinking-star-cover">${icon('book-open')}${cover ? `<img src="${esc(cover)}" alt="">` : ''}</div>
-        <div><strong>${esc(book.title)}</strong><span>${esc(book.author)}</span><span>${reaction.label} · <b style="color:${group.color}">${group.name}</b></span></div>
+        <div><strong>${esc(book.title)}</strong><span>${esc(book.author)}</span><span>${book.planned ? 'Хочу прочитать и обсудить' : reaction.label} · <b style="color:${group.color}">${group.name}</b></span></div>
         ${infoButton('star-info', 'Как эта книга влияет на созвездие')}
         <button type="button" class="thinking-icon-btn" data-clear-constellation aria-label="Снять выделение">${icon('x')}</button>
     </div>
     <div id="star-info" class="thinking-explanation" hidden>
-    <p>На тему «${group.name}» приходится ${formatThemeShare(entry.bookShare)} веса книги. С учётом реакции «${reaction.label}» (×${reaction.weight}) вклад книги в созвездие составляет <strong>${formatThemeShare(themeShare)}</strong>.</p>
+    <p>На тему «${group.name}» приходится ${formatThemeShare(entry.bookShare)} веса книги. ${book.planned ? 'В прогнозе с условным весом' : 'С учётом реакции'} «${reaction.label}» (×${reaction.weight}) вклад книги в созвездие составляет <strong>${formatThemeShare(themeShare)}</strong>.</p>
     <p>Вклад в баллах — <strong>${formatContribution(contribution)}</strong>. Ниже показаны доли тем в книге и баллы за каждую тему.</p>
     <ul class="thinking-book-theme-shares" aria-label="Доли тем и баллы книги">
         ${rankedThemes(tags).map(([name, share]) => `<li style="--star-color:${THEMES[name].color}"><span class="thinking-dot"></span>${name} <strong>${formatThemeShare(share)}</strong><small>${formatContribution(share * reaction.weight)}</small></li>`).join('')}
@@ -336,7 +353,7 @@ function clubMatches(taste, axesFor) {
     </section>`;
 }
 
-function results(draft, library, books) {
+function results(draft, library, books, plans) {
     const ready = ratedBooks(books);
     const pending = books.filter(needsReaction).length;
     const taste = summarizeReadingAxes(books, library.axesFor, reactionWeight);
@@ -348,7 +365,7 @@ function results(draft, library, books) {
             `<button type="button" class="thinking-quiet" data-action="edit-map">${pending ? 'Дополнить реакции' : 'Изменить книги'}</button>`)}
         <div class="thinking-result-grid">
             <div class="thinking-result-aside">
-                ${ready.length ? starChart(ready, scoredBooks(books, library.axesFor).length) : ''}
+                ${ready.length || plans.length ? starChart(ready, scoredBooks(books, library.axesFor).length, plans) : ''}
                 ${calculationWindow(ready, taste)}
                 ${clubMatches(taste, library.axesFor)}
             </div>
@@ -595,12 +612,15 @@ export function initIntellectualMap(openClub) {
         }
     });
 
+    let forecastKeys = '';
     function render({ focusTitle = false, top = false } = {}) {
         updateBackup();
         shareUrl = '';
         shareVersion++;
         books = readQueue(draft, library);
-        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor) : mode === 'result' ? results(draft, library, books) :
+        const plans = !publicShelf && mode === 'result' ? plannedBooks(books, getProfile().books, library) : [];
+        forecastKeys = JSON.stringify(plans.map(bookKey));
+        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor) : mode === 'result' ? results(draft, library, books, plans) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
         const calculation = root.querySelector('.thinking-calculation');
@@ -619,7 +639,7 @@ export function initIntellectualMap(openClub) {
             const figure = chart.closest('.thinking-chart');
             const detail = figure.querySelector('#thinking-star-detail');
             const initialDetail = detail.innerHTML;
-            const controls = drawConstellation(chart, publicShelf?.books ?? ratedBooks(books), {
+            const options = {
                 onSelect(entry, group) {
                     detail.innerHTML = entry ? constellationBookDetail(entry, group, library.axesFor) : initialDetail;
                     detail.scrollTop = 0;
@@ -636,7 +656,72 @@ export function initIntellectualMap(openClub) {
                     section.querySelector('summary')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
                     section.querySelector('summary')?.focus({ preventScroll: true });
                 },
-            });
+            };
+            const current = publicShelf?.books ?? ratedBooks(books);
+            let controls = drawConstellation(chart, current, options);
+            const slider = figure.querySelector('input[type="range"]');
+            if (slider && plans.length) {
+                const output = figure.querySelector('output');
+                const hint = output.textContent;
+                const missing = figure.querySelector('[data-missing-plans]');
+                const ends = figure.querySelectorAll('[data-step]');
+                function preview() {
+                    const count = Number(slider.value);
+                    const added = plans.slice(0, count);
+                    const projected = current.concat(added.filter(book => book.theme));
+                    const message = count ? `Из планов добавлено ${projected.length - current.length} из ${plans.length}. Голубое кольцо отмечает будущие звёзды.` : hint;
+                    output.textContent = message;
+                    slider.setAttribute('aria-valuetext', count ? message : 'Текущая карта');
+                    slider.style.setProperty('--progress', (100 * count / plans.length) + '%');
+                    ends.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.step) === count)));
+                    options.onSelect(null);
+                    if (count) detail.querySelector('#map-guide').textContent = 'Книги из планов учтены с весом «Читал». Изменения видны только на карте и в окне «Как мы считали». Ваша полка и реакции сохраняются без изменений.';
+                    controls = drawConstellation(chart, projected, options);
+                    calculation.querySelector('.thinking-calculation-body').innerHTML = calculationBody(projected,
+                        summarizeReadingAxes(books.concat(added), library.axesFor, reactionWeight));
+                    missing.innerHTML = added.map((book, i) => book.theme ? '' : `<label>${esc(book.title)}
+                        <select data-plan-theme="${i}"><option value="">${book.searching ? 'Определяем тему…' : 'Выберите тему для прогноза'}</option>
+                        ${Object.keys(THEMES).map(name => `<option>${name}</option>`).join('')}</select></label>`).join('');
+                }
+                async function includePlans() {
+                    preview();
+                    for (const book of plans.slice(0, Number(slider.value))) {
+                        if (!slider.isConnected || !Number(slider.value)) return;
+                        if (book.theme || book.attempted) continue;
+                        book.attempted = book.searching = true;
+                        preview();
+                        const controller = new AbortController();
+                        const timeout = setTimeout(() => controller.abort(), 6500);
+                        try {
+                            const synopsis = await findBookSynopsis(book, controller.signal);
+                            if (!slider.isConnected || book.theme) continue;
+                            const tags = suggestBookTags(synopsis);
+                            const theme = rankedThemes(bookThemeScores(tags))[0]?.[0];
+                            if (theme) {
+                                Object.assign(book, { theme, tags });
+                                library.save({ ...book, axes: estimateReadingAxes(synopsis) });
+                            }
+                        } catch {
+                            // A manual topic remains available when no synopsis is available.
+                        } finally {
+                            clearTimeout(timeout);
+                            book.searching = false;
+                            if (slider.isConnected && Number(slider.value)) preview();
+                        }
+                    }
+                }
+                slider.addEventListener('input', preview);
+                slider.addEventListener('change', includePlans);
+                ends.forEach(button => button.addEventListener('click', () => {
+                    slider.value = button.dataset.step;
+                    includePlans();
+                }));
+                missing.addEventListener('change', event => {
+                    if (!event.target.value) return;
+                    plans[Number(event.target.dataset.planTheme)].theme = event.target.value;
+                    preview();
+                });
+            }
             calculation.addEventListener('click', event => {
                 const select = event.target.closest('[data-constellation-book]');
                 if (!select) return;
@@ -1064,7 +1149,8 @@ export function initIntellectualMap(openClub) {
     });
     window.addEventListener('mapSyncRequested', () => requestSync());
     window.addEventListener('profileUpdated', () => {
-        if (mode === 'landing' && !publicShelf) render();
+        if (!publicShelf && (mode === 'landing' || (mode === 'result' &&
+            JSON.stringify(plannedBooks(draft.books, getProfile().books, library).map(bookKey)) !== forecastKeys))) render();
         else refreshQueue();
     });
     window.addEventListener('selectedClubUpdated', () => {

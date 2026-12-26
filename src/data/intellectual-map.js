@@ -191,7 +191,22 @@ export function themeGroups(books) {
 }
 
 export function constellationGroups(books) {
-    return themeGroups(books).filter(group => group.share + Number.EPSILON >= .05);
+    const groups = themeGroups(books);
+    const visible = groups.filter(group => group.share + Number.EPSILON >= .05);
+    const shown = new Set(visible.flatMap(group => group.books.filter(b => b.visible).map(b => b.key)));
+    // A book in the forecast must have at least one star, even in a minor theme.
+    for (const book of books) {
+        if (!book.planned || shown.has(bookKey(book))) continue;
+        const group = groups.find(group => group.name === book.theme);
+        const entry = group?.books.find(entry => entry.book === book);
+        if (!entry) continue;
+        entry.visible = true;
+        if (!visible.includes(group)) {
+            group.infoIndex = groups.indexOf(group);
+            visible.push(group);
+        }
+    }
+    return visible;
 }
 
 export function profileDescription(books) {

@@ -61,6 +61,20 @@
     box-shadow: 0 20px 50px #090b1559;
 }
 .thinking-chart { overflow: clip; }
+.thinking-forecast { padding: 8px 16px 12px; border-bottom: 1px solid var(--thinking-line); background: linear-gradient(110deg, #1d2037, #102738); }
+.thinking-forecast-range { display: flex; align-items: center; gap: 15px; }
+.thinking-content .thinking-forecast-range button { padding: 10px 0; border: 0; background: transparent; color: var(--thinking-muted); font-size: 14px; font-weight: 650; }
+.thinking-forecast-range button[aria-pressed=true] { color: var(--thinking-gold); }
+.thinking-forecast-range button:last-child[aria-pressed=true] { color: #92faff; }
+.thinking-forecast-range input { appearance: none; min-width: 0; flex: 1; margin: 0; height: 36px; cursor: pointer; background: linear-gradient(90deg, #f1d29e, #79efff var(--progress, 0%), #435066 var(--progress, 0%)) center / 100% 4px no-repeat; }
+.thinking-forecast-range input:disabled { opacity: .45; cursor: default; }
+.thinking-forecast-range input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #f2ffff; border: 3px solid #8cdde9; box-shadow: 0 0 12px #66eaffaa; }
+.thinking-forecast-range input::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: #f2ffff; border: 3px solid #8cdde9; box-shadow: 0 0 12px #66eaffaa; }
+.thinking-forecast-key { display: flex; align-items: center; gap: 9px; color: #c0d9e7; font-size: 12px; line-height: 1.4; }
+.thinking-forecast-key span { flex: none; width: 16px; line-height: 14px; text-align: center; border: 1px solid; border-radius: 50%; color: #92faff; box-shadow: 0 0 10px #68efff69; }
+.thinking-forecast label { display: grid; gap: 4px; font-size: 13px; margin-top: 10px; }
+.thinking-forecast select { color: var(--thinking-text); background: var(--thinking-panel); border: 1px solid var(--thinking-line); padding: 7px; border-radius: 6px; width: 100%; }
+.thinking-forecast-note { font-size: 13px; color: #92faff; padding: 5px 7px 12px; }
 .thinking-sky { position: relative; aspect-ratio: 1000/680; }
 .thinking-sky canvas { display: block; width: 100%; height: 100%; }
 .thinking-preview figcaption {
