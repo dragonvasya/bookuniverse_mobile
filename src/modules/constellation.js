@@ -99,7 +99,7 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
         for (const { key, book, x, y, size } of points) {
             const selected = selectedKey && key === selectedKey;
             const light = book.planned ? '#68efff' : color;
-            const halo = size * (selected ? 5 : book.planned ? 4.6 : 3.8);
+            const halo = Math.max(book.planned ? 27 : 0, size * (selected ? 5 : book.planned ? 4.6 : 3.8));
             const glow = context.createRadialGradient(x, y, 0, x, y, halo);
             glow.addColorStop(0, selected ? '#fff2c9f0' : light + 'ee');
             glow.addColorStop(.3, light + '7c');
@@ -110,7 +110,7 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
                 context.strokeStyle = '#92faff';
                 context.lineWidth = 2.4;
                 context.beginPath();
-                context.arc(x, y, size * 1.72, 0, Math.PI * 2);
+                context.arc(x, y, Math.max(10, size * 1.72), 0, Math.PI * 2);
                 context.stroke();
             }
             context.fillStyle = selected ? '#fff0ce' : light;
