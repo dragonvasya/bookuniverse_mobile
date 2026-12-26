@@ -5,6 +5,7 @@
  */
 
 import { getDB } from '@db';
+import { normalizeShelfTitle as normalizeTitle } from '../data/reading-rankings.js';
 import {
     getCurrentUser,
     fetchCloudShelf,
@@ -26,14 +27,6 @@ let currentCloudUser = null;
 let isCloudSyncing = false;
 
 // ── Helpers ──────────────────────────────────────────────────────────
-
-function normalizeTitle(title) {
-    if (!title) return '';
-    return title.trim().toLowerCase()
-        .replace(/ё/g, 'е')
-        .replace(/["""''«»\u2018\u2019\u201c\u201d\u00ab\u00bb]/g, '')
-        .replace(/\s+/g, ' ').trim();
-}
 
 export function getBookKey(book) {
     if (!book) return '';

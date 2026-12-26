@@ -1,12 +1,17 @@
-export function normalizeTitle(title) {
+export function normalizeShelfTitle(title) {
     if (!title) return '';
-    let norm = title.trim().toLowerCase()
+    const norm = title.trim().toLowerCase()
         .replace(/ё/g, 'е')
         .replace(/["""''«»\u2018\u2019\u201c\u201d\u00ab\u00bb]/g, '')
-        .replace(/\s+\./g, '.')
         .replace(/\s+/g, ' ').trim();
+    if (norm === 'агрессия, или так называемое зло') return 'агрессия. так называемое зло';
+    return norm;
+}
+
+export function normalizeTitle(title) {
+    const norm = normalizeShelfTitle(title).replace(/\s+\./g, '.');
     if (norm === 'скажи жизни да' || norm === 'скажи жизни да!' || norm === 'сказать жизни да' || norm === 'сказать жизни да!') {
-        norm = 'сказать жизни да!';
+        return 'сказать жизни да!';
     }
     return norm;
 }

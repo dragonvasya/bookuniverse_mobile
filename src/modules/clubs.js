@@ -180,6 +180,12 @@ function buildClubMeetings(books, allowRegistration) {
         }
         const info = document.createElement('div');
         info.className = 'm-mini-event-info';
+        if (book.eventSeries) {
+            const series = document.createElement('div');
+            series.className = 'm-mini-event-location';
+            series.textContent = book.eventSeries;
+            info.appendChild(series);
+        }
         const title = document.createElement('div');
         title.className = 'm-mini-event-title';
         title.textContent = cinema ? formatCinemaTitle(book) : book.title;

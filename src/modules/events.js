@@ -74,14 +74,14 @@ function formatMonthShort(dateStr) {
 
 export function makeGoogleCalendarUrl(book, club, city) {
     const cinema = isCinemaEvent(book);
-    const eventTitle = cinema ? `Кинопоказ: ${formatCinemaTitle(book)}` : `Книжный клуб: ${book.title}`;
+    const eventTitle = cinema ? `Кинопоказ: ${formatCinemaTitle(book)}` : `${book.eventSeries || 'Книжный клуб'}: ${book.title}`;
     const title = encodeURIComponent(`${eventTitle} (${club.name})`);
     const loc = encodeURIComponent(book.location || (city?.name === 'Онлайн' ? 'Онлайн' : city?.name || ''));
     const description = cinema
         ? `Кинопоказ «${formatCinemaTitle(book)}»\n${book.director ? `Режиссёр: ${book.director}\n` : ''}`
         : `Обсуждение книги "${book.title}"\nАвтор: ${book.author}\n`;
     const details = encodeURIComponent(
-        description + `Клуб: ${club.name}\n\n` +
+        description + (book.host ? `Ведёт ${book.host}\n` : '') + `Клуб: ${club.name}\n\n` +
         (book.registerUrl ? `Регистрация: ${book.registerUrl}` : '')
     );
     let datesParam = '';
@@ -188,6 +188,13 @@ function buildCard(book, club, city, isTrending) {
 
     const meta = document.createElement('div');
     meta.className = 'm-ev-meta';
+
+    if (book.eventSeries || book.host) {
+        const program = document.createElement('div');
+        program.className = 'm-ev-program';
+        program.textContent = [book.eventSeries, book.host && `Ведёт ${book.host}`].filter(Boolean).join(' · ');
+        info.appendChild(program);
+    }
 
     const locationText = book.location || (club?.isCentral ? 'Онлайн' : city?.name || null);
     if (locationText) {

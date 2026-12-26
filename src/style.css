@@ -878,6 +878,7 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.m-ev-program { font-size: 11px; color: var(--text2); line-height: 1.35; }
 .m-ev-meta {
   display: flex;
   align-items: center;

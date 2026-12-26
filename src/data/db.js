@@ -2943,6 +2943,25 @@ const SEED = {
             location: 'Пространство SENO, Гороховая, 47Б',
             registerUrl: 'https://vsmysle.spb.ru/afisha/knizhnyy-klub-vsmysle-gofman-shchelkunchik-i-myshinyy-korol/',
         },
+        {
+            id: 'b_vsmysle_andrea_2027_01_12', title: 'Храни её', author: 'Жан-Батист Андреа',
+            clubId: 'cl9', color: '#55aaff', year: 2027,
+            coverUrl: '/cover-andrea-khrani-eye.jpg',
+            meetingDate: '2027-01-12', meetingTime: '19:00', meetingUtcOffset: '+03:00',
+            location: 'Гороховая, 47Б, SENO, двор G47', host: 'Олег Плаксин',
+            registerUrl: 'https://vsmysle.spb.ru/afisha/knizhnyy-klub-vsmysle-zhan-batist-andrea-khrani-eye/',
+            price: '1 500 ₽ заранее',
+        },
+        {
+            id: 'b_vsmysle_lorenz_2027_01_25', title: 'Агрессия, или Так называемое зло', author: 'Конрад Лоренц',
+            clubId: 'cl9', color: '#00364e', year: 2027, genreRibbon: NONFICTION_GENRE,
+            coverUrl: '/cover-lorenz-aggression.jpg',
+            meetingDate: '2027-01-25', meetingTime: '19:00', meetingUtcOffset: '+03:00',
+            location: 'Гороховая, 47Б, SENO, двор G47', host: 'Олег Плаксин',
+            eventSeries: 'Книга со Смыслом',
+            registerUrl: 'https://vsmysle.spb.ru/afisha/kniga-so-smyslom-konrad-lorents-agressiya-ili-tak-nazyvaemoe-zlo-vedushchiy-oleg-plaksin/',
+            price: '1 500 ₽ заранее',
+        },
 
         {
             id: 'b901', title: 'Йеллоуфейс', author: 'Ребекка Куанг',
@@ -3539,6 +3558,7 @@ function applyMigrations(db) {
             if (seedBook.location) existing.location = seedBook.location;
             if (seedBook.venueId) existing.venueId = seedBook.venueId;
             if (seedBook.host) existing.host = seedBook.host;
+            if (seedBook.eventSeries) existing.eventSeries = seedBook.eventSeries;
             if (seedBook.selectedDate) existing.selectedDate = seedBook.selectedDate;
             if (seedBook.genreRibbon !== undefined) existing.genreRibbon = seedBook.genreRibbon;
             if (seedBook.eventOnly !== undefined) existing.eventOnly = seedBook.eventOnly;
