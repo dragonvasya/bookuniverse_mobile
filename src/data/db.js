@@ -236,6 +236,14 @@ const SEED = {
             location: 'Технопарк «Сколково», Большой бульвар, 42, стр. 1 (Капсула №2)',
             registerUrl: 'https://bookclubsk1410.events.sk.ru/',
         },
+        {
+            id: 'b_mezhdu_strok_desai_2027_01_20', title: 'Одиночество Сони и Санни', author: 'Киран Десаи',
+            clubId: 'cl10', color: '#33ddaa', year: 2027,
+            coverUrl: '/cover-desai-sonia-and-sunny.jpg',
+            meetingDate: '2027-01-20', meetingTime: '18:30', meetingUtcOffset: '+03:00', meetingDurationMinutes: 90,
+            location: 'Капсула 2, Технопарк «Сколково», Большой бульвар, 42, стр. 1',
+            registerUrl: 'https://bookclubsk1027.events.sk.ru/',
+        },
 {
             id: 'b_career_1', title: 'Письма незнакомке', author: 'Андре Моруа',
             clubId: 'cl13', color: '#aa4466', year: 2026,
@@ -1258,6 +1266,14 @@ const SEED = {
             coverUrl: 'https://www.troykaonline.com/files/product/large/RU1498153_539908.jpg',
             meetingDate: '2026-12-24', meetingTime: '19:00',
             location: 'SOK Рыбаков Тауэр, конференц-зал',
+            registerUrl: 'https://my.sok.works/uu/#/booking/coworking-events',
+        },
+        {
+            id: 'b_sok_moscow_repin_2027_01_28', title: 'Далекое близкое', author: 'Илья Репин',
+            clubId: 'cl1', color: '#bb44ff', year: 2027, genreRibbon: NONFICTION_GENRE,
+            coverUrl: '/cover-repin-dalekoe-blizkoe.jpg',
+            meetingDate: '2027-01-28', meetingTime: '19:00', meetingUtcOffset: '+03:00',
+            location: 'SOK Рыбаков Тауэр, 103 переговорная',
             registerUrl: 'https://my.sok.works/uu/#/booking/coworking-events',
         },
         {
@@ -3550,6 +3566,7 @@ function applyMigrations(db) {
             if (seedBook.meetingDate) existing.meetingDate = seedBook.meetingDate;
             if (seedBook.meetingTime) existing.meetingTime = seedBook.meetingTime;
             if (seedBook.meetingUtcOffset) existing.meetingUtcOffset = seedBook.meetingUtcOffset;
+            if (seedBook.meetingDurationMinutes) existing.meetingDurationMinutes = seedBook.meetingDurationMinutes;
             if (seedBook.eventType) existing.eventType = seedBook.eventType;
             if (seedBook.sharedReading) existing.sharedReading = { ...seedBook.sharedReading };
             if (seedBook.filmYear) existing.filmYear = seedBook.filmYear;

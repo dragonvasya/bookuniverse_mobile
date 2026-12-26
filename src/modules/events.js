@@ -94,7 +94,7 @@ export function makeGoogleCalendarUrl(book, club, city) {
                 const start = book.meetingUtcOffset
                     ? new Date(`${book.meetingDate.slice(0, 10)}T${hour.padStart(2, '0')}:${minute}:00${book.meetingUtcOffset}`)
                     : new Date(d.setHours(Number(hour), Number(minute), 0, 0));
-                const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+                const end = new Date(start.getTime() + (book.meetingDurationMinutes ?? 120) * 60 * 1000);
                 const fmt = (dt) => dt.toISOString().replace(/[-:]/g,'').split('.')[0] + 'Z';
                 datesParam = `${fmt(start)}/${fmt(end)}`;
             }
