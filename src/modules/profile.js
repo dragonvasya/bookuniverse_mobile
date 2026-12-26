@@ -7,10 +7,11 @@
 import { getDB } from '@db';
 import { normalizeShelfTitle as normalizeTitle } from '../data/reading-rankings.js';
 import {
-    fetchCloudShelf, fetchCloudProfile, pushShelfChanges, updateCloudProfile,
+    fetchCloudShelf, fetchCloudProfile, pushShelfChanges, updateCloudProfile, saveCloudClub,
     signOut as supabaseSignOut, onAuthStateChange
 } from '../services/supabase.js';
 import { planShelfChanges, queueBook, reconcileShelf } from '../services/shelf-sync.js';
+import { CLUB_WAIT_MS, canChangeClub, chooseClub, clubFromCloud, clubTime, shouldSendClub } from '../services/club-membership.js';
 import { openAuthModal } from './authModal.js';
 
 const STORAGE_KEY = 'bookuniverse_local_profile_v1';
@@ -171,14 +172,17 @@ async function syncAccount(user, version) {
         books = await fetchCloudShelf(userId);
     }
     if (version !== sessionVersion) return;
-    const localClub = getSelectedClub();
-    const cloudClub = cloudProfile?.my_club_id
-        ? parseCloudClubId(cloudProfile.my_club_id, Date.parse(cloudProfile.my_club_saved_at) || 0)
-        : user.user_metadata?.my_club;
     const updates = { ...sent.pendingUser };
-    if (localClub && (!cloudClub || localClub.savedAt > cloudClub.savedAt)) updates.club = localClub;
-    if (Object.keys(updates).length) await updateCloudProfile(userId, updates);
+    if (!cloudProfile || Object.keys(updates).length) await updateCloudProfile(userId, updates);
     if (version !== sessionVersion) return;
+    const localClub = getSelectedClub();
+    let cloudClub = clubFromCloud(cloudProfile?.my_club_id, cloudProfile?.my_club_saved_at);
+    if (shouldSendClub(localClub, cloudClub)) {
+        const saved = await saveCloudClub(userId, localClub.clubId, cloudClub?.clubId);
+        if (version !== sessionVersion) return;
+        cloudClub = clubFromCloud(saved?.my_club_id, saved?.my_club_saved_at);
+        if (!cloudClub) throw new Error('Не удалось подтвердить выбор клуба');
+    }
 
     const current = getProfile();
     Object.assign(current, reconcileShelf(current, sent, books));
@@ -192,9 +196,15 @@ async function syncAccount(user, version) {
         if (value != null && !(field in sent.pendingUser) && !(field in current.pendingUser)) current.user[field] = value;
     }
     const latest = getSelectedClub();
-    if (cloudClub && (!latest || cloudClub.savedAt > latest.savedAt)) {
-        localStorage.setItem(scopedKey(CLUB_KEY), JSON.stringify(cloudClub));
-        window.dispatchEvent(new Event('selectedClubUpdated'));
+    if (cloudClub && latest?.clubId === localClub?.clubId && latest?.savedAt === localClub?.savedAt) {
+        const changed = cloudClub.clubId !== latest?.clubId;
+        if (changed || cloudClub.savedAt !== latest.savedAt || 'replaces' in latest) {
+            const confirmed = changed ? cloudClub : { ...latest, ...cloudClub };
+            delete confirmed.replaces;
+            localStorage.setItem(scopedKey(CLUB_KEY), JSON.stringify(confirmed));
+            if (changed && latest && 'replaces' in latest) showToast('Сохранён клуб из аккаунта. Проверьте выбор в профиле.', 'ph-info');
+            window.dispatchEvent(new Event('selectedClubUpdated'));
+        }
     }
     if (JSON.stringify(current) !== JSON.stringify(getProfile())) saveProfile(current);
     lastSync = Date.now();
@@ -380,27 +390,8 @@ const AVAILABLE_AVATARS = ['📚', '☕', '🦉', '🪐', '📖', '✨', '🦊',
 let activeProfileTab = 'read'; // 'read' | 'want' | 'clubs'
 // ── Club Selector ────────────────────────────────────────────────────────────
 
-const CLUB_COOLDOWN_DAYS = 7;
-
-function parseCloudClubId(rawClubId, savedAt) {
-    if (!rawClubId) return null;
-    if (String(rawClubId).startsWith('custom::')) {
-        const parts = String(rawClubId).split('::');
-        return {
-            clubId: rawClubId,
-            isCustom: true,
-            customName: parts[1] || 'Мой клуб',
-            customContact: parts[2] || '',
-            status: parts[3] || 'pending',
-            savedAt: savedAt || Date.now()
-        };
-    }
-    return {
-        clubId: rawClubId,
-        isCustom: false,
-        savedAt: savedAt || Date.now()
-    };
-}
+let clubTimer;
+let clubDialog;
 
 export function getSelectedClub() {
     try {
@@ -408,7 +399,7 @@ export function getSelectedClub() {
         if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && parsed.clubId && String(parsed.clubId).startsWith('custom::') && !parsed.isCustom) {
-                return parseCloudClubId(parsed.clubId, parsed.savedAt);
+                return clubFromCloud(parsed.clubId, parsed.savedAt);
             }
             if (parsed && (parsed.clubId || parsed.customName)) {
                 return parsed;
@@ -421,7 +412,7 @@ export function getSelectedClub() {
         const metaClub = currentCloudUser?.user_metadata?.my_club;
         if (metaClub && (metaClub.clubId || metaClub.customName)) {
             const normalized = metaClub.clubId && String(metaClub.clubId).startsWith('custom::') && !metaClub.isCustom
-                ? parseCloudClubId(metaClub.clubId, metaClub.savedAt)
+                ? clubFromCloud(metaClub.clubId, metaClub.savedAt)
                 : metaClub;
             if (normalized) {
                 localStorage.setItem(scopedKey(CLUB_KEY), JSON.stringify(normalized));
@@ -433,22 +424,19 @@ export function getSelectedClub() {
     return null;
 }
 
-function saveSelectedClubData(payload) {
-    const data = typeof payload === 'string'
-        ? { clubId: payload, isCustom: false, savedAt: Date.now() }
-        : { ...payload, savedAt: Date.now() };
+function saveClubChoice(payload, replacing) {
+    const data = chooseClub(getSelectedClub(), payload, replacing);
+    if (!data) return false;
+    if (!currentCloudUser) delete data.replaces;
     try {
         localStorage.setItem(scopedKey(CLUB_KEY), JSON.stringify(data));
-    } catch (_) {}
+    } catch {
+        showToast('Не удалось сохранить клуб на устройстве', 'ph-warning');
+        return false;
+    }
     window.dispatchEvent(new Event('selectedClubUpdated'));
-    return data;
-}
-
-function canChangeClub(savedClub) {
-    if (!savedClub || !savedClub.savedAt) return true;
-    const diffMs = Date.now() - savedClub.savedAt;
-    const diffDays = diffMs / (1000 * 60 * 60 * 24);
-    return diffDays >= CLUB_COOLDOWN_DAYS;
+    scheduleSync();
+    return true;
 }
 
 function isOnlineCityObj(city) {
@@ -462,16 +450,19 @@ function getOnlineCityIds(db) {
         .map(c => c.id);
 }
 
-export function selectCatalogClub(clubId, db = getDB()) {
+// The map can select a first club. Replacements require opening the profile dialog.
+export function selectCatalogClub(clubId) {
     const current = getSelectedClub();
-    if (clubId === current?.clubId) return true;
+    if (current) return current.clubId === clubId;
+    return saveCatalogClub(clubId, getDB(), null);
+}
+
+function saveCatalogClub(clubId, db, replacing) {
     const club = db.clubs.find(item => item.id === clubId);
-    if (!club || !canChangeClub(current)) return false;
+    if (!club) return false;
     const isOnline = club.isOnline || club.online || club.cityId === 'online' || getOnlineCityIds(db).includes(club.cityId);
     const cityName = isOnline ? 'Онлайн' : db.cities.find(city => city.id === club.cityId)?.name ?? '';
-    saveSelectedClubData({ clubId, clubName: club.name, clubColor: club.color, cityName, isCustom: false });
-    scheduleSync();
-    return true;
+    return saveClubChoice({ clubId, clubName: club.name, clubColor: club.color, cityName, isCustom: false }, replacing);
 }
 
 function buildClubHeroBadgeHtml(db) {
@@ -479,10 +470,6 @@ function buildClubHeroBadgeHtml(db) {
     if (!myClub || (!myClub.clubId && !myClub.customName)) {
         return '';
     }
-
-    const changeDate = new Date((myClub.savedAt || Date.now()) + CLUB_COOLDOWN_DAYS * 24 * 60 * 60 * 1000);
-    const changeDateStr = changeDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-    const cooldownLocked = !canChangeClub(myClub);
 
     if (myClub.isCustom || String(myClub.clubId || '').startsWith('custom::')) {
         const customName = myClub.customName || String(myClub.clubId).split('::')[1] || 'Мой клуб';
@@ -495,13 +482,11 @@ function buildClubHeroBadgeHtml(db) {
                 <span class="m-profile-club-chip-name">${escapeHtml(customName)}</span>
                 <span class="m-profile-club-status-pill">${statusLabel}</span>
             </div>
-            ${cooldownLocked ? `<div class="m-profile-club-cooldown-hint">Сменить клуб можно ${changeDateStr}</div>` : ''}
         </div>`;
     }
 
     const club = (db.clubs || []).find(c => c.id === myClub.clubId);
-    const clubName = club?.name || myClub.clubName;
-    if (!clubName) return '';
+    const clubName = club?.name || myClub.clubName || 'Мой книжный клуб';
 
     const clubColor = club?.color || myClub.clubColor || '#a78bfa';
     const onlineCityIds = getOnlineCityIds(db);
@@ -519,18 +504,10 @@ function buildClubHeroBadgeHtml(db) {
             <span class="m-profile-club-chip-name">${escapeHtml(clubName)}</span>
             ${cityName ? `<span class="m-profile-club-chip-city">· ${escapeHtml(cityName)}</span>` : ''}
         </div>
-        ${cooldownLocked ? `<div class="m-profile-club-cooldown-hint">Сменить клуб можно ${changeDateStr}</div>` : ''}
     </div>`;
 }
 
 function buildClubSelectorHtml(db) {
-    const myClub = getSelectedClub();
-    const badgeHtml = buildClubHeroBadgeHtml(db);
-    if (myClub && badgeHtml && !canChangeClub(myClub)) {
-        // Filters disappear completely once saved and badge is active
-        return '';
-    }
-
     const ONLINE_ID = '__online__';
     const onlineCityIds = getOnlineCityIds(db);
 
@@ -564,11 +541,11 @@ function buildClubSelectorHtml(db) {
         <!-- Режим 1: Выбор из списка -->
         <div id="m-club-list-mode">
             <div class="m-profile-club-selects">
-                <select class="m-profile-club-select" id="m-club-city-select">
+                <select class="m-profile-club-select" id="m-club-city-select" aria-label="Город">
                     <option value="">— выберите город —</option>
                     ${cityOptions}
                 </select>
-                <select class="m-profile-club-select" id="m-club-club-select" disabled>
+                <select class="m-profile-club-select" id="m-club-club-select" aria-label="Книжный клуб" disabled>
                     <option value="">— сначала выберите город —</option>
                 </select>
             </div>
@@ -595,7 +572,35 @@ function buildClubSelectorHtml(db) {
     </div>`;
 }
 
-function attachClubSelectorListeners(container, db) {
+function openClubDialog(db) {
+    const current = getSelectedClub();
+    if (!current || !canChangeClub(current) || clubDialog?.open) return;
+    const dialog = document.createElement('dialog');
+    clubDialog = dialog;
+    dialog.className = 'm-club-dialog';
+    dialog.setAttribute('aria-labelledby', 'club-dialog-title');
+    dialog.innerHTML = `
+        <h2 id="club-dialog-title">Сменить клуб</h2>
+        <p>После сохранения снова сменить клуб можно будет через 14 дней.</p>
+        ${buildClubSelectorHtml(db)}
+        <button type="button" class="m-club-quiet" id="cancel-club-change">Отмена</button>`;
+    dialog.addEventListener('close', () => {
+        dialog.remove();
+        if (clubDialog === dialog) clubDialog = null;
+    });
+    dialog.querySelector('#cancel-club-change').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+        if (event.target !== dialog) return;
+        const box = dialog.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right ||
+            event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    });
+    attachClubSelectorListeners(dialog, db, current.clubId ?? null);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+}
+
+function attachClubSelectorListeners(container, db, replacing = null) {
     const ONLINE_ID = '__online__';
     const onlineCityIds = getOnlineCityIds(db);
 
@@ -622,8 +627,9 @@ function attachClubSelectorListeners(container, db) {
 
     if (customNameInput && customSaveBtn) {
         const updateCustomBtnState = () => {
-            const hasVal = Boolean(customNameInput.value.trim() || (customContactInput && customContactInput.value.trim()));
-            customSaveBtn.disabled = !hasVal;
+            const contact = customContactInput?.value.trim() || '';
+            const name = customNameInput.value.trim() || contact;
+            customSaveBtn.disabled = !name || `custom::${name}::${contact}::pending` === replacing;
         };
         customNameInput.addEventListener('input', updateCustomBtnState);
         customNameInput.addEventListener('change', updateCustomBtnState);
@@ -638,14 +644,14 @@ function attachClubSelectorListeners(container, db) {
             const customContact = (customContactInput?.value || '').trim();
             const serializedId = `custom::${customName}::${customContact}::pending`;
 
-            saveSelectedClubData({
+            if (!saveClubChoice({
                 clubId: serializedId,
                 isCustom: true,
                 customName,
                 customContact,
                 status: 'pending'
-            });
-            scheduleSync();
+            }, replacing)) return;
+            clubDialog?.close();
             showToast('Клуб отправлен на проверку!', 'ph-clock-countdown');
             renderProfile();
         });
@@ -671,7 +677,7 @@ function attachClubSelectorListeners(container, db) {
             clubs = (db.clubs || []).filter(c => c.cityId === cityId);
         }
         clubSelect.innerHTML = '<option value="">— выберите клуб —</option>' +
-            clubs.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+            clubs.filter(c => c.id !== replacing).map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
         clubSelect.disabled = false;
         saveBtn.disabled = true;
     });
@@ -681,7 +687,8 @@ function attachClubSelectorListeners(container, db) {
     });
 
     saveBtn.addEventListener('click', () => {
-        if (!clubSelect.value || !selectCatalogClub(clubSelect.value, db)) return;
+        if (!clubSelect.value || !saveCatalogClub(clubSelect.value, db, replacing)) return;
+        clubDialog?.close();
         showToast('Клуб сохранён!', 'ph-users-three');
         renderProfile();
     });
@@ -703,7 +710,8 @@ export function renderProfile() {
     const clubMatches = calculateClubMatches(db);
 
     const clubHeroBadgeHtml = buildClubHeroBadgeHtml(db);
-    const clubSelectorHtml = buildClubSelectorHtml(db);
+    const membership = getSelectedClub();
+    const clubSelectorHtml = !membership && (!currentCloudUser || lastSync) ? buildClubSelectorHtml(db) : '';
 
     const totalRead = readBooks.length;
     const totalWant = wantBooks.length;
@@ -876,6 +884,26 @@ export function renderProfile() {
     }
 
     container.innerHTML = heroHtml + syncCardHtml + tabContentHtml;
+    clearTimeout(clubTimer);
+    if (membership) {
+        const showChange = () => {
+            const current = getSelectedClub();
+            if (!current || current.clubId !== membership.clubId) return;
+            if (!canChangeClub(current)) {
+                const remaining = clubTime(current.savedAt) + CLUB_WAIT_MS - Date.now();
+                clubTimer = setTimeout(showChange, Math.min(remaining, 2147483647));
+                return;
+            }
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'm-club-quiet';
+            button.setAttribute('aria-haspopup', 'dialog');
+            button.textContent = 'Сменить клуб';
+            button.addEventListener('click', () => openClubDialog(db));
+            container.appendChild(button);
+        };
+        showChange();
+    }
 
     // Attach listeners
     // Tab switching
@@ -1018,6 +1046,7 @@ export function initProfile() {
         currentCloudUser = user;
         if (changed) {
             sessionVersion++;
+            clubDialog?.close();
             clearTimeout(syncTimer);
             runningSync = null;
             lastSync = 0;
@@ -1030,6 +1059,13 @@ export function initProfile() {
         if (user && (changed || event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) scheduleSync(0);
     });
 
+    window.addEventListener('storage', event => {
+        if (event.key !== scopedKey(CLUB_KEY)) return;
+        clubDialog?.close();
+        window.dispatchEvent(new Event('selectedClubUpdated'));
+        renderProfile();
+        scheduleSync(0);
+    });
     window.addEventListener('online', () => scheduleSync(0));
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') scheduleSync(0);

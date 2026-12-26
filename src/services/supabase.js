@@ -285,12 +285,18 @@ export async function updateCloudProfile(userId, changes) {
     if (changes.name !== undefined) payload.username = changes.name;
     if (changes.avatar !== undefined) payload.avatar = changes.avatar;
     if (changes.bio !== undefined) payload.bio = changes.bio;
-    if (changes.club) {
-        payload.my_club_id = changes.club.clubId;
-        payload.my_club_saved_at = new Date(changes.club.savedAt).toISOString();
-    }
     const { error } = await cloud(userId).from('profiles').upsert(payload, { onConflict: 'id' });
     if (error) throw error;
+}
+
+export async function saveCloudClub(userId, clubId, previous) {
+    const sb = cloud(userId);
+    // Compare the previous membership so a stale device cannot replace a newer choice.
+    const update = sb.from('profiles').update({ my_club_id: clubId }).eq('id', userId);
+    const guarded = previous ? update.eq('my_club_id', previous) : update.is('my_club_id', null);
+    const { data, error } = await guarded.select('my_club_id,my_club_saved_at').maybeSingle();
+    if (error) throw error;
+    return data ?? await fetchCloudProfile(userId);
 }
 
 initSupabase();

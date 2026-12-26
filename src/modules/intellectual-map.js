@@ -80,7 +80,7 @@ function clubStep() {
     const options = clubs.filter(club => !club.tickerOnly && withBooks.has(club.id))
         .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
     return `<div class="thinking-flow">
-        ${topHeading('У вас есть книжный клуб?', 'Откройте список клуба, отметьте прочитанное и поставьте реакции на книги.')}
+        ${topHeading(current || hasCustomClub ? 'Мой книжный клуб' : 'У вас есть книжный клуб?', 'Откройте список клуба, отметьте прочитанное и поставьте реакции на книги.')}
         <section class="thinking-panel thinking-club-step">
             ${current ? `<h3>${esc(current.name)}</h3>
                 <button type="button" class="thinking-primary" data-action="club-books" data-club-id="${esc(current.id)}">${icon('books')} Книги клуба</button>` :
@@ -214,12 +214,16 @@ function queueContent(books, draft, inProgress, axesFor) {
         </div>`;
 }
 
-function editPage(draft, editing, books, inProgress, axesFor) {
+function clubAction() {
     const club = selectedClub();
+    if (club) return `<button type="button" class="thinking-quiet" data-action="club-books" data-club-id="${esc(club.id)}">${icon('books')} Книги моего клуба</button>`;
+    return getSelectedClub() ? '' : '<button type="button" class="thinking-quiet" data-action="pick-club">Выбрать клуб</button>';
+}
+
+function editPage(draft, editing, books, inProgress, axesFor) {
     return `<div class="thinking-flow">
         ${topHeading('Книги, которые вас сформировали', 'Отметьте реакции на прочитанное и книги в планах. Темы карты определяются по прочитанным книгам.',
-            club ? `<button type="button" class="thinking-quiet" data-action="club-books" data-club-id="${esc(club.id)}">${icon('books')} Книги моего клуба</button>` :
-                '<button type="button" class="thinking-quiet" data-action="pick-club">Выбрать клуб</button>')}
+            `<span data-club-action>${clubAction()}</span>`)}
         <div class="thinking-build-grid">
             <section class="thinking-panel thinking-entry" aria-label="Добавление книги">${editForm(editing)}</section>
             <section class="thinking-panel thinking-book-list" data-thinking-queue>${queueContent(books, draft, inProgress, axesFor)}</section>
@@ -597,7 +601,7 @@ export function initIntellectualMap(openClub) {
             publicShelf = result;
             if (!result) notify('Эта ссылка на полку повреждена или неполная.');
         } else if (location.hash === '#thinking-start') {
-            mode = draft.clubStepDone ? 'edit' : 'club';
+            mode = draft.clubStepDone || getSelectedClub() ? 'edit' : 'club';
         }
         render({ top: true });
     }
@@ -835,7 +839,7 @@ export function initIntellectualMap(openClub) {
         const index = Number(button.dataset.index);
         switch (button.dataset.action) {
         case 'start':
-            mode = draft.clubStepDone ? 'edit' : 'club';
+            mode = draft.clubStepDone || getSelectedClub() ? 'edit' : 'club';
             render({ top: true });
             break;
         case 'edit-map':
@@ -868,7 +872,7 @@ export function initIntellectualMap(openClub) {
             save();
             publicShelf = null;
             history.replaceState(null, '', '#thinking-start');
-            mode = draft.clubStepDone ? 'edit' : 'club';
+            mode = draft.clubStepDone || getSelectedClub() ? 'edit' : 'club';
             render({ top: true });
             break;
         case 'suggestion': {
@@ -1001,7 +1005,14 @@ export function initIntellectualMap(openClub) {
         else refreshQueue();
     });
     window.addEventListener('selectedClubUpdated', () => {
-        if (mode === 'club' && !publicShelf) render();
+        if (publicShelf) return;
+        if (mode === 'club') {
+            if (getSelectedClub()) mode = 'edit';
+            render();
+        } else if (mode === 'edit') {
+            const slot = root.querySelector('[data-club-action]');
+            if (slot) slot.innerHTML = clubAction();
+        }
     });
     window.addEventListener('hashchange', route);
     route();

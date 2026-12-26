@@ -19,6 +19,30 @@ create table if not exists public.profiles (
 alter table public.profiles add column if not exists my_club_id text;
 alter table public.profiles add column if not exists my_club_saved_at timestamptz;
 
+-- Once chosen, a membership has no expiry. Only a different, non-empty
+-- selection starts a new 14-day interval. The database supplies the clock.
+create or replace function public.guard_profile_club()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'UPDATE' then
+    if new.my_club_id is not distinct from old.my_club_id
+       or nullif(btrim(new.my_club_id), '') is null
+       or (old.my_club_id is not null and old.my_club_saved_at > now() - interval '336 hours') then
+      new.my_club_id := old.my_club_id;
+      new.my_club_saved_at := old.my_club_saved_at;
+      return new;
+    end if;
+  end if;
+  new.my_club_id := nullif(btrim(new.my_club_id), '');
+  new.my_club_saved_at := case when new.my_club_id is not null then now() end;
+  return new;
+end;
+$$;
+revoke execute on function public.guard_profile_club() from public, anon, authenticated;
+drop trigger if exists guard_profile_club on public.profiles;
+create trigger guard_profile_club before insert or update of my_club_id, my_club_saved_at
+  on public.profiles for each row execute function public.guard_profile_club();
+
 -- 2. Таблица полок пользователей (прочитанные книги и книги в планах)
 create table if not exists public.user_books (
   id uuid default gen_random_uuid() primary key,
