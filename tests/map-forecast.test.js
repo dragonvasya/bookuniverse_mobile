@@ -3,9 +3,26 @@ import assert from 'node:assert/strict';
 import { plannedBooks, readingSnapshot } from '../src/data/map-forecast.js';
 import { rankClubProfiles } from '../src/data/club-matching.js';
 import { bookKey, openBookLibrary } from '../src/data/book-library.js';
-import { constellationGroups, exampleBooks, mapThemeScores } from '../src/data/intellectual-map.js';
+import { constellationGroups, exampleBooks, mapThemeScores, recommendationPool, nextReads } from '../src/data/intellectual-map.js';
 
 const library = openBookLibrary({ getItem: () => null });
+
+test('next reads exclude the full queue even at zero, follow the current step and reset', () => {
+    const science = { 'научный метод': 5 }, love = { 'романтические отношения': 5 };
+    const book = (title, tags) => ({ title, tags, author: 'Author' });
+    const current = [{ ...book('current', science), theme: 'Наука', reaction: 'changed' }];
+    const plans = [book('first', love), book('second', science)].map((b, i) =>
+        ({ ...b, theme: i ? 'Наука' : 'Любовь', reaction: 'read', planned: true }));
+    const pool = recommendationPool([...plans, ...current, book('A', science), book('B', science),
+        book('C', science), book('D', love)], [...current, ...plans]);
+    const step = n => nextReads(current.concat(plans.slice(0, n)), pool);
+    const titles = n => step(n).map(b => b.title);
+    assert.deepEqual(titles(0), ['A', 'B', 'C']);
+    assert.deepEqual(titles(1), ['A', 'B', 'D']);
+    assert.equal(step(1)[2].follows, 'first');
+    assert.deepEqual(titles(2), ['A', 'B', 'C']);
+    assert.deepEqual(titles(0), ['A', 'B', 'C']);
+});
 
 test('moving the slider recalculates the profile, motives and ranked clubs and is reversible', () => {
     const read = { title: 'A', theme: 'Наука', reaction: 'read', tags: {} };

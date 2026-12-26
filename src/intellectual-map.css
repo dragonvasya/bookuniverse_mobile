@@ -106,7 +106,15 @@
 .thinking-build-grid, .thinking-result-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 .thinking-result-grid { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
 .thinking-result-aside, .thinking-settings-grid { display: grid; gap: 12px; }
-.thinking-result-aside > [data-forecast-reader], .thinking-result-aside > [data-forecast-clubs] { display: contents; }
+.thinking-result-aside > :is([data-forecast-reader], [data-forecast-clubs], [data-forecast-reads]) { display: contents; }
+.thinking-live-changes:not(:empty) { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--thinking-line); display: grid; gap: 6px; font-size: 12px; line-height: 1.4; }
+.thinking-live-changes > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; overflow-wrap: anywhere; }
+.thinking-live-changes strong { margin-left: auto; white-space: nowrap; }
+.thinking-before { color: var(--thinking-muted); font-weight: 400; }
+.thinking-after, .thinking-recommendations li div > span.thinking-after { color: #92faff; }
+.thinking-live-changes, .thinking-motivations, .thinking-club-percent { font-variant-numeric: tabular-nums; }
+.thinking-motivations li, .thinking-club-matches li button { flex-wrap: wrap; }
+.thinking-motivations li strong, .thinking-club-percent { margin-left: auto; }
 .thinking-prediction { display: block; color: #92faff; font-size: 12px; margin-top: 6px; }
 .thinking-settings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 .thinking-panel { min-width: 0; padding: 16px; background: var(--thinking-panel); border: 1px solid var(--thinking-line); border-radius: 13px; }

@@ -8,7 +8,7 @@ export function readingSnapshot(books, added, axesFor) {
     const current = ratedBooks(books);
     const projected = current.concat(ratedBooks(added));
     const themes = mapThemeScores(projected);
-    const motivations = readingMotivations(themes).slice(0, 4);
+    const motivations = readingMotivations(themes);
     const taste = summarizeReadingAxes(books.concat(added), axesFor, reactionWeight);
     let description = profileDescription(projected);
     if (projected.length > current.length) {

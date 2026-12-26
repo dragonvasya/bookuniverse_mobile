@@ -62,7 +62,7 @@ export function rankMatchingClubs(db, taste, axesFor, now) {
     return rankClubProfiles(db.clubs, taste, clubReadingProfiles(db.books, axesFor, now));
 }
 
-export function rankClubProfiles(clubs, taste, profiles) {
+export function rankClubProfiles(clubs, taste, profiles, limit = 3) {
     if (!taste.axes) return [];
     return clubs.flatMap(club => {
         if (club.tickerOnly) return [];
@@ -73,5 +73,5 @@ export function rankClubProfiles(clubs, taste, profiles) {
         return [{ club, profile, currentFit, historicalFit, fit: currentFit ?? historicalFit }];
     }).sort((a, b) => b.fit - a.fit ||
         (b.currentFit === null ? b.profile.historical.count : b.profile.current.count) -
-        (a.currentFit === null ? a.profile.historical.count : a.profile.current.count)).slice(0, 3);
+        (a.currentFit === null ? a.profile.historical.count : a.profile.current.count)).slice(0, limit);
 }

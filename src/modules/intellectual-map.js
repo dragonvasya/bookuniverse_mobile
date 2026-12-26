@@ -3,7 +3,7 @@ import { isBookDiscussion, normalizeTitle } from '../data/reading-rankings.js';
 import {
     MIN_BOOKS, REACTIONS, THEMES, LEGACY_DISCUSSION, cleanDraft, decodeShelf, encodeShelf, exampleBooks,
     makePublicShelf, ratedBooks, reactionDetails, reactionWeight, needsReaction,
-    recommendBooks, constellationGroups, themeGroups,
+    nextReads, recommendationPool, constellationGroups, themeGroups,
 } from '../data/intellectual-map.js';
 import { bookKey, openBookLibrary } from '../data/book-library.js';
 import { bookThemeScores, rankedThemes } from '../data/book-themes.js';
@@ -125,6 +125,7 @@ function starChart(books, count = books.length, plans = null) {
                 <button type="button" data-step="${plans.length}" aria-pressed="false" ${disabled(!plans.length)}>Стало</button>
             </div>
             <div class="thinking-forecast-key"><span aria-hidden="true">✦</span><output>${plans.length ? 'Передвиньте ползунок, чтобы добавить книги из «Хочу прочитать и обсудить».' : 'Для прогноза отметьте книги «Хочу прочитать и обсудить».'}</output></div>
+            <div class="thinking-live-changes" data-live-changes aria-live="polite" aria-atomic="true"></div>
             <div data-missing-plans></div>
         </div>` : ''}
         <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite" data-info-scope>
@@ -332,44 +333,88 @@ function publicControls(draft) {
     </details>`;
 }
 
-function clubMatches(taste, profiles) {
-    const matches = rankClubProfiles(getDB().clubs, taste, profiles);
+const percent = new Intl.NumberFormat('ru', { maximumFractionDigits: 1 });
+function comparison(value, before) {
+    const current = percent.format(value) + '%';
+    if (before == null || percent.format(before) === percent.format(value)) return current;
+    return `<span class="thinking-before">${percent.format(before)}% → </span><span class="thinking-after">${current}</span>`;
+}
+
+function forecastPanels(snapshot, context) {
+    const { motivations, taste, projected, forecast } = snapshot;
+    const motives = motivations.map(([name, score]) => ({ name, value: 100 * score / motivations[0][1] }));
+    const clubs = rankClubProfiles(getDB().clubs, taste, context.profiles, Infinity)
+        .map(match => ({ ...match, name: match.club.name, value: match.fit }));
+    if (!forecast) {
+        context.baseMotives = new Map(motives.map(m => [m.name, m.value]));
+        context.baseClubs = new Map(clubs.map(c => [c.club.id, c.value]));
+    }
+    return {
+        ...snapshot,
+        motives: motives.slice(0, 4).map(m => ({ ...m, before: context.baseMotives.get(m.name) ?? 0 })),
+        clubs: clubs.slice(0, 3).map(c => ({ ...c, before: context.baseClubs.get(c.club.id) })),
+        recommendations: nextReads(projected, context.pool),
+    };
+}
+
+function liveChanges({ forecast, motives, clubs, recommendations }) {
+    if (!forecast) return '';
+    function highlight(label, rows) {
+        const change = row => Math.abs(row.value - (row.before ?? row.value));
+        const [row] = [...rows].sort((a, b) => change(b) - change(a));
+        if (!row) return '';
+        return `<div><span>${label} · ${esc(row.name)}</span><strong>${comparison(row.value, row.before)}</strong></div>`;
+    }
+    const related = recommendations.find(book => book.follows) ?? recommendations[0];
+    return `${highlight('Мотив', motives)}${highlight('Клуб', clubs)}
+        ${related ? `<div><span>Читать дальше · <b>${esc(related.title)}</b></span></div>` : ''}`;
+}
+
+function recommendationPanel(recommendations) {
+    if (!recommendations.length) return '';
+    return `<section class="thinking-panel thinking-recommendations"><h3>Что почитать дальше</h3>
+        <ol>${recommendations.map(book => `<li><span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
+            <div><strong>${esc(book.title)}</strong><span>${esc(book.author)} · ${THEMES[book.theme].name}</span>
+            ${book.follows ? `<span class="thinking-after">После «${esc(book.follows)}»</span>` : ''}</div></li>`).join('')}</ol>
+    </section>`;
+}
+
+function clubMatches(matches) {
     if (!matches.length) return '<section class="thinking-panel"><h3>Подбор клубов</h3><p>Совместимость появится после расчёта литературного вкуса.</p></section>';
     return `<section class="thinking-panel thinking-club-matches" data-info-scope>
         <div class="thinking-info-row"><h3>Клубы, которые вам подходят</h3>${infoButton('club-fit-info', 'Как подобраны клубы')}</div>
         <p id="club-fit-info" class="thinking-explanation" hidden>Чем ближе ваши читательские предпочтения к книгам клуба, тем выше процент совпадения. Актуальный профиль учитывает недавние обсуждения, исторический — все встречи.</p>
-        <ul>${matches.map(({ club, fit, profile, currentFit, historicalFit }) => {
+        <ul>${matches.map(({ club, fit, before, profile, currentFit, historicalFit }) => {
             const ranked = currentFit === null ? profile.historical : profile.current;
             const period = currentFit === null ? 'Исторический' : 'Актуальный';
             return `<li>
             <button type="button" data-action="open-club" data-club-id="${esc(club.id)}">
                 <span><strong>${esc(club.name)}</strong><small hidden data-map-value>${period} профиль · ${ranked.count} из ${ranked.total} книг</small>
                     ${currentFit === null ? '' : `<small hidden data-map-value>Исторический профиль · ${Math.round(historicalFit)}%</small>`}</span>
-                <span class="thinking-club-percent">${Math.round(fit)}% ${icon('arrow-up-right')}</span>
+                <span class="thinking-club-percent">${comparison(fit, before)} ${icon('arrow-up-right')}</span>
             </button>
         </li>`;
         }).join('')}</ul>
     </section>`;
 }
 
-function readerPanels({ projected, description, motivations, forecast }) {
+function readerPanels({ projected, description, motives, forecast }) {
     return `${projected.length ? `<section class="thinking-panel"><h3>Читательский профиль</h3>
         ${forecast ? '<span class="thinking-prediction">Прогноз по книгам из планов</span>' : ''}
         <p>${esc(description)}</p>
         <button type="button" class="thinking-primary" data-action="poster">${icon('download-simple')} ${forecast ? 'Скачать исходную карту PNG' : 'Скачать постер PNG'}</button>
     </section>` : ''}
-    ${motivations.length ? `<section class="thinking-panel thinking-motivations" data-info-scope>
+    ${motives.length ? `<section class="thinking-panel thinking-motivations" data-info-scope>
         <div class="thinking-info-row"><h3>Зачем вы читаете</h3>${infoButton('motivation-info', 'Как сравниваются мотивы чтения')}</div>
         <p class="thinking-explanation" id="motivation-info" hidden>Главный мотив принят за 100%. Остальные проценты показывают, насколько сильно выражен каждый мотив по сравнению с главным.</p>
-        <ol>${motivations.map(([label, score]) => `<li><span>${label}</span><strong>${Math.round(100 * score / motivations[0][1])}%</strong></li>`).join('')}</ol>
+        <ol>${motives.map(({ name, value, before }) => `<li><span>${name}</span><strong>${comparison(value, before)}</strong></li>`).join('')}</ol>
     </section>` : ''}`;
 }
 
-function results(draft, library, books, plans, profiles) {
-    const snapshot = readingSnapshot(books, [], library.axesFor);
+function results(draft, library, books, plans, context) {
+    const snapshot = forecastPanels(readingSnapshot(books, [], library.axesFor), context);
     const { projected: ready, taste } = snapshot;
     const pending = books.filter(needsReaction).length;
-    const recommendations = recommendBooks(ready, library.list());
     return `<div class="thinking-flow thinking-result">
         ${topHeading('Моя интеллектуальная карта', '',
             `<button type="button" class="thinking-quiet" data-action="edit-map">${pending ? 'Дополнить реакции' : 'Изменить книги'}</button>`)}
@@ -377,14 +422,11 @@ function results(draft, library, books, plans, profiles) {
             <div class="thinking-result-aside">
                 ${ready.length || plans.length ? starChart(ready, scoredBooks(books, library.axesFor).length, plans) : ''}
                 ${calculationWindow(ready, taste)}
-                <div data-forecast-clubs>${clubMatches(taste, profiles)}</div>
             </div>
             <aside class="thinking-result-aside">
                 <div data-forecast-reader>${readerPanels(snapshot)}</div>
-                ${recommendations.length ? `<section class="thinking-panel thinking-recommendations"><h3>Что почитать дальше</h3>
-                    <ol>${recommendations.map(book => `<li><span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
-                        <div><strong>${esc(book.title)}</strong><span>${esc(book.author)} · ${THEMES[book.theme].name}</span></div></li>`).join('')}</ol>
-                </section>` : ''}
+                <div data-forecast-clubs>${clubMatches(snapshot.clubs)}</div>
+                <div data-forecast-reads>${recommendationPanel(snapshot.recommendations)}</div>
             </aside>
         </div>
         <div class="thinking-settings-grid">
@@ -623,8 +665,11 @@ export function initIntellectualMap(openClub) {
         books = readQueue(draft, library);
         const plans = !publicShelf && mode === 'result' ? plannedBooks(books, getProfile().books, library) : [];
         forecastKeys = JSON.stringify(plans.map(bookKey));
-        const profiles = !publicShelf && mode === 'result' ? clubReadingProfiles(getDB().books, library.axesFor) : null;
-        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor) : mode === 'result' ? results(draft, library, books, plans, profiles) :
+        const context = !publicShelf && mode === 'result' ? {
+            profiles: clubReadingProfiles(getDB().books, library.axesFor),
+            pool: recommendationPool(library.list(), books.concat(plans)),
+        } : null;
+        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor) : mode === 'result' ? results(draft, library, books, plans, context) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
         const calculation = root.querySelector('.thinking-calculation');
@@ -672,7 +717,7 @@ export function initIntellectualMap(openClub) {
                 function preview() {
                     const count = Number(slider.value);
                     const added = plans.slice(0, count);
-                    const snapshot = readingSnapshot(books, added, library.axesFor);
+                    const snapshot = forecastPanels(readingSnapshot(books, added, library.axesFor), context);
                     const { projected, taste } = snapshot;
                     const message = count ? `Из планов добавлено ${projected.length - current.length} из ${plans.length}. Голубое кольцо отмечает будущие звёзды.` : hint;
                     output.textContent = message;
@@ -680,12 +725,14 @@ export function initIntellectualMap(openClub) {
                     slider.style.setProperty('--progress', (100 * count / plans.length) + '%');
                     ends.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.step) === count)));
                     options.onSelect(null);
-                    if (count) detail.querySelector('#map-guide').textContent = 'Книги из планов учтены с весом «Читал». Ползунок обновляет карту, читательский профиль, мотивы и совместимость с клубами. Полка и реакции не меняются.';
+                    if (count) detail.querySelector('#map-guide').textContent = 'Книги из планов учтены с весом «Читал». Под ползунком показаны самые заметные изменения среди ведущих мотивов и клубов. Стрелки сравнивают прогноз с текущей картой. Рекомендации исключают всю полку и планы.';
                     controls = drawConstellation(chart, projected, options);
                     calculation.querySelector('.thinking-calculation-body').innerHTML = calculationBody(projected, taste);
                     const open = ['motivation-info', 'club-fit-info'].filter(id => root.querySelector('#' + id)?.hidden === false);
                     root.querySelector('[data-forecast-reader]').innerHTML = readerPanels(snapshot);
-                    root.querySelector('[data-forecast-clubs]').innerHTML = clubMatches(taste, profiles);
+                    root.querySelector('[data-forecast-clubs]').innerHTML = clubMatches(snapshot.clubs);
+                    root.querySelector('[data-forecast-reads]').innerHTML = recommendationPanel(snapshot.recommendations);
+                    figure.querySelector('[data-live-changes]').innerHTML = liveChanges(snapshot);
                     open.forEach(id => setMapInfo(root, id, true));
                     missing.innerHTML = added.map((book, i) => book.theme ? '' : `<label>${esc(book.title)}
                         <select data-plan-theme="${i}"><option value="">${book.searching ? 'Определяем тему…' : 'Выберите тему для прогноза'}</option>

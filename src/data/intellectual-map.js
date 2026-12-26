@@ -219,15 +219,32 @@ export function profileDescription(books) {
     return focus + ' Среди ключевых книг — «' + anchor.title + '».';
 }
 
-export function recommendBooks(books, library) {
-    const used = new Set(books.map(bookKey));
-    const profile = mapThemeScores(books);
+export function recommendationPool(library, excluded) {
+    const used = new Set(excluded.map(bookKey));
     return library.filter(book => !used.has(bookKey(book))).flatMap(book => {
         const scores = bookThemeScores(book.tags);
         const [primary] = rankedThemes(scores);
         if (!primary) return [];
-        const dot = Object.entries(scores).reduce((sum, [theme, score]) => sum + score * (profile[theme] ?? 0), 0);
-        const similarity = dot / Math.hypot(...Object.values(scores));
-        return [{ ...book, theme: primary[0], similarity }];
-    }).filter(book => book.similarity > 0).sort((a, b) => b.similarity - a.similarity).slice(0, 3);
+        const norm = Math.hypot(...Object.values(scores));
+        const vector = Object.entries(scores).map(([theme, score]) => [theme, score / norm]);
+        return [{ book: { ...book, theme: primary[0] }, vector }];
+    });
+}
+
+export function nextReads(projected, pool) {
+    const profile = mapThemeScores(projected);
+    const latest = projected[projected.length - 1];
+    const focus = latest?.planned ? scoresForBook(latest) : null;
+    const similarity = (vector, scores) => vector.reduce((sum, [theme, weight]) => sum + weight * (scores[theme] ?? 0), 0);
+    const ranked = pool.map(({ book, vector }) => ({
+        ...book, similarity: similarity(vector, profile), affinity: focus ? similarity(vector, focus) : 0,
+    })).filter(book => book.similarity > 0).sort((a, b) => b.similarity - a.similarity);
+    if (!focus) return ranked.slice(0, 3);
+    const related = ranked.slice(2).sort((a, b) => b.affinity - a.affinity)[0];
+    if (!related?.affinity) return ranked.slice(0, 3);
+    return [...ranked.slice(0, 2), { ...related, follows: latest.title }];
+}
+
+export function recommendBooks(books, library) {
+    return nextReads(books, recommendationPool(library, books));
 }
