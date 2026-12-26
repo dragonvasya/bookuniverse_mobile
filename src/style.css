@@ -312,6 +312,47 @@ html, body {
 .m-trend-context dt { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
 .m-trend-context dd { font-size: 11px; color: var(--text2); line-height: 1.45; }
 .m-trend-context a { color: var(--accent); }
+.m-author-trend h3 { font-size: 19px; }
+.m-author-trend .m-trend-badge { margin-top: 0; font-weight: 650; }
+.m-author-trend .m-trend-growth { margin-top: 10px; }
+.m-author-trend .m-trend-origin { display: grid; grid-template-columns: 47px minmax(0, 1fr); gap: 6px; font-size: 12px; }
+.m-author-trend .m-trend-origin time { color: var(--text2); }
+.m-trend-compare-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--text2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.m-trend-compare-row > div { height: 8px; border-radius: 4px; background: var(--surface2); }
+.m-trend-compare-row i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.m-trend-compare-row:last-child i { background: var(--green); }
+.m-trend-compare-row strong { color: var(--text); font-size: 14px; text-align: right; }
+.m-trend-novels {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.m-trend-novels th, .m-trend-novels td { padding: 6px 0; text-align: center; }
+.m-trend-novels th:first-child { text-align: left; }
+.m-trend-novels thead { color: var(--text2); font-size: 11px; }
+.m-trend-novels thead th:not(:first-child) { width: 55px; }
+.m-trend-novels tbody tr { border-top: 1px solid var(--border); }
+.m-trend-novels td:last-child { color: var(--accent3); font-weight: 700; }
+.m-trend-title-cell { display: flex; gap: 8px; align-items: center; line-height: 1.3; font-weight: 550; }
+.m-trend-title-cell img { width: 28px; height: 40px; object-fit: contain; border-radius: 3px; }
+.m-trend-meeting .m-trend-novel { color: var(--text); }
+@media (max-width: 360px) {
+  .m-author-trend { padding-inline: 10px; }
+  .m-trend-novels thead th:not(:first-child) { width: 49px; font-size: 10px; }
+  .m-trend-title-cell { gap: 5px; font-size: 11px; }
+  .m-trend-title-cell img { width: 24px; height: 35px; }
+}
 .m-club-past-events summary { display: list-item; cursor: pointer; }
 .m-nav-badge {
   position: absolute;

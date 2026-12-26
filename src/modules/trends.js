@@ -1,9 +1,13 @@
 import { getDB } from '@db';
+import { austenTrend } from '../data/austen-trends.js';
 import { escapeHtml, normalizeTitle, pluralize } from './stats.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_LABEL = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric', month: 'short', timeZone: 'UTC',
+});
+const DATE_WITH_YEAR = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
 });
 const LONG_DATE_LABEL = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'UTC' });
 const MONTH_LABEL = new Intl.DateTimeFormat('ru-RU', { month: 'long', timeZone: 'UTC' });
@@ -12,6 +16,7 @@ const MEETING_FORMS = ['встреча', 'встречи', 'встреч'];
 const CLUB_FORMS = ['клуб', 'клуба', 'клубов'];
 
 const TRENDS = [
+    austenTrend,
     {
         title: 'К востоку от Эдема',
         author: 'Джон Стейнбек',
@@ -450,11 +455,12 @@ const TRENDS = [
 ];
 
 function getTrendEvents(db, trend) {
-    const titleKey = normalizeTitle(trend.title);
+    const titles = new Set([trend.title, ...(trend.aliases || [])].map(normalizeTitle));
     const from = trend.premiere?.date ?? trend.from;
     const clubIdsByName = new Map(db.clubs.map(club => [normalizeTitle(club.name), club.id]));
     const catalogMeetings = db.books
-        .filter(book => !book.statsOnly && !book.eventOnly && normalizeTitle(book.title) === titleKey)
+        .filter(book => !book.statsOnly && !book.eventOnly && titles.has(normalizeTitle(book.title)))
+        .filter(book => !trend.authorNames || trend.authorNames.includes(normalizeTitle(book.author)))
         .map(book => {
             const club = db.clubs.find(item => item.id === book.clubId);
             const city = db.cities.find(item => item.id === club?.cityId);
@@ -468,16 +474,28 @@ function getTrendEvents(db, trend) {
                 location: book.location,
                 registerUrl: book.registerUrl,
             };
-        });
-    const additionalMeetings = (trend.additionalMeetings || []).filter(meeting =>
-        !catalogMeetings.some(({ clubName, dateKey }) => clubName === meeting.clubName && dateKey === meeting.dateKey));
+        })
+        .filter(meeting => !trend.cities || trend.cities.has(meeting.cityName));
 
-    return [...catalogMeetings, ...additionalMeetings]
+    const meetings = [...catalogMeetings];
+    for (const meeting of trend.additionalMeetings || []) {
+        if (trend.cities && !trend.cities.has(meeting.cityName)) continue;
+        const match = meetings.find(({ clubName, dateKey, cityName }) =>
+            dateKey === meeting.dateKey && (!trend.cities || cityName === meeting.cityName) &&
+            normalizeTitle(clubName) === normalizeTitle(meeting.clubName));
+        if (!match) meetings.push(meeting);
+        else if (trend.cities && match.book) {
+            match.sourceUrl ??= meeting.sourceUrl;
+            match.pastStatus ??= meeting.pastStatus;
+        }
+    }
+
+    return meetings
         .map(meeting => {
             const name = normalizeTitle(meeting.clubName);
             return {
                 ...meeting,
-                clubKey: meeting.clubId ?? clubIdsByName.get(name) ?? name,
+                clubKey: trend.cities ? `${meeting.cityName}:${name}` : meeting.clubId ?? clubIdsByName.get(name) ?? name,
                 date: Date.parse(`${meeting.dateKey}T00:00:00Z`),
             };
         })
@@ -576,6 +594,108 @@ function renderDrivers({ premiere, drivers }) {
     </section>`;
 }
 
+function renderMeetingRows(meetings, today, dateLabel = DATE_LABEL) {
+    return meetings.map(({ novelTitle, clubName, cityName, date, dateKey, meetingTime, location, pastStatus, sourceUrl, registerUrl }) => {
+        const upcoming = date >= today;
+        const status = novelTitle && date === today ? 'Сегодня' : upcoming ? 'Предстоит' : pastStatus || 'Прошла';
+        const links = [
+            sourceUrl && `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Источник</a>`,
+            upcoming && registerUrl && `<a href="${escapeHtml(registerUrl)}" target="_blank" rel="noopener noreferrer">Записаться</a>`,
+        ].filter(Boolean).join('');
+        return `<li class="m-trend-meeting${upcoming ? ' is-upcoming' : ''}">
+            <strong>${escapeHtml(clubName)}</strong>
+            ${novelTitle ? `<span class="m-trend-novel">«${escapeHtml(novelTitle)}»</span>` : ''}
+            <div class="m-trend-meeting-meta">
+                <time datetime="${dateKey}">${dateLabel.format(date)}</time>
+                <span class="m-trend-status">${escapeHtml(status)}</span>
+            </div>
+            <span>${[cityName, meetingTime].filter(Boolean).map(escapeHtml).join(' · ')}</span>
+            ${location ? `<span>${escapeHtml(location)}</span>` : ''}
+            ${links ? `<div class="m-trend-meeting-links">${links}</div>` : ''}
+        </li>`;
+    }).join('');
+}
+
+function renderAuthorTrend(db, trend, today, trendingBooks) {
+    const authorNames = trend.authorNames.map(normalizeTitle);
+    const meetings = trend.novels.flatMap(novel => getTrendEvents(db, {
+        ...novel, from: trend.from, cities: trend.cities, authorNames,
+    }).map(meeting => ({ ...meeting, novelTitle: novel.title }))).sort((a, b) => a.date - b.date);
+
+    // Compare equal intervals from the film release. The last one starts on the series release.
+    const start = Date.parse(trend.releases[0].date);
+    const end = Date.parse(trend.through) + DAY_MS;
+    const period = trend.periodDays * DAY_MS;
+    const yearToDate = meetings.filter(m => m.date < end);
+    const earlier = yearToDate.filter(m => m.date < start);
+    const current = yearToDate.filter(m => m.date >= start);
+    const later = meetings.filter(m => m.date >= end);
+    const clubs = list => new Set(list.map(m => m.clubKey)).size;
+    const periods = [];
+    for (let first = start; first + period <= end; first += period) {
+        const count = clubs(current.filter(m => m.date >= first && m.date < first + period));
+        periods.push({ first, last: first + period - DAY_MS, count });
+    }
+    if (periods.length < 2 || periods.some(({ count }, i) => i > 0 && count <= periods[i - 1].count)) return '';
+
+    for (const { book } of yearToDate) {
+        if (book) trendingBooks.add(book);
+    }
+    const novels = trend.novels.filter(novel => yearToDate.some(m => m.novelTitle === novel.title));
+    const bookRows = novels.map(({ title, coverUrl }) => {
+        const matches = m => m.novelTitle === title;
+        const cover = coverUrl || meetings.find(m => matches(m) && m.book?.coverUrl)?.book.coverUrl;
+        return `<tr>
+            <th scope="row"><div class="m-trend-title-cell">
+                ${cover ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+                <span>${escapeHtml(title)}</span>
+            </div></th>
+            <td>${clubs(yearToDate.filter(matches))}</td>
+            <td>${clubs(current.filter(matches))}</td>
+        </tr>`;
+    }).join('');
+    const startLabel = DATE_LABEL.format(start);
+    const bars = periods.map(({ first, last, count }) => `<div class="m-trend-compare-row">
+        <span>${DATE_LABEL.format(first)} — ${DATE_LABEL.format(last)}</span>
+        <div><i style="width: ${100 * count / periods.at(-1).count}%"></i></div><strong>${count}</strong>
+    </div>`).join('');
+    const releases = trend.releases.map(({ date, label, url }) => `<p class="m-trend-origin">
+        <time datetime="${date}">${DATE_LABEL.format(Date.parse(date))}</time>
+        <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>
+    </p>`).join('');
+    const calendar = (label, list) => list.length ? `<details class="m-trend-clubs">
+        <summary>${label} · ${list.length} ${pluralize(list.length, MEETING_FORMS)} <i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+        <ol class="m-trend-timeline" aria-label="${label}">${renderMeetingRows(list, today, DATE_WITH_YEAR)}</ol>
+    </details>` : '';
+
+    return `<article class="m-trend-book m-author-trend">
+        <header>
+            <div class="m-trend-growth-heading">
+                <h3>${escapeHtml(trend.author)}</h3>
+                <span class="m-trend-badge is-rising">Восходящий тренд</span>
+            </div>
+            <p class="m-trend-author">Россия · ${startLabel} — ${DATE_WITH_YEAR.format(end - DAY_MS)}</p>
+        </header>
+        <section class="m-trend-growth">
+            <h4>Число клубов за каждые ${trend.periodDays} ${pluralize(trend.periodDays, DAY_FORMS)}</h4>
+            <p class="m-trend-period">По датам встреч в афишах и отчётах</p>
+            ${bars}
+        </section>
+        <table class="m-trend-novels" aria-label="Сколько клубов выбрали каждый роман к ${DATE_WITH_YEAR.format(end - DAY_MS)}">
+            <thead><tr><th scope="col">Роман</th><th scope="col">С 1 янв.</th><th scope="col">С ${startLabel}</th></tr></thead>
+            <tbody>${bookRows}</tbody>
+        </table>
+        <section class="m-trend-context">
+            <h4>Что могло повлиять на выбор клубов</h4>
+            ${releases}
+        </section>
+        <p class="m-trend-summary">${escapeHtml(trend.note)}</p>
+        ${calendar(`С ${startLabel} по ${DATE_LABEL.format(end - DAY_MS)}`, current)}
+        ${calendar(`До ${startLabel}`, earlier)}
+        ${calendar('Дальше в афише', later)}
+    </article>`;
+}
+
 function renderTrend(trend, events, today, fallbackCover) {
     const isReadingStart = ({ book }) => trend.readingStartIds?.includes(book?.id);
     const meetings = events.filter(event => !isReadingStart(event));
@@ -613,23 +733,7 @@ function renderTrend(trend, events, today, fallbackCover) {
         return `<li class="m-trend-gap" style="--days: ${Math.max(1, days)}" aria-label="${label}" title="${label}">${days}</li>`;
     }).join('');
 
-    const rows = meetings.map(({ clubName, cityName, date, dateKey, meetingTime, location, pastStatus, sourceUrl, registerUrl }) => {
-        const upcoming = date >= today;
-        const links = [
-            sourceUrl && `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Источник</a>`,
-            upcoming && registerUrl && `<a href="${escapeHtml(registerUrl)}" target="_blank" rel="noopener noreferrer">Записаться</a>`,
-        ].filter(Boolean).join('');
-        return `<li class="m-trend-meeting${upcoming ? ' is-upcoming' : ''}">
-            <strong>${escapeHtml(clubName)}</strong>
-            <div class="m-trend-meeting-meta">
-                <time datetime="${dateKey}">${DATE_LABEL.format(date)}</time>
-                <span class="m-trend-status">${upcoming ? 'Предстоит' : escapeHtml(pastStatus || 'Прошла')}</span>
-            </div>
-            <span>${[cityName, meetingTime].filter(Boolean).map(escapeHtml).join(' · ')}</span>
-            ${location ? `<span>${escapeHtml(location)}</span>` : ''}
-            ${links ? `<div class="m-trend-meeting-links">${links}</div>` : ''}
-        </li>`;
-    }).join('');
+    const rows = renderMeetingRows(meetings, today);
 
     const readingRows = upcomingReadings.map(({ clubName, date, dateKey, registerUrl }) => `
         <li class="m-trend-meeting">
@@ -679,6 +783,7 @@ export function initTrends() {
     const now = new Date();
     const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     container.innerHTML = TRENDS.map(trend => {
+        if (trend.novels) return renderAuthorTrend(db, trend, today, trendingBooks);
         const events = getTrendEvents(db, trend);
         for (const { book } of events) {
             if (book) trendingBooks.add(book);
