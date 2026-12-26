@@ -14,7 +14,7 @@ import { estimateReadingAxes } from '../data/reading-axis-annotation.js';
 import { bookReadingAxes, personalReadingAxes } from './reading-axes-panel.js';
 import { drawConstellation, downloadBlob, downloadPoster } from './constellation.js';
 import { figureName } from '../data/constellation-patterns.js';
-import { plannedBooks, readingSnapshot } from '../data/map-forecast.js';
+import { plannedBooks, readingSnapshot, reorderForecast } from '../data/map-forecast.js';
 import { infoButton, initMapInfo, setMapInfo } from './map-info.js';
 import { getAccountId, getBookKey, getProfile, getSelectedClub, selectCatalogClub, setBookStatus, openReadingOrder } from './profile.js';
 import { syncMapBooks } from '../services/supabase.js';
@@ -661,6 +661,8 @@ export function initIntellectualMap(openClub) {
     });
 
     let forecastKeys = '';
+    let forecastStep = 0;
+    let refreshOrder;
     function profilePlans(entries) {
         const profile = getProfile();
         return plannedBooks(entries, profile.books, library, profile.user.readingOrder);
@@ -671,6 +673,8 @@ export function initIntellectualMap(openClub) {
         shareVersion++;
         books = readQueue(draft, library);
         const plans = !publicShelf && mode === 'result' ? profilePlans(books) : [];
+        refreshOrder = null;
+        forecastStep = Math.min(forecastStep, plans.length);
         forecastKeys = JSON.stringify(plans.map(bookKey));
         const context = !publicShelf && mode === 'result' ? {
             profiles: clubReadingProfiles(getDB().books, library.axesFor),
@@ -724,6 +728,7 @@ export function initIntellectualMap(openClub) {
                 figure.querySelector('[data-reading-order]')?.addEventListener('click', openReadingOrder);
                 function preview() {
                     const count = Number(slider.value);
+                    forecastStep = count;
                     const added = plans.slice(0, count);
                     const snapshot = forecastPanels(readingSnapshot(books, added, library.axesFor), context);
                     const { projected, taste } = snapshot;
@@ -775,6 +780,16 @@ export function initIntellectualMap(openClub) {
                 }
                 slider.addEventListener('input', preview);
                 slider.addEventListener('change', includePlans);
+                refreshOrder = next => {
+                    if (!reorderForecast(plans, next)) return false;
+                    // Use the same update as a slider change, without replacing the range input.
+                    includePlans();
+                    return true;
+                };
+                if (forecastStep) {
+                    slider.value = String(forecastStep);
+                    includePlans();
+                }
                 ends.forEach(button => button.addEventListener('click', () => {
                     slider.value = button.dataset.step;
                     includePlans();
@@ -1198,6 +1213,7 @@ export function initIntellectualMap(openClub) {
 
     window.addEventListener('mapAccountChanged', () => {
         epoch++;
+        forecastStep = 0;
         clearTimeout(timer);
         owner = getAccountId();
         busy = retry = failed = synced = false;
@@ -1212,9 +1228,14 @@ export function initIntellectualMap(openClub) {
     });
     window.addEventListener('mapSyncRequested', () => requestSync());
     window.addEventListener('profileUpdated', () => {
-        if (!publicShelf && (mode === 'landing' || (mode === 'result' &&
-            JSON.stringify(profilePlans(draft.books).map(bookKey)) !== forecastKeys))) render();
-        else refreshQueue();
+        if (!publicShelf && mode === 'landing') return render();
+        refreshQueue();
+        if (publicShelf || mode !== 'result') return;
+        const next = profilePlans(books);
+        const keys = JSON.stringify(next.map(bookKey));
+        if (keys === forecastKeys) return;
+        if (!refreshOrder?.(next)) return render();
+        forecastKeys = keys;
     });
     window.addEventListener('selectedClubUpdated', () => {
         if (publicShelf) return;

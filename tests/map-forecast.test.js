@@ -1,12 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plannedBooks, readingSnapshot } from '../src/data/map-forecast.js';
+import { plannedBooks, readingSnapshot, reorderForecast } from '../src/data/map-forecast.js';
 import { rankClubProfiles } from '../src/data/club-matching.js';
 import { readingQueue, sameOrder, moveReadingItem } from '../src/data/reading-order.js';
 import { bookKey, openBookLibrary } from '../src/data/book-library.js';
 import { constellationGroups, exampleBooks, mapThemeScores, recommendationPool, nextReads } from '../src/data/intellectual-map.js';
 
 const library = openBookLibrary({ getItem: () => null });
+
+test('reordering keeps the step, updates the selected prefix and retains book annotations', () => {
+    const plans = exampleBooks.slice(0, 4).map(b => ({ ...b, planned: true, reaction: 'read' }));
+    const original = plans.slice();
+    const step = 2;
+    const axes = book => Array(5).fill(original.indexOf(book));
+    const preview = () => readingSnapshot([], plans.slice(0, step), axes);
+    const before = preview();
+    const next = [original[0], original[3], original[2], original[1]].map(book => ({ ...book }));
+    assert.equal(reorderForecast(plans, next), true);
+    const after = preview();
+    assert.equal(after.projected.length, step);
+    assert.equal(after.stepBook, original[3]);
+    assert.notDeepEqual(after.motivations, before.motivations);
+    assert.notDeepEqual(after.taste.axes, before.taste.axes);
+    assert.equal(reorderForecast(plans, original), true);
+    assert.deepEqual(preview(), before);
+    assert.equal(reorderForecast(plans, original.slice(1)), false);
+    assert.equal(reorderForecast(plans, [...original.slice(1), exampleBooks[5]]), false);
+    assert.deepEqual(plans, original);
+});
 
 test('next reads exclude the full queue even at zero, follow the current step and reset', () => {
     const science = { 'научный метод': 5 }, love = { 'романтические отношения': 5 };

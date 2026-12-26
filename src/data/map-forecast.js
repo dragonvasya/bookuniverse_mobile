@@ -5,6 +5,17 @@ import { readingMotivations } from './reading-motivations.js';
 import { summarizeReadingAxes } from './reading-axes.js';
 import { readingQueue } from './reading-order.js';
 
+// Keep the existing book objects, including any manually chosen or pending topics.
+// A membership change needs a full render to rebuild the slider and recommendation pool.
+export function reorderForecast(plans, next) {
+    if (plans.length !== next.length) return false;
+    const existing = new Map(plans.map(book => [bookKey(book), book]));
+    const ordered = next.map(book => existing.get(bookKey(book)));
+    if (ordered.some(book => !book)) return false;
+    plans.splice(0, plans.length, ...ordered);
+    return true;
+}
+
 export function readingSnapshot(books, added, axesFor) {
     const current = ratedBooks(books);
     const projected = current.concat(ratedBooks(added));
