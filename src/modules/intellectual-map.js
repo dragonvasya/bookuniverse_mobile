@@ -14,10 +14,11 @@ import { summarizeReadingAxes } from '../data/reading-axes.js';
 import { estimateReadingAxes } from '../data/reading-axis-annotation.js';
 import { bookReadingAxes, personalReadingAxes } from './reading-axes-panel.js';
 import { drawConstellation, downloadBlob, downloadPoster } from './constellation.js';
-import { getBookKey, getProfile, getSelectedClub, selectCatalogClub, setBookStatus } from './profile.js';
+import { getAccountId, getBookKey, getProfile, getSelectedClub, selectCatalogClub, setBookStatus } from './profile.js';
+import { syncMapBooks } from '../services/supabase.js';
+import { mapStorageKey, loadMap, queueChanges, mergeMap, missingBooks } from '../services/map-sync.js';
 import '../intellectual-map.css';
 
-const KEY = 'bookuniverse_intellectual_map_v1';
 const PUBLIC_PREFIX = '#shelf=';
 const esc = (value = '') => String(value).replace(/[&<>"']/g, char =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -34,19 +35,13 @@ export function isIntellectualMapLink() {
     return ['#thinking', '#thinking-start'].includes(location.hash) || location.hash.startsWith(PUBLIC_PREFIX);
 }
 
-function readDraft(library) {
-    try {
-        const stored = JSON.parse(localStorage.getItem(KEY));
-        const draft = cleanDraft(stored);
-        return cleanDraft({ ...draft, books: draft.books.map(book => {
-            const annotation = library.lookup(book);
-            if (Object.keys(book.tags).length && !annotation?.reviewed) return book;
-            const author = book.author || annotation?.author || '';
-            return { ...book, author, tags: annotation?.tags ?? {}, theme: '' };
-        }) });
-    } catch {
-        return cleanDraft();
-    }
+function enrichDraft(draft, library) {
+    return cleanDraft({ ...draft, books: draft.books.map(book => {
+        const annotation = library.lookup(book);
+        if (Object.keys(book.tags).length && !annotation?.reviewed) return book;
+        const author = book.author || annotation?.author || '';
+        return { ...book, author, tags: annotation?.tags ?? {}, theme: annotation?.tags ? '' : book.theme };
+    }) });
 }
 
 function catalogBooks(library) {
@@ -375,7 +370,24 @@ export function initIntellectualMap(openClub) {
     const root = document.getElementById('thinking-content');
     if (!root) return;
     const library = openBookLibrary(localStorage);
-    const draft = readDraft(library);
+    let owner = getAccountId();
+    let epoch = 0;
+    let pending, savedBooks, broken, busy, retry, timer, synced, failed;
+    function readLocal() {
+        broken = false;
+        let value;
+        try {
+            value = loadMap(localStorage, owner);
+        } catch {
+            broken = true;
+            value = { draft: cleanDraft(), pending: {} };
+        }
+        pending = value.pending;
+        const result = enrichDraft(value.draft, library);
+        savedBooks = result.books.slice();
+        return result;
+    }
+    let draft = readLocal();
     let books = readQueue(draft, library);
     let suggestions = [];
     let mode = draft.finishedAt ? (scoredBooks(books, library.axesFor).length >= MIN_BOOKS ? 'result' : 'edit') : 'landing';
@@ -405,15 +417,139 @@ export function initIntellectualMap(openClub) {
         statusTimer = setTimeout(() => { status.hidden = true; }, 4200);
     }
 
-    function save() {
+    function persist() {
         try {
-            localStorage.setItem(KEY, JSON.stringify(draft));
+            if (broken || owner !== getAccountId()) throw new Error('Storage unavailable');
+            localStorage.setItem(mapStorageKey(owner), JSON.stringify({ ...draft, pending }));
+            savedBooks = draft.books.slice();
         } catch {
             notify('На этом устройстве черновик не сохранился.');
         }
     }
 
+    function save() {
+        if (owner) pending = queueChanges(pending, savedBooks, draft.books);
+        persist();
+        if (owner && Object.keys(pending).length) requestSync(250);
+        updateBackup();
+    }
+
+    function requestSync(delay = 0) {
+        if (!owner) return;
+        clearTimeout(timer);
+        timer = setTimeout(sync, delay);
+    }
+
+    async function sync() {
+        if (!owner || owner !== getAccountId()) return;
+        if (busy) { retry = true; return; }
+        const version = epoch;
+        const sent = pending;
+        busy = true;
+        failed = false;
+        updateBackup();
+        try {
+            const remote = await syncMapBooks(owner, sent);
+            if (version !== epoch) return;
+            const merged = mergeMap(draft.books, pending, sent, remote);
+            const changed = JSON.stringify(draft.books) !== JSON.stringify(merged.books);
+            const firstLoad = !draft.books.length && merged.books.length;
+            const wasPending = Object.keys(pending).length;
+            pending = merged.pending;
+            synced = true;
+            failed = Object.keys(pending).some(key => pending[key] === sent[key]);
+            if (!changed && !wasPending) return;
+            draft.books = merged.books;
+            if (firstLoad && scoredBooks(draft.books, library.axesFor).length) {
+                draft.finishedAt ||= new Date().toISOString();
+                draft.clubStepDone = true;
+                if (location.hash !== '#thinking-start') mode = 'result';
+            }
+            persist();
+            if (changed) {
+                if (!draft.books.length && mode === 'result') mode = 'edit';
+                const form = root.querySelector('#thinking-book-form');
+                const typing = form && (editing || form.elements.title.value || form.elements.note.value || form.elements.author.value);
+                if (typing) { mode = 'edit'; refreshQueue(); }
+                else if (!publicShelf) render();
+                window.dispatchEvent(new Event('mapReactionUpdated'));
+            }
+        } catch {
+            if (version === epoch) failed = true;
+        } finally {
+            if (version === epoch) {
+                busy = false;
+                updateBackup();
+                if (retry) { retry = false; requestSync(); }
+            }
+        }
+    }
+
+    const backups = document.createElement('div');
+    backups.className = 'thinking-backups';
+    root.after(backups);
+    function guestBooks() {
+        if (!owner || !synced) return [];
+        try { return missingBooks(draft.books, loadMap(localStorage, null).draft); }
+        catch { return []; }
+    }
+    function updateBackup() {
+        backups.hidden = Boolean(publicShelf);
+        if (publicShelf) return;
+        const count = guestBooks().length;
+        const label = broken ? 'Локальная копия повреждена. Скачайте резервную копию.' :
+            !owner ? 'Карта хранится на этом устройстве' : failed ? 'Не удалось синхронизировать карту' :
+            busy || !synced || Object.keys(pending).length ? 'Синхронизация карты…' : 'Книги и реакции сохранены в аккаунте';
+        backups.innerHTML = `<div class="thinking-muted" role="status">${label}</div>
+            ${failed ? '<button type="button" class="thinking-secondary" data-backup="retry">Повторить</button>' : ''}
+            ${count ? '<button type="button" class="thinking-secondary" data-backup="guest">Добавить из карты на устройстве · ' + count + '</button>' : ''}
+            ${draft.books.length ? '<button type="button" class="thinking-quiet" data-backup="export">Скачать копию карты</button>' : ''}
+            <button type="button" class="thinking-quiet" data-backup="import">Восстановить из файла</button>`;
+    }
+    function addBackup(source) {
+        const additions = missingBooks(draft.books, source);
+        if (!additions.length) return notify('В копии нет новых книг.');
+        if (!confirm('Добавить в карту ' + bookCount(additions.length) + ' с реакциями? На полку попадут только недостающие книги. Существующие оценки сохранятся.')) return;
+        draft.books.push(...additions);
+        draft.clubStepDone = true;
+        draft.changedAt = new Date().toISOString();
+        if (scoredBooks(draft.books, library.axesFor).length) draft.finishedAt ||= draft.changedAt;
+        mode = draft.finishedAt ? 'result' : 'edit';
+        save();
+        for (const book of additions) if (!getProfile().books[getBookKey(book)]) syncReactionStatus(book);
+        render({ top: true });
+        window.dispatchEvent(new Event('mapReactionUpdated'));
+    }
+    backups.addEventListener('click', event => {
+        switch (event.target.dataset.backup) {
+        case 'retry': requestSync(); break;
+        case 'guest': addBackup({ books: guestBooks() }); break;
+        case 'export':
+            downloadBlob(new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' }), 'моя-карта-книг.json');
+            break;
+        case 'import': {
+            const version = epoch;
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = async () => {
+                const file = input.files[0];
+                if (!file) return;
+                try {
+                    if (file.size > 5000000) throw new Error();
+                    const source = JSON.parse(await file.text());
+                    if (!Array.isArray(source?.books)) throw new Error();
+                    if (epoch === version) addBackup(source);
+                } catch { notify('Не удалось прочитать копию карты. Выберите файл JSON.'); }
+            };
+            input.click();
+            break;
+        }
+        }
+    });
+
     function render({ focusTitle = false, top = false } = {}) {
+        updateBackup();
         shareUrl = '';
         shareVersion++;
         books = readQueue(draft, library);
@@ -511,9 +647,9 @@ export function initIntellectualMap(openClub) {
         save();
     }
 
-    function syncReactionStatus(book, fromClub = false) {
+    function syncReactionStatus(book) {
         const reaction = REACTIONS[book.reaction];
-        const status = reaction?.readingStatus ?? (fromClub && reaction?.weight ? 'read' : null);
+        const status = reaction?.readingStatus ?? (reaction?.weight ? 'read' : null);
         if (!status) return;
         const key = bookKey(book);
         const shelf = getProfile().books;
@@ -525,6 +661,7 @@ export function initIntellectualMap(openClub) {
     }
 
     async function annotateBook(book, retry = false) {
+        const version = epoch;
         const key = bookKey(book);
         const hasAxes = library.axesFor(book);
         if ((book.theme && hasAxes) || annotationRequests.has(key) || (!retry && attempted.has(key))) return;
@@ -541,6 +678,7 @@ export function initIntellectualMap(openClub) {
             const tags = Object.keys(knownTags).length ? knownTags : suggestBookTags(synopsis);
             const axes = hasAxes ? null : estimateReadingAxes(synopsis, book.genreRibbon);
             const theme = rankedThemes(bookThemeScores(tags))[0]?.[0];
+            if (version !== epoch) return;
             const current = draft.books.find(item => bookKey(item) === key);
             if (current) {
                 if ((theme && !current.theme) || axes) library.save({ ...current, tags, axes });
@@ -552,6 +690,7 @@ export function initIntellectualMap(openClub) {
             // The reaction stays saved when no usable catalogue description is available.
         } finally {
             clearTimeout(timeout);
+            if (version !== epoch) return;
             annotationRequests.delete(key);
             if (changed && mode === 'result' && !publicShelf) render();
             else refreshQueue();
@@ -559,15 +698,17 @@ export function initIntellectualMap(openClub) {
     }
 
     async function resumeAnalysis() {
+        const version = epoch;
         for (const book of draft.books) {
+            if (version !== epoch) break;
             if (reactionWeight(book) && (!book.theme || !library.axesFor(book))) await annotateBook(book);
         }
     }
 
-    function showRating(book, fromClub = false) {
+    function showRating(book) {
         const key = bookKey(book);
         const current = draft.books.find(item => bookKey(item) === key);
-        rating = { book, fromClub };
+        rating = { book };
         dialog.innerHTML = `<div class="thinking-rating-head"><h3 id="thinking-rating-title">${esc(book.title)}</h3>
             <button type="button" data-close-rating aria-label="Закрыть">${icon('x')}</button></div>
             <p>${current?.reaction === LEGACY_DISCUSSION ? 'Уточните, прочитали ли вы книгу.' : 'Как вы относитесь к этой книге?'}</p>
@@ -586,7 +727,7 @@ export function initIntellectualMap(openClub) {
         }
         const action = event.target.closest('[data-reaction]');
         if (!action || !rating) return;
-        const { book, fromClub } = rating;
+        const { book } = rating;
         const existing = draft.books.find(item => bookKey(item) === bookKey(book));
         const tags = existing?.tags ?? book.tags ?? library.lookup(book)?.tags ?? {};
         const theme = rankedThemes(bookThemeScores(tags))[0]?.[0] ?? existing?.theme ?? '';
@@ -594,7 +735,7 @@ export function initIntellectualMap(openClub) {
         const updated = { title: book.title, author: book.author ?? '', ...existing, reaction, tags, theme };
         dialog.close();
         if (reaction || existing) saveBook(updated);
-        syncReactionStatus({ ...book, ...updated }, fromClub);
+        syncReactionStatus({ ...book, ...updated });
         if (reactionWeight(updated)) annotateBook(updated);
         window.dispatchEvent(new Event('mapReactionUpdated'));
         if (mode === 'result' && !publicShelf) {
@@ -840,6 +981,21 @@ export function initIntellectualMap(openClub) {
         }
     });
 
+    window.addEventListener('mapAccountChanged', () => {
+        epoch++;
+        clearTimeout(timer);
+        owner = getAccountId();
+        busy = retry = failed = synced = false;
+        editing = rating = null;
+        dialog.close();
+        annotationRequests.clear();
+        attempted.clear();
+        draft = readLocal();
+        mode = draft.finishedAt ? (scoredBooks(draft.books, library.axesFor).length ? 'result' : 'edit') : 'landing';
+        route();
+        requestSync();
+    });
+    window.addEventListener('mapSyncRequested', () => requestSync());
     window.addEventListener('profileUpdated', () => {
         if (mode === 'landing' && !publicShelf) render();
         else refreshQueue();
@@ -849,12 +1005,13 @@ export function initIntellectualMap(openClub) {
     });
     window.addEventListener('hashchange', route);
     route();
+    requestSync();
     return {
         activate: () => {
             if (!location.hash.startsWith(PUBLIC_PREFIX)) resumeAnalysis();
         },
         getReaction: book => draft.books.find(item => bookKey(item) === bookKey(book))?.reaction ?? '',
-        rateClubBook: book => showRating(book, true),
+        rateClubBook: book => showRating(book),
         axesFor: library.axesFor,
         getReadingTaste: () => summarizeReadingAxes(draft.books, library.axesFor, reactionWeight),
     };

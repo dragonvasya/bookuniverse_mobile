@@ -260,6 +260,26 @@ export async function pushShelfChanges(userId, { save, remove }) {
     }
 }
 
+export async function syncMapBooks(userId, changes) {
+    const sb = cloud(userId);
+    const rows = Object.entries(changes).map(([book_key, { book, changed_at }]) =>
+        ({ user_id: userId, book_key, book, changed_at }));
+    if (rows.length) {
+        const { error } = await sb.from('user_map_books').upsert(rows, { onConflict: 'user_id,book_key' });
+        if (error) throw error;
+    }
+    const result = [];
+    for (let start = 0; ; start += 500) {
+        const { data, error } = await sb.from('user_map_books')
+            .select('book_key,book,changed_at').eq('user_id', userId)
+            .order('changed_at').order('book_key').range(start, start + 499);
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error('Не удалось загрузить карту');
+        result.push(...data);
+        if (data.length < 500) return result;
+    }
+}
+
 export async function updateCloudProfile(userId, changes) {
     const payload = { id: userId, updated_at: new Date().toISOString() };
     if (changes.name !== undefined) payload.username = changes.name;

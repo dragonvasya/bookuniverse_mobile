@@ -80,6 +80,10 @@ function readProfile(id) {
     };
 }
 
+export function getAccountId() {
+    return currentCloudUser?.id || null;
+}
+
 export function getProfile() {
     return readProfile(currentCloudUser?.id);
 }
@@ -206,6 +210,7 @@ export async function syncWithCloud(silent = false) {
     const version = sessionVersion;
     const task = { again: false };
     runningSync = task;
+    window.dispatchEvent(new Event('mapSyncRequested'));
     syncFailed = false;
     renderProfile();
     task.promise = syncAccount(currentCloudUser, version);
@@ -1017,6 +1022,7 @@ export function initProfile() {
             runningSync = null;
             lastSync = 0;
             syncFailed = false;
+            window.dispatchEvent(new Event('mapAccountChanged'));
             window.dispatchEvent(new Event('profileUpdated'));
             window.dispatchEvent(new Event('selectedClubUpdated'));
             renderProfile();

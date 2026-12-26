@@ -251,3 +251,14 @@
     .thinking-intro h2 { font-size: clamp(31px, 10vw, 40px); }
     .thinking-content { padding-inline: 12px; }
 }
+.thinking-backups:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 14px;
+    margin: 18px auto;
+    padding: 0 16px 24px;
+    font-size: 13px;
+}
+.thinking-backups button { cursor: pointer; font: inherit; }

@@ -97,3 +97,33 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- Private map reactions are independent of shelf status. Null is a removal
+-- marker, so a delayed write from another device cannot recreate a removed item.
+create table if not exists public.user_map_books (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  book_key text not null check (length(book_key) between 1 and 800),
+  book jsonb check (book is null or (jsonb_typeof(book) = 'object'
+    and book ? 'title' and length(book->>'title') between 1 and 120
+    and octet_length(book::text) <= 65536)),
+  changed_at timestamptz not null default now(),
+  primary key (user_id, book_key)
+);
+alter table public.user_map_books enable row level security;
+revoke all on public.user_map_books from public, anon, authenticated;
+grant select, insert, update on public.user_map_books to authenticated;
+drop policy if exists "Own map books" on public.user_map_books;
+create policy "Own map books" on public.user_map_books for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+create or replace function public.keep_newer_map_book()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.changed_at <= old.changed_at then return null; end if;
+  return new;
+end;
+$$;
+revoke execute on function public.keep_newer_map_book() from public, anon, authenticated;
+drop trigger if exists keep_newer_map_book on public.user_map_books;
+create trigger keep_newer_map_book before update on public.user_map_books
+  for each row execute function public.keep_newer_map_book();
