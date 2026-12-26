@@ -1,30 +1,30 @@
 ﻿/**
  * profile.js — Личный профиль читателя (Этап 1: Local-First + Supabase Cloud Sync).
  * Хранение отметок «Прочитано» и «В планах» в localStorage и Supabase.
- * Вход в 1 клик через Telegram и Email, расчёт совместимости с клубами.
+ * Вход по почте, расчёт совместимости с клубами.
  */
 
 import { getDB } from '@db';
 import { normalizeShelfTitle as normalizeTitle } from '../data/reading-rankings.js';
 import {
-    getCurrentUser,
-    fetchCloudShelf,
-    fetchCloudProfile,
-    syncLocalShelfToCloud,
-    syncClubToCloud,
-    saveCloudBookStatus,
-    removeCloudBookStatus,
-    updateCloudProfile,
-    signOut as supabaseSignOut,
-    onAuthStateChange,
-    isSupabaseConfigured
+    fetchCloudShelf, fetchCloudProfile, pushShelfChanges, updateCloudProfile,
+    signOut as supabaseSignOut, onAuthStateChange
 } from '../services/supabase.js';
+import { planShelfChanges, queueBook, reconcileShelf } from '../services/shelf-sync.js';
 import { openAuthModal } from './authModal.js';
 
 const STORAGE_KEY = 'bookuniverse_local_profile_v1';
-
+const CLUB_KEY = 'bookuniverse_my_club_v1';
 let currentCloudUser = null;
-let isCloudSyncing = false;
+let sessionVersion = 0;
+let runningSync = null;
+let syncFailed = false;
+let syncTimer;
+let lastSync = 0;
+
+function scopedKey(key, id = currentCloudUser?.id) {
+    return id ? key + ':' + id : key;
+}
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -66,134 +66,162 @@ const DEFAULT_PROFILE = {
     books: {} // { [bookKey]: { status: 'read'|'want', dateAdded, title, author, coverUrl } }
 };
 
-export function getProfile() {
+function readProfile(id) {
+    let parsed;
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-            const parsed = JSON.parse(raw);
-            return {
-                user: { ...DEFAULT_PROFILE.user, ...(parsed.user || {}) },
-                books: parsed.books || {}
-            };
-        }
-    } catch (_) {}
-    return JSON.parse(JSON.stringify(DEFAULT_PROFILE));
+        parsed = JSON.parse(localStorage.getItem(scopedKey(STORAGE_KEY, id)));
+    } catch { /* No local profile yet. */ }
+    return {
+        user: { ...DEFAULT_PROFILE.user, ...parsed?.user },
+        books: parsed?.books || {},
+        pendingBooks: parsed?.pendingBooks || {},
+        pendingUser: parsed?.pendingUser || {},
+        importedAt: parsed?.importedAt || null
+    };
+}
+
+export function getProfile() {
+    return readProfile(currentCloudUser?.id);
 }
 
 function saveProfile(profile) {
+    localStorage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(profile));
+    window.dispatchEvent(new CustomEvent('profileUpdated', { detail: profile }));
+}
+
+function saveEdit(profile) {
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-        window.dispatchEvent(new CustomEvent('profileUpdated', { detail: profile }));
-    } catch (_) {}
+        saveProfile(profile);
+        scheduleSync();
+        return true;
+    } catch {
+        showToast('Не удалось сохранить изменения на устройстве', 'ph-warning');
+        return false;
+    }
 }
 
 export function getBookStatus(book) {
-    const key = getBookKey(book);
-    if (!key) return null;
-    const profile = getProfile();
-    return profile.books[key]?.status || null;
+    return getProfile().books[getBookKey(book)]?.status || null;
 }
 
 export function setBookStatus(book, status) {
     const key = getBookKey(book);
-    if (!key) return;
+    if (!key) return false;
     const profile = getProfile();
-
-    if (!status) {
-        delete profile.books[key];
-        if (currentCloudUser) {
-            removeCloudBookStatus(key);
-        }
-    } else {
-        const bookData = {
-            status,
-            title: (book.title || '').trim(),
-            author: (book.author || '').trim(),
-            coverUrl: book.coverUrl && !book.coverUrl.startsWith('data:image/svg') ? book.coverUrl : null,
-            dateAdded: new Date().toISOString()
-        };
-        profile.books[key] = bookData;
-        if (currentCloudUser) {
-            saveCloudBookStatus(key, bookData);
-        }
-    }
-
-    saveProfile(profile);
+    const at = new Date().toISOString();
+    queueBook(profile, key, status ? {
+        status, title: (book.title || '').trim(), author: (book.author || '').trim(),
+        coverUrl: book.coverUrl && !book.coverUrl.startsWith('data:image/svg') ? book.coverUrl : null,
+        dateAdded: at
+    } : null, at);
+    return saveEdit(profile);
 }
 
-export function updateUserProfile(userData) {
+export function updateUserProfile(changes) {
     const profile = getProfile();
-    profile.user = { ...profile.user, ...userData };
-    saveProfile(profile);
-    if (currentCloudUser) {
-        updateCloudProfile(userData);
-    }
+    Object.assign(profile.user, changes);
+    Object.assign(profile.pendingUser, changes);
+    return saveEdit(profile);
 }
 
-/** Двусторонняя синхронизация с облаком Supabase */
+// Older installations and guests have no reliable owner ID. Import only by explicit choice.
+function localAdditions(profile) {
+    if (!currentCloudUser) return [];
+    const guest = readProfile(null);
+    return Object.entries(guest.books).filter(([key, book]) => {
+        if (!['read', 'want'].includes(book?.status) || profile.pendingBooks[key]) return false;
+        const time = Date.parse(book.dateAdded) || 0;
+        if (profile.importedAt && time <= Date.parse(profile.importedAt)) return false;
+        const existing = profile.books[key];
+        return !existing || (existing.status !== book.status && time > Date.parse(existing.dateAdded));
+    });
+}
+
+function importLocalBooks() {
+    const profile = getProfile();
+    const additions = localAdditions(profile);
+    if (!additions.length || !confirm(`Добавить отметки с этого устройства в профиль ${currentCloudUser.email}? Для совпадающих книг сохранится более свежий статус.`)) return;
+    profile.importedAt = new Date().toISOString();
+    for (const [key, book] of additions) {
+        queueBook(profile, key, { ...book, dateAdded: book.dateAdded || profile.importedAt }, book.dateAdded || profile.importedAt);
+    }
+    saveEdit(profile);
+}
+
+function scheduleSync(delay = 200) {
+    if (!currentCloudUser) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncWithCloud(true), delay);
+}
+
+async function syncAccount(user, version) {
+    const userId = user.id;
+    const sent = getProfile();
+    const [remote, cloudProfile] = await Promise.all([fetchCloudShelf(userId), fetchCloudProfile(userId)]);
+    if (version !== sessionVersion) return;
+    const changes = planShelfChanges(sent, remote);
+    let books = remote;
+    if (changes.remove.length || Object.keys(changes.save).length) {
+        await pushShelfChanges(userId, changes);
+        if (version !== sessionVersion) return;
+        books = await fetchCloudShelf(userId);
+    }
+    if (version !== sessionVersion) return;
+    const localClub = getSelectedClub();
+    const cloudClub = cloudProfile?.my_club_id
+        ? parseCloudClubId(cloudProfile.my_club_id, Date.parse(cloudProfile.my_club_saved_at) || 0)
+        : user.user_metadata?.my_club;
+    const updates = { ...sent.pendingUser };
+    if (localClub && (!cloudClub || localClub.savedAt > cloudClub.savedAt)) updates.club = localClub;
+    if (Object.keys(updates).length) await updateCloudProfile(userId, updates);
+    if (version !== sessionVersion) return;
+
+    const current = getProfile();
+    Object.assign(current, reconcileShelf(current, sent, books));
+    for (const [key, value] of Object.entries(sent.pendingUser)) {
+        if (current.pendingUser[key] === value) delete current.pendingUser[key];
+    }
+    for (const [field, value] of Object.entries({
+        name: cloudProfile?.username ?? user.user_metadata?.username,
+        avatar: cloudProfile?.avatar, bio: cloudProfile?.bio
+    })) {
+        if (value != null && !(field in sent.pendingUser) && !(field in current.pendingUser)) current.user[field] = value;
+    }
+    const latest = getSelectedClub();
+    if (cloudClub && (!latest || cloudClub.savedAt > latest.savedAt)) {
+        localStorage.setItem(scopedKey(CLUB_KEY), JSON.stringify(cloudClub));
+        window.dispatchEvent(new Event('selectedClubUpdated'));
+    }
+    if (JSON.stringify(current) !== JSON.stringify(getProfile())) saveProfile(current);
+    lastSync = Date.now();
+}
+
 export async function syncWithCloud(silent = false) {
     if (!currentCloudUser) return;
-    if (isCloudSyncing) return;
-    isCloudSyncing = true;
+    if (runningSync) {
+        runningSync.again = true;
+        return runningSync.promise?.catch(() => {});
+    }
+    clearTimeout(syncTimer);
+    const version = sessionVersion;
+    const task = { again: false };
+    runningSync = task;
+    syncFailed = false;
+    renderProfile();
+    task.promise = syncAccount(currentCloudUser, version);
     try {
-        if (!silent) showToast('Синхронизация...', 'ph-arrows-clockwise');
-
-        // 1. Подгружаем метаданные профиля из облака
-        const cloudProfile = await fetchCloudProfile();
-        const localProfile = getProfile();
-
-        if (cloudProfile) {
-            if (cloudProfile.username) localProfile.user.name = cloudProfile.username;
-            if (cloudProfile.avatar) localProfile.user.avatar = cloudProfile.avatar;
-            if (cloudProfile.bio) localProfile.user.bio = cloudProfile.bio;
-        }
-
-        // 1b. Синхронизация выбранного клуба (из profiles или user_metadata)
-        try {
-            const localClub = getSelectedClub();
-            const metaClub = currentCloudUser?.user_metadata?.my_club;
-            let cloudClub = null;
-            if (cloudProfile && cloudProfile.my_club_id) {
-                const cloudSavedAt = cloudProfile.my_club_saved_at
-                    ? new Date(cloudProfile.my_club_saved_at).getTime()
-                    : Date.now();
-                cloudClub = parseCloudClubId(cloudProfile.my_club_id, cloudSavedAt);
-            } else if (metaClub && (metaClub.clubId || metaClub.customName)) {
-                cloudClub = metaClub.clubId && String(metaClub.clubId).startsWith('custom::') && !metaClub.isCustom
-                    ? parseCloudClubId(metaClub.clubId, metaClub.savedAt)
-                    : metaClub;
-            }
-
-            if (cloudClub && (!localClub || (cloudClub.savedAt || 0) > (localClub.savedAt || 0))) {
-                localStorage.setItem('bookuniverse_my_club_v1', JSON.stringify(cloudClub));
-                window.dispatchEvent(new Event('selectedClubUpdated'));
-            } else if (localClub && !cloudClub) {
-                syncClubToCloud(localClub).catch(() => {});
-            }
-        } catch (_) {}
-
-        // 2. Подгружаем книги из облака
-        const cloudBooks = await fetchCloudShelf();
-        if (cloudBooks) {
-            // Объединяем локальные и облачные отметки
-            const mergedBooks = { ...localProfile.books, ...cloudBooks };
-            localProfile.books = mergedBooks;
-            saveProfile(localProfile);
-
-            // Отправляем в облако те локальные книги, которых там еще не было
-            await syncLocalShelfToCloud(mergedBooks);
-        } else {
-            // Если в облаке еще нет записей, выгружаем туда все локальные
-            await syncLocalShelfToCloud(localProfile.books);
-        }
-
-        if (!silent) showToast('Синхронизировано с облаком', 'ph-cloud-check');
-        renderProfile();
-    } catch (err) {
-        console.error('Ошибка синхронизации с Supabase:', err);
-        if (!silent) showToast('Ошибка синхронизации', 'ph-warning');
+        await task.promise;
+        if (version === sessionVersion && !silent && !task.again) showToast('Полка синхронизирована', 'ph-cloud-check');
+    } catch {
+        if (version !== sessionVersion) return;
+        syncFailed = true;
+        if (!silent) showToast('Нет связи с облаком. Изменения сохранены на устройстве.', 'ph-warning');
     } finally {
-        isCloudSyncing = false;
+        if (version === sessionVersion) {
+            runningSync = null;
+            renderProfile();
+            if (task.again) scheduleSync(0);
+        }
     }
 }
 
@@ -266,7 +294,7 @@ export function openBookStatusPicker(book) {
     sheet.className = 'm-action-sheet-backdrop';
 
     const coverHtml = book.coverUrl && !book.coverUrl.startsWith('data:image/svg')
-        ? `<img src="${book.coverUrl}" alt="${escapeHtml(book.title)}" class="m-action-sheet-cover" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('📖'))" />`
+        ? `<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" class="m-action-sheet-cover" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('📖'))" />`
         : `<div class="m-action-sheet-cover-fallback">📖</div>`;
 
     sheet.innerHTML = `
@@ -324,13 +352,13 @@ export function openBookStatusPicker(book) {
         btn.addEventListener('click', () => {
             const action = btn.dataset.status;
             if (action === 'remove') {
-                setBookStatus(book, null);
+                if (!setBookStatus(book, null)) return;
                 showToast('Удалено из профиля', 'ph-trash');
             } else if (action === 'read') {
-                setBookStatus(book, 'read');
+                if (!setBookStatus(book, 'read')) return;
                 showToast('Отмечено как прочитанное ✓', 'ph-check-circle');
             } else if (action === 'want') {
-                setBookStatus(book, 'want');
+                if (!setBookStatus(book, 'want')) return;
                 showToast('Добавлено в планы 🔖', 'ph-bookmark-simple');
             }
             close();
@@ -371,7 +399,7 @@ function parseCloudClubId(rawClubId, savedAt) {
 
 export function getSelectedClub() {
     try {
-        const raw = localStorage.getItem('bookuniverse_my_club_v1');
+        const raw = localStorage.getItem(scopedKey(CLUB_KEY));
         if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && parsed.clubId && String(parsed.clubId).startsWith('custom::') && !parsed.isCustom) {
@@ -391,7 +419,7 @@ export function getSelectedClub() {
                 ? parseCloudClubId(metaClub.clubId, metaClub.savedAt)
                 : metaClub;
             if (normalized) {
-                localStorage.setItem('bookuniverse_my_club_v1', JSON.stringify(normalized));
+                localStorage.setItem(scopedKey(CLUB_KEY), JSON.stringify(normalized));
                 return normalized;
             }
         }
@@ -405,7 +433,7 @@ function saveSelectedClubData(payload) {
         ? { clubId: payload, isCustom: false, savedAt: Date.now() }
         : { ...payload, savedAt: Date.now() };
     try {
-        localStorage.setItem('bookuniverse_my_club_v1', JSON.stringify(data));
+        localStorage.setItem(scopedKey(CLUB_KEY), JSON.stringify(data));
     } catch (_) {}
     window.dispatchEvent(new Event('selectedClubUpdated'));
     return data;
@@ -436,8 +464,8 @@ export function selectCatalogClub(clubId, db = getDB()) {
     if (!club || !canChangeClub(current)) return false;
     const isOnline = club.isOnline || club.online || club.cityId === 'online' || getOnlineCityIds(db).includes(club.cityId);
     const cityName = isOnline ? 'Онлайн' : db.cities.find(city => city.id === club.cityId)?.name ?? '';
-    const data = saveSelectedClubData({ clubId, clubName: club.name, clubColor: club.color, cityName, isCustom: false });
-    syncClubToCloud(data).catch(() => {});
+    saveSelectedClubData({ clubId, clubName: club.name, clubColor: club.color, cityName, isCustom: false });
+    scheduleSync();
     return true;
 }
 
@@ -605,14 +633,14 @@ function attachClubSelectorListeners(container, db) {
             const customContact = (customContactInput?.value || '').trim();
             const serializedId = `custom::${customName}::${customContact}::pending`;
 
-            const data = saveSelectedClubData({
+            saveSelectedClubData({
                 clubId: serializedId,
                 isCustom: true,
                 customName,
                 customContact,
                 status: 'pending'
             });
-            syncClubToCloud(data).catch(() => {});
+            scheduleSync();
             showToast('Клуб отправлен на проверку!', 'ph-clock-countdown');
             renderProfile();
         });
@@ -654,14 +682,8 @@ function attachClubSelectorListeners(container, db) {
     });
 }
 
-export async function checkAndSyncSession() {
-    try {
-        const user = await getCurrentUser();
-        if (user) {
-            currentCloudUser = user;
-            await syncWithCloud(true);
-        }
-    } catch (_) {}
+export function checkAndSyncSession() {
+    if (currentCloudUser && !runningSync) scheduleSync(0);
 }
 
 export function renderProfile() {
@@ -686,7 +708,7 @@ export function renderProfile() {
     let userSub = profile.user.bio;
     if (currentCloudUser) {
         const meta = currentCloudUser.user_metadata || {};
-        if (meta.username) displayName = meta.username;
+        if (!lastSync && meta.username && !profile.pendingUser.name) displayName = meta.username;
         if (meta.telegram_username) userSub = '@' + meta.telegram_username + ' · Авторизован через Telegram';
         else if (currentCloudUser.email && !currentCloudUser.email.includes('@telegram.bookuniverse')) userSub = currentCloudUser.email + ' · Облачный профиль';
         else if (meta.telegram_id) userSub = 'Telegram ID: ' + meta.telegram_id + ' · Синхронизировано';
@@ -697,7 +719,7 @@ export function renderProfile() {
     <div class="m-profile-hero">
         <div class="m-profile-avatar-wrap">
             <button type="button" class="m-profile-avatar" id="btn-change-avatar" title="Сменить аватар">
-                ${profile.user.avatar || '📚'}
+                ${escapeHtml(profile.user.avatar || '📚')}
                 <span class="m-avatar-edit-icon"><i class="ph ph-pencil-simple"></i></span>
             </button>
         </div>
@@ -754,7 +776,7 @@ export function renderProfile() {
         } else {
             const items = readBooks.map(book => {
                 const coverHtml = book.coverUrl
-                    ? `<img src="${book.coverUrl}" alt="${escapeHtml(book.title)}" class="m-shelf-cover" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('📖'))" />`
+                    ? `<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" class="m-shelf-cover" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('📖'))" />`
                     : `<div class="m-shelf-cover-fallback">📖</div>`;
                 return `
                 <div class="m-shelf-item" data-title="${escapeHtml(book.title)}" data-author="${escapeHtml(book.author)}">
@@ -785,7 +807,7 @@ export function renderProfile() {
         } else {
             const items = wantBooks.map(book => {
                 const coverHtml = book.coverUrl
-                    ? `<img src="${book.coverUrl}" alt="${escapeHtml(book.title)}" class="m-shelf-cover" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('📖'))" />`
+                    ? `<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" class="m-shelf-cover" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('📖'))" />`
                     : `<div class="m-shelf-cover-fallback">📖</div>`;
                 return `
                 <div class="m-shelf-item" data-title="${escapeHtml(book.title)}" data-author="${escapeHtml(book.author)}">
@@ -805,32 +827,26 @@ export function renderProfile() {
         }
     }
 
-    // Cloud Sync Card (Supabase + Telegram)
-    let syncCardHtml = '';
-    const configured = isSupabaseConfigured();
-
+    let syncCardHtml;
     if (currentCloudUser) {
-        const meta = currentCloudUser.user_metadata || {};
-        const isTelegram = meta.telegram_id || currentCloudUser.email?.includes('@telegram.bookuniverse');
-        const userIdentifier = isTelegram 
-            ? (meta.telegram_username ? `@${escapeHtml(meta.telegram_username)}` : (meta.username || 'Telegram читатель'))
-            : escapeHtml(currentCloudUser.email || 'Пользователь');
-
+        const pending = Object.keys(profile.pendingBooks).length || Object.keys(profile.pendingUser).length;
+        const ready = !syncFailed && !runningSync && !pending && lastSync;
+        const syncLabel = runningSync ? 'Синхронизация…'
+            : syncFailed ? 'Не удалось синхронизировать полку'
+            : ready ? 'Полка синхронизирована' : 'Ожидает синхронизации';
+        const additions = ready ? localAdditions(profile).length : 0;
         syncCardHtml = `
-        <div class="m-profile-sync-teaser is-connected">
-            <div class="m-sync-icon success"><i class="ph-fill ph-cloud-check"></i></div>
+        <div class="m-profile-sync-teaser ${ready ? 'is-connected' : ''}">
+            <div class="m-sync-icon ${ready ? 'success' : ''}"><i class="ph ph-${ready ? 'cloud-check' : syncFailed ? 'cloud-slash' : 'arrows-clockwise'}"></i></div>
             <div class="m-sync-text">
-                <div class="m-sync-title-row">
-                    <div class="m-sync-title">Облачная синхронизация активна</div>
-                    <span class="m-sync-badge-live">Live</span>
-                </div>
-                <div class="m-sync-desc">
-                    ${isTelegram ? '<i class="ph-fill ph-telegram-logo"></i> ' : '<i class="ph ph-envelope-simple"></i> '}
-                    <strong>${userIdentifier}</strong>
-                </div>
+                <div class="m-sync-title" role="status">${syncLabel}</div>
+                <div class="m-sync-desc"><strong>${escapeHtml(currentCloudUser.email || 'Облачный профиль')}</strong></div>
+                ${syncFailed ? '<div class="m-sync-desc">Изменения на устройстве сохранены. Проверьте связь и повторите попытку.</div>' : ''}
+                ${additions ? `<div class="m-sync-desc">На устройстве есть дополнительные книги или более свежие отметки. Их можно перенести в этот профиль.</div>
+                    <button type="button" class="m-sync-btn primary" id="btn-import-books">Добавить с устройства · ${additions}</button>` : ''}
                 <div class="m-sync-actions">
-                    <button type="button" class="m-sync-btn secondary" id="btn-cloud-sync-now" ${isCloudSyncing ? 'disabled' : ''}>
-                        <i class="ph ph-arrows-clockwise ${isCloudSyncing ? 'ph-spin' : ''}"></i> Синхронизировать
+                    <button type="button" class="m-sync-btn secondary" id="btn-cloud-sync-now" ${runningSync ? 'disabled' : ''}>
+                        <i class="ph ph-arrows-clockwise ${runningSync ? 'ph-spin' : ''}"></i> ${syncFailed ? 'Повторить' : 'Синхронизировать'}
                     </button>
                     <button type="button" class="m-sync-btn logout" id="btn-cloud-logout">
                         <i class="ph ph-sign-out"></i> Выйти
@@ -843,20 +859,18 @@ export function renderProfile() {
         <div class="m-profile-sync-teaser">
             <div class="m-sync-icon"><i class="ph ph-cloud-arrow-up"></i></div>
             <div class="m-sync-text">
-                <div class="m-sync-title">Облачная синхронизация</div>
-                <div class="m-sync-desc">
-                    Войдите в 1 клик через Telegram или Email, чтобы сохранить полку между устройствами.
-                </div>
+                <div class="m-sync-title">Книги на этом устройстве</div>
+                <div class="m-sync-desc">Войдите с одной почтой на телефоне и компьютере, чтобы синхронизировать прочитанное и планы.</div>
                 <div class="m-sync-actions">
                     <button type="button" class="m-sync-btn primary" id="btn-cloud-login">
-                        <i class="ph-fill ph-telegram-logo"></i> Войти или синхронизировать
+                        <i class="ph ph-envelope-simple"></i> Вход и регистрация
                     </button>
                 </div>
             </div>
         </div>`;
     }
 
-    container.innerHTML = heroHtml + tabContentHtml + syncCardHtml;
+    container.innerHTML = heroHtml + syncCardHtml + tabContentHtml;
 
     // Attach listeners
     // Tab switching
@@ -867,27 +881,16 @@ export function renderProfile() {
         });
     });
 
-    // Cloud sync buttons
-    container.querySelector('#btn-cloud-login')?.addEventListener('click', () => {
-        openAuthModal(() => {
-            syncWithCloud(false);
-        });
-    });
-
-    container.querySelector('#btn-cloud-setup')?.addEventListener('click', () => {
-        openAuthModal();
-    });
-
-    container.querySelector('#btn-cloud-sync-now')?.addEventListener('click', () => {
-        syncWithCloud(false);
-    });
-
+    container.querySelector('#btn-cloud-login')?.addEventListener('click', () => openAuthModal());
+    container.querySelector('#btn-import-books')?.addEventListener('click', importLocalBooks);
+    container.querySelector('#btn-cloud-sync-now')?.addEventListener('click', () => syncWithCloud(false));
     container.querySelector('#btn-cloud-logout')?.addEventListener('click', async () => {
-        if (confirm('Вы действительно хотите выйти из аккаунта на этом устройстве?')) {
+        if (!confirm('Выйти из аккаунта на этом устройстве?')) return;
+        try {
             await supabaseSignOut();
-            currentCloudUser = null;
             showToast('Вы вышли из аккаунта', 'ph-sign-out');
-            renderProfile();
+        } catch {
+            showToast('Не удалось выйти. Проверьте подключение.', 'ph-warning');
         }
     });
 
@@ -898,7 +901,7 @@ export function renderProfile() {
             const current = profile.user.name || 'Читатель';
             const newName = prompt('Введите ваше имя читателя:', current);
             if (newName && newName.trim()) {
-                updateUserProfile({ name: newName.trim() });
+                if (!updateUserProfile({ name: newName.trim() })) return;
                 renderProfile();
                 showToast('Имя обновлено', 'ph-user');
             }
@@ -972,7 +975,7 @@ function openAvatarPicker(currentAvatar) {
     modal.querySelectorAll('.m-avatar-choice-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const em = btn.dataset.emoji;
-            updateUserProfile({ avatar: em });
+            if (!updateUserProfile({ avatar: em })) return;
             close();
             renderProfile();
             showToast('Аватар обновлен', 'ph-sparkle');
@@ -1000,41 +1003,35 @@ export function updateHeaderProfileBadge() {
 
 // ── Init ──────────────────────────────────────────────────────────────
 
-export async function initProfile() {
+export function initProfile() {
     renderProfile();
     updateHeaderProfileBadge();
-
-    // Первичная проверка активной сессии Supabase
-    try {
-        currentCloudUser = await getCurrentUser();
-        if (currentCloudUser) {
-            await syncWithCloud(true);
+    // Don't issue Supabase requests while its auth callback holds the session lock.
+    onAuthStateChange((event, session) => {
+        const user = session?.user || null;
+        const changed = currentCloudUser?.id !== user?.id;
+        currentCloudUser = user;
+        if (changed) {
+            sessionVersion++;
+            clearTimeout(syncTimer);
+            runningSync = null;
+            lastSync = 0;
+            syncFailed = false;
+            window.dispatchEvent(new Event('profileUpdated'));
+            window.dispatchEvent(new Event('selectedClubUpdated'));
             renderProfile();
         }
-    } catch (_) {}
-
-    // Подписка на изменения состояния авторизации (вход / выход)
-    onAuthStateChange(async (event, session) => {
-        const prevUser = currentCloudUser;
-        currentCloudUser = session?.user || null;
-
-        if (event === 'SIGNED_IN' && currentCloudUser) {
-            await syncWithCloud(false);
-            renderProfile();
-        } else if (event === 'SIGNED_OUT') {
-            currentCloudUser = null;
-            renderProfile();
-        } else if (prevUser?.id !== currentCloudUser?.id) {
-            renderProfile();
-        }
+        if (user && (changed || event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) scheduleSync(0);
     });
 
+    window.addEventListener('online', () => scheduleSync(0));
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') scheduleSync(0);
+    });
     window.addEventListener('profileUpdated', () => {
         updateHeaderProfileBadge();
         const profilePage = document.getElementById('page-profile');
-        if (profilePage && profilePage.classList.contains('active')) {
-            renderProfile();
-        }
+        if (profilePage?.classList.contains('active')) renderProfile();
     });
 }
 

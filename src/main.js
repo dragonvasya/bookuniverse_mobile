@@ -18,7 +18,7 @@ import { initProfile, renderProfile, checkAndSyncSession } from './modules/profi
 const pages = document.querySelectorAll('.m-page');
 const navBtns = document.querySelectorAll('.m-nav-btn');
 
-async function switchTab(targetPage) {
+function switchTab(targetPage) {
     pages.forEach(p => p.classList.toggle('active', p.dataset.page === targetPage));
     navBtns.forEach(b => b.classList.toggle('active', b.dataset.page === targetPage));
 
@@ -28,8 +28,8 @@ async function switchTab(targetPage) {
     }
 
     if (targetPage === 'profile') {
-        await checkAndSyncSession();
         renderProfile();
+        checkAndSyncSession();
     }
     if (targetPage === 'thinking') thinking.activate();
 
@@ -78,13 +78,16 @@ const thinking = initIntellectualMap((clubId, options) => {
 });
 
 // ── Telegram WebApp (Mini App) initialization ────────────────────────
-if (window.Telegram?.WebApp) {
+function initTelegram() {
+    if (!window.Telegram?.WebApp) return;
     try {
         const tg = window.Telegram.WebApp;
         tg.ready();
         tg.expand();
     } catch (_) {}
 }
+if (window.Telegram?.WebApp) initTelegram();
+else document.getElementById('telegram-sdk')?.addEventListener('load', initTelegram, { once: true });
 
 function openLinkedMap() {
     if (isIntellectualMapLink()) switchTab('thinking');

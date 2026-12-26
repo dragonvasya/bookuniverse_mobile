@@ -16,6 +16,9 @@ create table if not exists public.profiles (
   updated_at timestamp with time zone default timezone('utc'::text, now())
 );
 
+alter table public.profiles add column if not exists my_club_id text;
+alter table public.profiles add column if not exists my_club_saved_at timestamptz;
+
 -- 2. Таблица полок пользователей (прочитанные книги и книги в планах)
 create table if not exists public.user_books (
   id uuid default gen_random_uuid() primary key,
