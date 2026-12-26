@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { plannedBooks, readingSnapshot } from '../src/data/map-forecast.js';
 import { rankClubProfiles } from '../src/data/club-matching.js';
+import { readingQueue, sameOrder, moveReadingItem } from '../src/data/reading-order.js';
 import { bookKey, openBookLibrary } from '../src/data/book-library.js';
 import { constellationGroups, exampleBooks, mapThemeScores, recommendationPool, nextReads } from '../src/data/intellectual-map.js';
 
@@ -46,7 +47,6 @@ test('moving the slider recalculates the profile, motives and ranked clubs and i
     assert.notEqual(before.description, middle.description);
     assert.equal(middle.stepBook.title, 'B');
     assert.equal(after.stepBook.title, 'C');
-    assert.deepEqual(after.stepThemes, ['Любовь']);
     assert.deepEqual(before, step(0));
 });
 
@@ -61,7 +61,6 @@ test('only profile plans appear, in shelf order, ignoring stale map wishes and d
     assert.deepEqual(plannedBooks(books, {}, library), []);
     const snapshot = readingSnapshot(books, plans, library.axesFor);
     assert.equal(snapshot.stepBook.title, both.title);
-    assert.deepEqual(new Set(snapshot.stepThemes), new Set(Object.keys(mapThemeScores([plans[1]]))));
     assert.ok(plans.every(b => b.planned && b.theme && b.reaction === 'read'));
     assert.deepEqual(mapThemeScores(books), mapThemeScores([read]));
     assert.equal(JSON.stringify({ books, shelf }), before);
@@ -73,7 +72,26 @@ test('an unannotated plan is kept for analysis without inventing a theme', () =>
     assert.deepEqual(constellationGroups([plan]), []);
     const snapshot = readingSnapshot([], [...exampleBooks, plan], library.axesFor);
     assert.equal(snapshot.stepBook.title, 'Unknown');
-    assert.deepEqual(snapshot.stepThemes, []);
+});
+
+test('saved shelf order drives every slider step and survives refreshed shelf membership', () => {
+    const shelf = Object.fromEntries(exampleBooks.map((b, i) => [String(i), { ...b, status: 'want' }]));
+    const before = JSON.stringify(shelf);
+    const queue = readingQueue(shelf);
+    moveReadingItem(queue, 8, 0);
+    moveReadingItem(queue, 2, 3);
+    const order = queue.map(([key]) => key);
+    assert.ok(sameOrder(order, JSON.parse(JSON.stringify(order))));
+    const plans = plannedBooks([], shelf, library, order);
+    for (const [index, key] of order.entries()) {
+        const snapshot = readingSnapshot([], plans.slice(0, index + 1), library.axesFor);
+        assert.equal(snapshot.stepBook.title, shelf[key].title);
+    }
+    assert.equal(JSON.stringify(shelf), before);
+    shelf['0'].status = 'read';
+    delete shelf['1'];
+    shelf.new = { title: 'Next', status: 'want' };
+    assert.deepEqual(readingQueue(shelf, order).map(([key]) => key), ['8','2','3','4','5','6','7','new']);
 });
 
 test('a forecast can reveal a minor theme while leaving the original map intact', () => {

@@ -285,6 +285,7 @@ export async function updateCloudProfile(userId, changes) {
     if (changes.name !== undefined) payload.username = changes.name;
     if (changes.avatar !== undefined) payload.avatar = changes.avatar;
     if (changes.bio !== undefined) payload.bio = changes.bio;
+    if (changes.readingOrder !== undefined) payload.reading_order = changes.readingOrder;
     const { error } = await cloud(userId).from('profiles').upsert(payload, { onConflict: 'id' });
     if (error) throw error;
 }

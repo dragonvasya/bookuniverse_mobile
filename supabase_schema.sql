@@ -18,6 +18,7 @@ create table if not exists public.profiles (
 
 alter table public.profiles add column if not exists my_club_id text;
 alter table public.profiles add column if not exists my_club_saved_at timestamptz;
+alter table public.profiles add column if not exists reading_order text[] not null default '{}'::text[];
 
 -- Once chosen, a membership has no expiry. Only a different, non-empty
 -- selection starts a new 14-day interval. The database supplies the clock.

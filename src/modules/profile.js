@@ -11,6 +11,7 @@ import {
     signOut as supabaseSignOut, onAuthStateChange
 } from '../services/supabase.js';
 import { planShelfChanges, queueBook, reconcileShelf } from '../services/shelf-sync.js';
+import { readingQueue, moveReadingItem, sameOrder } from '../data/reading-order.js';
 import { CLUB_WAIT_MS, canChangeClub, chooseClub, clubFromCloud, clubTime, shouldSendClub } from '../services/club-membership.js';
 import { openAuthModal } from './authModal.js';
 
@@ -187,11 +188,11 @@ async function syncAccount(user, version) {
     const current = getProfile();
     Object.assign(current, reconcileShelf(current, sent, books));
     for (const [key, value] of Object.entries(sent.pendingUser)) {
-        if (current.pendingUser[key] === value) delete current.pendingUser[key];
+        if (current.pendingUser[key] === value || (key === 'readingOrder' && sameOrder(current.pendingUser[key], value))) delete current.pendingUser[key];
     }
     for (const [field, value] of Object.entries({
         name: cloudProfile?.username ?? user.user_metadata?.username,
-        avatar: cloudProfile?.avatar, bio: cloudProfile?.bio
+        avatar: cloudProfile?.avatar, bio: cloudProfile?.bio, readingOrder: cloudProfile?.reading_order
     })) {
         if (value != null && !(field in sent.pendingUser) && !(field in current.pendingUser)) current.user[field] = value;
     }
@@ -698,6 +699,83 @@ export function checkAndSyncSession() {
     if (currentCloudUser && !runningSync) scheduleSync(0);
 }
 
+export function openReadingOrder() {
+    const profile = getProfile();
+    const queue = readingQueue(profile.books, profile.user.readingOrder);
+    if (queue.length < 2 || document.getElementById('reading-order-dialog')) return;
+    const original = queue.map(([key]) => key);
+    const dialog = document.createElement('dialog');
+    dialog.id = 'reading-order-dialog';
+    dialog.className = 'm-club-dialog m-reading-dialog';
+    dialog.setAttribute('aria-labelledby', 'reading-order-title');
+    dialog.innerHTML = `<header><h2 id="reading-order-title">Порядок чтения</h2>
+        <p>Перемещайте книги стрелками или перетаскивайте их мышью. Ползунок в «Созвездиях» пройдёт по этому списку.</p></header>
+        <ol></ol><footer><button type="button" data-cancel>Отмена</button>
+        <button type="button" data-save disabled>Сохранить</button></footer>`;
+    const list = dialog.querySelector('ol');
+    const save = dialog.querySelector('[data-save]');
+    let dragging = null;
+    function draw() {
+        list.innerHTML = queue.map(([, book], index) => `<li draggable="true" data-row="${index}">
+            <span>${index + 1}</span>
+            <div><strong>${escapeHtml(book.title)}</strong><small>${escapeHtml(book.author || '')}</small></div>
+            <button type="button" data-move="-1" aria-label="Выше · ${escapeHtml(book.title)}" ${index === 0 ? 'disabled' : ''}>↑</button>
+            <button type="button" data-move="1" aria-label="Ниже · ${escapeHtml(book.title)}" ${index === queue.length - 1 ? 'disabled' : ''}>↓</button>
+        </li>`).join('');
+        save.disabled = sameOrder(original, queue.map(([key]) => key));
+    }
+    function move(from, to) {
+        if (from === to) return;
+        moveReadingItem(queue, from, to);
+        draw();
+        const row = list.children[to];
+        const next = row.querySelector(`[data-move="${Math.sign(to - from)}"]:enabled`) ?? row.querySelector('button:enabled');
+        next.focus({ preventScroll: true });
+        row.scrollIntoView({ block: 'nearest' });
+    }
+    list.addEventListener('click', event => {
+        const button = event.target.closest('[data-move]');
+        if (!button || button.disabled) return;
+        const from = Number(button.closest('li').dataset.row);
+        move(from, from + Number(button.dataset.move));
+    });
+    list.addEventListener('dragstart', event => {
+        dragging = Number(event.target.closest('li').dataset.row);
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(dragging));
+    });
+    function clearTarget() {
+        list.querySelector('.is-target')?.classList.remove('is-target');
+    }
+    list.addEventListener('dragover', event => {
+        if (dragging === null) return;
+        event.preventDefault();
+        clearTarget();
+        event.target.closest('li')?.classList.add('is-target');
+    });
+    list.addEventListener('dragend', () => { dragging = null; clearTarget(); });
+    list.addEventListener('drop', event => {
+        event.preventDefault();
+        const row = event.target.closest('li');
+        clearTarget();
+        if (row && dragging !== null) move(dragging, Number(row.dataset.row));
+        dragging = null;
+    });
+    dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+    save.onclick = () => {
+        const current = getProfile();
+        const readingOrder = readingQueue(current.books, queue.map(([key]) => key)).map(([key]) => key);
+        if (updateUserProfile({ readingOrder })) {
+            dialog.close();
+            showToast('Порядок чтения сохранён', 'ph-check-circle');
+        }
+    };
+    dialog.onclose = () => dialog.remove();
+    draw();
+    document.body.appendChild(dialog);
+    dialog.showModal();
+}
+
 export function renderProfile() {
     const container = document.getElementById('profile-content');
     if (!container) return;
@@ -706,7 +784,7 @@ export function renderProfile() {
     const profile = getProfile();
 
     const readBooks = Object.values(profile.books).filter(b => b.status === 'read');
-    const wantBooks = Object.values(profile.books).filter(b => b.status === 'want');
+    const wantBooks = readingQueue(profile.books, profile.user.readingOrder).map(([, book]) => book);
     const clubMatches = calculateClubMatches(db);
 
     const clubHeroBadgeHtml = buildClubHeroBadgeHtml(db);
@@ -818,7 +896,7 @@ export function renderProfile() {
                 </div>
             </div>`;
         } else {
-            const items = wantBooks.map(book => {
+            const items = wantBooks.map((book, index) => {
                 const coverHtml = book.coverUrl
                     ? `<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" class="m-shelf-cover" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('📖'))" />`
                     : `<div class="m-shelf-cover-fallback">📖</div>`;
@@ -829,6 +907,7 @@ export function renderProfile() {
                         <button type="button" class="m-shelf-status-btn is-want" title="Изменить статус">
                             <i class="ph-fill ph-bookmark-simple"></i>
                         </button>
+                        <span class="m-reading-number">${index + 1}</span>
                     </div>
                     <div class="m-shelf-info">
                         <div class="m-shelf-title">${escapeHtml(book.title)}</div>
@@ -836,7 +915,8 @@ export function renderProfile() {
                     </div>
                 </div>`;
             }).join('');
-            tabContentHtml = `<div class="m-shelf-grid">${items}</div>`;
+            tabContentHtml = `${wantBooks.length > 1 ? '<button type="button" class="m-reading-edit" data-reading-order>Порядок чтения</button>' : ''}
+                <div class="m-shelf-grid">${items}</div>`;
         }
     }
 
@@ -884,6 +964,7 @@ export function renderProfile() {
     }
 
     container.innerHTML = heroHtml + syncCardHtml + tabContentHtml;
+    container.querySelector('[data-reading-order]')?.addEventListener('click', openReadingOrder);
     clearTimeout(clubTimer);
     if (membership) {
         const showChange = () => {
@@ -1047,6 +1128,7 @@ export function initProfile() {
         if (changed) {
             sessionVersion++;
             clubDialog?.close();
+            document.querySelector('#reading-order-dialog')?.close();
             clearTimeout(syncTimer);
             runningSync = null;
             lastSync = 0;
