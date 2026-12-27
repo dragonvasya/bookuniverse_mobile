@@ -10,56 +10,119 @@ function noise(index) {
     return value - Math.floor(value);
 }
 
-function layout(books, { columns = 2, maxGroups = Infinity } = {}) {
+// Camera looks along +Z. Thematic share sets distance, independently of the
+// weight of a single book. Tilt each plane before projecting its vertices.
+function projectPlane(depth, index, radius) {
+    const tilt = .28 + .26 * depth;
+    const yaw = (index % 2 ? -1 : 1) * (.13 + .18 * depth);
+    const focal = 700;
+    const z = focal * depth * .93;
+    const scale = focal / (focal + z);
+    function project({ x, y }) {
+        const dx = radius * x * Math.cos(yaw);
+        const dy = radius * (y * Math.cos(tilt) + x * Math.sin(yaw) * Math.sin(tilt));
+        const dz = radius * (y * Math.sin(tilt) - x * Math.sin(yaw) * Math.cos(tilt));
+        const k = focal / (focal + z + dz);
+        return { x: dx * k, y: dy * k, k };
+    }
+    return { scale, z, project };
+}
+
+export function layout(books, { maxGroups = Infinity, viewport = 620, measure } = {}) {
     const groups = constellationGroups(books).slice(0, maxGroups);
-    columns = Math.min(columns, Math.max(1, groups.length));
-    const cellWidth = WIDTH / columns;
-    const maxRadius = columns === 1 ? 160 : cellWidth * .235;
-    const rowHeight = Math.ceil(maxRadius * 2 + 125);
-    const height = Math.max(rowHeight, Math.ceil(groups.length / columns) * rowHeight);
-    const maxScore = groups[0]?.score ?? 1;
+    const maxScore = Math.max(0, ...groups.map(group => group.score)) || 1;
     const maxContribution = Math.max(0, ...groups.flatMap(group => group.books.map(entry => entry.contribution))) || 1;
     const order = new Map(books.map((book, index) => [bookKey(book), index]));
-    const placed = groups.map((group, groupIndex) => {
-        const row = Math.floor(groupIndex / columns);
-        const rowSize = Math.min(groups.length - row * columns, columns);
-        const labelWidth = cellWidth * .78;
-        const horizontalShift = Math.sin(row * 2.1 + .8) * cellWidth * .13 + (noise(groupIndex * 3 + 12) - .5) * cellWidth * .08;
-        const verticalShift = Math.sin(groupIndex * 2.7 + row * 1.8 - .9) * 25;
-        const center = (groupIndex % columns + .5) * cellWidth + (columns - rowSize) * cellWidth / 2 + horizontalShift;
-        const cx = Math.max(labelWidth / 2 + 8, Math.min(WIDTH - labelWidth / 2 - 8, center));
-        const cy = row * rowHeight + maxRadius + 27 + verticalShift;
-        const radius = (maxRadius - 14) * (.62 + .38 * Math.sqrt(group.score / maxScore));
+    const unit = WIDTH / Math.max(260, viewport);
+    const fieldRadius = groups.length === 1 ? 108 : Math.min(104, 70 + viewport * .065);
+    const placed = groups.map((group, index) => {
+        const depth = 1 - group.score / maxScore;
+        const { scale, z, project } = projectPlane(depth, index, fieldRadius);
         const visible = group.books.filter(entry => entry.visible)
             .sort((a, b) => order.get(a.key) - order.get(b.key));
         const { points: slots, paths, capacity } = constellationPattern(group.name, visible.map(entry => entry.key));
         const points = visible.map(entry => {
-            const slot = slots.get(entry.key);
-            const size = Math.min(15 * Math.sqrt(entry.contribution / maxContribution),
-                radius * .52 / Math.sqrt(visible.length));
-            return { ...entry, size, x: cx + slot.x * radius, y: cy + slot.y * radius };
+            const { x, y, k } = project(slots.get(entry.key));
+            const size = Math.max(4, Math.min(18 * Math.sqrt(entry.contribution / maxContribution),
+                60 / Math.sqrt(visible.length)) * k);
+            return { ...entry, size, x, y };
         });
-        return {
-            ...group, cx, cy, radius, points, paths, capacity,
-            labelY: Math.max(cy, ...points.map(point => point.y + point.size * 1.55)) + 33,
-            labelWidth,
-        };
+        // Project the arcs as well as the stars so both stay on the same tilted plane.
+        const lines = paths.map(({ a, b, center, radius, start, arc }) => {
+            if (!center) return [project(a), project(b)];
+            return Array.from({ length: 13 }, (_, i) => {
+                const angle = start + arc * i / 12;
+                return project({ x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) });
+            });
+        });
+        const extent = points.concat(lines.flat());
+        const top = Math.min(0, ...extent.map(p => p.y - (p.size || 0) * 1.65));
+        const bottom = Math.max(0, ...extent.map(p => p.y + (p.size || 0) * 1.65));
+        const font = Math.max(11 * unit, 31 * (.76 + .24 * scale));
+        const textWidth = measure?.(group.name, font) ?? group.name.length * font * .58;
+        const labelWidth = Math.min(478, Math.ceil(textWidth + 29 * unit + 18));
+        const width = Math.max(labelWidth, 2.15 * fieldRadius * scale + 44, 202);
+        const gap = Math.max(34, 15 * unit);
+        const field = Math.max(90 * scale, bottom - top);
+        return { ...group, index, points, lines, capacity, depth, scale, z, font, width, labelWidth,
+            field, mid: (bottom + top) / 2, gap };
     });
-    return { groups: placed, height };
+    // Mix distant and foreground clusters without letting their captions collide.
+    const remaining = placed.slice().sort((a, b) => a.z - b.z);
+    let y = 15;
+    while (remaining.length) {
+        const near = remaining.shift();
+        const row = [near];
+        let free = WIDTH - near.width;
+        while (remaining.length && row.length < 4) {
+            let next = remaining.length - 1;
+            while (next >= 0 && remaining[next].width + 12 > free) next--;
+            if (remaining.length === 2 && row.length >= 3) break;
+            if (next < 0) break;
+            const [item] = remaining.splice(next, 1);
+            if (row.length % 2) row.push(item);
+            else row.unshift(item);
+            free -= item.width;
+        }
+        if (row.length === 2 && near.index % 2) row.reverse();
+        const spacing = free / row.length;
+        const tallest = Math.max(...row.map(item => item.field));
+        let x = spacing / 2;
+        for (const item of row) {
+            const { field, mid, gap, width } = item;
+            const offset = (tallest - field) * (.16 + .67 * noise(item.index + 4));
+            item.cx = x + width / 2;
+            item.cy = y + offset + field / 2 - mid;
+            item.labelY = y + offset + field + gap;
+            for (const point of item.points) {
+                point.x += item.cx;
+                point.y += item.cy;
+            }
+            x += width + spacing;
+        }
+        y = Math.max(...row.map(item => item.labelY + item.gap)) + 18;
+    }
+    return { groups: placed, height: Math.max(180, Math.ceil(y)), unit };
 }
 
-function drawSky(context, { groups, height }, selectedKey = '', drawLabels = true, stepBook) {
+function drawSky(context, { groups, height }, selectedKey = '', drawLabels = true, stepBook, camera = { x: 0, y: 0 }) {
     const sky = context.createLinearGradient(0, 0, WIDTH, height);
     sky.addColorStop(0, '#11172b');
     sky.addColorStop(.6, '#090e1d');
     sky.addColorStop(1, '#121627');
     context.fillStyle = sky;
     context.fillRect(0, 0, WIDTH, height);
+    const haze = context.createRadialGradient(490, height * .43, 0, 490, height * .43, 580);
+    haze.addColorStop(0, '#48438848');
+    haze.addColorStop(.55, '#28477930');
+    haze.addColorStop(1, '#14193300');
+    context.fillStyle = haze;
+    context.fillRect(0, 0, WIDTH, height);
     for (let i = 0; i < Math.ceil(height / 680 * 210); i++) {
         const radius = .45 + noise(i * 7) * 1.25;
         context.fillStyle = i % 13 ? '#c2d2ff50' : '#dce6ffab';
         context.beginPath();
-        context.arc(noise(i * 2) * WIDTH, noise(i * 3 + 6) * height, radius, 0, Math.PI * 2);
+        context.arc(noise(i * 2) * WIDTH - camera.x * radius * 5, noise(i * 3 + 6) * height - camera.y * radius * 4, radius, 0, Math.PI * 2);
         context.fill();
     }
 
@@ -73,31 +136,33 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
             const nearest = related.slice(0, index).reduce((best, candidate) =>
                 Math.hypot(candidate.x - point.x, candidate.y - point.y) < Math.hypot(best.x - point.x, best.y - point.y) ? candidate : best);
             context.beginPath();
-            context.moveTo(nearest.x, nearest.y);
-            context.lineTo(point.x, point.y);
+            context.moveTo(nearest.x + nearest.dx, nearest.y + nearest.dy);
+            context.lineTo(point.x + point.dx, point.y + point.dy);
             context.stroke();
         }
         context.setLineDash([]);
     }
 
-    for (const { name, color, cx, cy, radius, points, paths, capacity, labelWidth, labelY } of groups) {
+    for (const group of [...groups].sort((a, b) => b.z - a.z)) {
+        const { color, cx, cy, points, lines, capacity, scale } = group;
+        context.save();
+        context.translate(group.dx || 0, group.dy || 0);
         context.save();
         context.translate(cx, cy);
-        context.scale(radius, radius);
         context.strokeStyle = color;
         context.globalAlpha = (.22 + .42 * Math.min(1, points.length / capacity))
-            * Math.min(1, Math.sqrt(24 / Math.max(1, paths.length)));
-        context.lineWidth = 2.2 / radius;
+            * Math.min(1, Math.sqrt(24 / Math.max(1, lines.length))) * (.5 + .5 * scale);
+        context.lineWidth = 1 + 1.5 * scale;
         context.beginPath();
-        for (const { a, b, center, radius: r, start, arc } of paths) {
-            context.moveTo(a.x, a.y);
-            if (center) context.arc(center.x, center.y, r, start, start + arc);
-            else context.lineTo(b.x, b.y);
+        for (const line of lines) {
+            context.moveTo(line[0].x, line[0].y);
+            for (const p of line.slice(1)) context.lineTo(p.x, p.y);
         }
         context.stroke();
         context.restore();
         for (const { key, book, x, y, size } of points) {
             const selected = selectedKey && key === selectedKey;
+            context.globalAlpha = selected || book === stepBook ? 1 : .42 + .58 * scale;
             const light = book.planned ? '#68efff' : color;
             const halo = Math.max(book.planned ? 27 : 0, size * (selected ? 5 : book.planned ? 4.6 : 3.8));
             const glow = context.createRadialGradient(x, y, 0, x, y, halo);
@@ -132,39 +197,79 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
             context.arc(x, y, size * .35, 0, Math.PI * 2);
             context.fill();
         }
-        if (!drawLabels) continue;
-        context.font = '600 34px Inter, sans-serif';
+        context.restore();
+    }
+    if (!drawLabels) return;
+    for (const { name, color, cx, labelY, labelWidth, font } of groups) {
+        context.font = '600 ' + font + 'px Inter, sans-serif';
         context.textAlign = 'center';
         context.fillStyle = color;
         context.fillText(name, cx, labelY, labelWidth);
     }
 }
 
-export function drawConstellation(target, books, { onSelect, onTheme, stepBook, columns = 2, maxGroups = Infinity } = {}) {
+const charts = new WeakMap();
+
+export function drawConstellation(target, books, options = {}) {
     if (!target) return;
-    const map = layout(books, { columns, maxGroups });
-    const { groups, height } = map;
+    charts.get(target)?.dispose();
+    const { onSelect, onTheme, stepBook, maxGroups = Infinity } = options;
+    let controls;
+    let width;
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+        if (!target.isConnected) return dispose();
+        if (target.clientWidth && width !== target.clientWidth) render();
+    });
+    function render() {
+        width = target.clientWidth;
+        const selected = controls?.selected;
+        controls?.dispose();
+        controls = mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, width || 620, selected);
+    }
+    function dispose() {
+        observer?.disconnect();
+        controls?.dispose();
+    }
+    render();
+    observer?.observe(target);
+    charts.set(target, { dispose });
+    return { select: (...args) => controls.select(...args), clear: () => controls.clear() };
+}
+
+function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, viewport, selected = '') {
     const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    const map = layout(books, { maxGroups, viewport, measure(name, font) {
+        context.font = '600 ' + font + 'px Inter, sans-serif';
+        return context.measureText(name).width;
+    } });
+    const { groups, height } = map;
     canvas.width = WIDTH;
     canvas.height = height;
     canvas.setAttribute('aria-hidden', 'true');
     target.style.aspectRatio = WIDTH + '/' + height;
-    const context = canvas.getContext('2d');
-    const paint = key => drawSky(context, map, key, !onTheme, stepBook);
+    const camera = { x: 0, y: 0 };
+    const paint = () => drawSky(context, map, selected, !onTheme, stepBook, camera);
+    for (const group of groups) {
+        group.nodes = [];
+        for (const point of group.points) point.dx = point.dy = 0;
+    }
     paint();
     target.replaceChildren(canvas);
-    if (!onSelect) return;
+    if (!onSelect) return { dispose() {} };
     const buttons = [];
     function select(key, theme) {
         const group = groups.find(item => item.name === theme);
         const entry = group?.books.find(item => item.key === key);
         if (!entry) return;
         buttons.forEach(({ button, bookKey }) => button.setAttribute('aria-pressed', String(bookKey === key)));
-        paint(key);
+        selected = key;
+        paint();
         onSelect(entry, group);
     }
     function clear() {
         buttons.forEach(({ button }) => button.setAttribute('aria-pressed', 'false'));
+        selected = '';
         paint();
         onSelect(null);
     }
@@ -182,21 +287,23 @@ export function drawConstellation(target, books, { onSelect, onTheme, stepBook, 
                 if (!event.detail) return select(key, name);
                 // On small screens several touch targets can overlap.
                 const box = target.getBoundingClientRect();
-                const px = (event.clientX - box.left) * WIDTH / box.width;
-                const py = (event.clientY - box.top) * height / box.height;
+                const px = (event.clientX - box.left) * WIDTH / box.width - (groups[index].dx || 0);
+                const py = (event.clientY - box.top) * height / box.height - (groups[index].dy || 0);
                 const distance = point => Math.hypot(point.x - px, point.y - py);
                 const nearest = points.reduce((a, b) => distance(a) < distance(b) ? a : b);
                 select(nearest.key, name);
             });
             buttons.push({ button: star, bookKey: key });
-            star.setAttribute('aria-pressed', 'false');
+            star.setAttribute('aria-pressed', String(selected === key));
+            groups[index].nodes.push(star);
             target.appendChild(star);
         }
         if (onTheme) {
             const caption = document.createElement('div');
             caption.className = 'thinking-sky-label';
             caption.style.left = `${100 * cx / WIDTH}%`;
-            caption.style.top = `${100 * (labelY - 5) / height}%`;
+            caption.style.top = `${100 * labelY / height}%`;
+            caption.style.setProperty('--label-size', groups[index].font / 10 + 'cqw');
             caption.style.width = `${100 * labelWidth / WIDTH}%`;
             caption.style.setProperty('--star-color', color);
             const label = document.createElement('button');
@@ -207,10 +314,40 @@ export function drawConstellation(target, books, { onSelect, onTheme, stepBook, 
             label.addEventListener('click', () => onTheme(name));
             caption.appendChild(label);
             caption.insertAdjacentHTML('beforeend', infoButton('theme-info-' + (groups[index].infoIndex ?? index), `О созвездии «${name}»`));
+            groups[index].nodes.push(caption);
             target.appendChild(caption);
         }
     }
-    return { select, clear };
+    let frame;
+    function move(event) {
+        if (event.pointerType === 'touch' || event.buttons || event.target.closest('button')) return;
+        const box = target.getBoundingClientRect();
+        const reset = event.type === 'pointerleave';
+        camera.x = reset ? 0 : 2 * (event.clientX - box.left) / box.width - 1;
+        camera.y = reset ? 0 : 2 * (event.clientY - box.top) / box.height - 1;
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+            frame = null;
+            for (const group of groups) {
+                const shift = (group.scale - .73) * 42;
+                group.dx = camera.x * shift;
+                group.dy = camera.y * shift * .75;
+                for (const p of group.points) { p.dx = group.dx; p.dy = group.dy; }
+                const offset = `${group.dx / map.unit}px ${group.dy / map.unit}px`;
+                for (const node of group.nodes) node.style.translate = offset;
+            }
+            paint();
+        });
+    }
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        target.addEventListener('pointermove', move);
+        target.addEventListener('pointerleave', move);
+    }
+    return { select, clear, get selected() { return selected; }, dispose() {
+        cancelAnimationFrame(frame);
+        target.removeEventListener('pointermove', move);
+        target.removeEventListener('pointerleave', move);
+    } };
 }
 
 export function downloadBlob(blob, filename) {
@@ -233,7 +370,7 @@ function fitText(context, text, maxWidth) {
 
 export async function downloadPoster(books) {
     await document.fonts?.ready;
-    const map = layout(books, { columns: 3 });
+    const map = layout(books, { viewport: WIDTH });
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     const split = Math.ceil(books.length / 2);
