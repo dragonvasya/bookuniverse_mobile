@@ -305,17 +305,19 @@
 .thinking-star-hit:hover, .thinking-star-hit[aria-pressed=true] { background: radial-gradient(circle, #fff4d843, transparent 65%); }
 .thinking-sky[data-chart] { container-type: inline-size; }
 .thinking-sky-label {
-    position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center;
+    position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center;
     opacity: var(--label-opacity, 1);
     transform: translate(-50%, -50%); pointer-events: none;
 }
-.thinking-sky-label:focus-within { opacity: 1; }
+.thinking-sky-label.is-muted { opacity: .34; }
+.thinking-sky-label.is-lit, .thinking-sky-label:focus-within { opacity: 1; }
+.thinking-sky-label.is-lit .thinking-theme-hit { text-shadow: 0 0 7px #fff, 0 0 15px #adceff; }
 .thinking-sky-label button { pointer-events: auto; }
 .thinking-content .thinking-theme-hit {
     border: 0; border-radius: 5px; background: transparent; color: var(--star-color);
     font: 400 var(--label-size, 12px)/1.15 'DejaVu Sans', sans-serif;
     text-transform: uppercase; letter-spacing: var(--atlas-spacing, .16em);
-    white-space: nowrap; min-height: 30px; padding: 0;
+    white-space: nowrap; min-height: 30px; padding: 0; text-shadow: 0 1px 4px #090e1d;
 }
 .thinking-theme-hit:hover { text-decoration: underline; text-underline-offset: 3px; }
 .thinking-sky-label .thinking-info { flex: 0 0 26px; width: 26px; height: 30px; color: var(--star-color); }

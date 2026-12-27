@@ -120,9 +120,9 @@ function starChart(books, count = books.length, plans = null) {
             <div class="thinking-live-changes" data-live-changes aria-live="polite" aria-atomic="true"></div>
         </div>` : ''}
         <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite" data-info-scope>
-            <div class="thinking-info-row"><span>Нажмите на звезду, чтобы увидеть книгу, или на название созвездия, чтобы открыть список книг.</span>
+            <div class="thinking-info-row"><span>Нажмите на звезду, чтобы увидеть книгу. Наведите указатель на название или коснитесь его, чтобы увидеть связи.</span>
                 ${infoButton('map-guide', 'Как читать карту')}</div>
-            <p class="thinking-explanation" id="map-guide" hidden>В основе карты — ${bookCount(count)}. На карте видны темы с долей от 5%. Чем больше вклад книги в тему, тем крупнее её звезда. Одна книга может появиться в нескольких созвездиях.</p>
+            <p class="thinking-explanation" id="map-guide" hidden>В основе карты — ${bookCount(count)}. На карте видны темы с долей от 5%. Чем больше вклад книги в тему, тем крупнее её звезда. Одна книга может появиться в нескольких созвездиях. Чем ближе созвездие, тем больше доля темы. Размер самого рисунка зависит от фигуры. Щёлкните по названию или коснитесь его повторно, чтобы открыть список книг.</p>
         </figcaption>
         <div class="thinking-sky" data-chart aria-label="Книги на карте в виде звёзд"></div>
     </figure>`;

@@ -159,5 +159,5 @@ export function constellationPattern(theme, keys, visibleKeys = keys) {
     const used = new Set(visibleKeys.map(key => points.get(key)));
     const paths = g.paths.map(path => ({ ...path, a: g.slots[path.a], b: g.slots[path.b] }))
         .filter(path => used.has(path.a) && used.has(path.b));
-    return { points, paths, capacity };
+    return { points, paths, capacity, vertices: g.slots.slice(0, capacity) };
 }

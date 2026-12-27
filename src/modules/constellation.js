@@ -1,6 +1,6 @@
 import { constellationPattern } from '../data/constellation-patterns.js';
 import { bookKey } from '../data/book-library.js';
-import { reactionWeight, constellationGroups } from '../data/intellectual-map.js';
+import { reactionWeight, constellationGroups, THEMES } from '../data/intellectual-map.js';
 import { infoButton } from './map-info.js';
 
 const WIDTH = 1000;
@@ -45,6 +45,114 @@ function projectPlane(depth, index, radius, fixedPlane) {
     return { scale, z, project };
 }
 
+// The area describes the enclosing rectangle of a fully populated figure.
+// Keep a narrower range of motion for the outline than for star brightness.
+const skyAreas = { 'Свобода': .50, 'Самореализация': .32, 'Мораль': .25 };
+const skyZoom = scale => .68 + .36 * scale;
+
+function sharedSky(groups, anchors, columns, unit) {
+    const rows = Math.ceil(Object.keys(THEMES).length / columns);
+    const height = columns === 2 ? Math.max(1280, Math.ceil(rows * 35 * unit)) : 880;
+    const cell = WIDTH / columns;
+    const pitch = height / rows;
+    const ordered = groups.map(group => {
+        if (!anchors.has(group.name)) anchors.set(group.name, { slot: anchors.size });
+        const anchor = anchors.get(group.name);
+        // Fill separated rows first, leaving gaps for themes appearing in the forecast.
+        const row = Math.floor(anchor.slot / columns);
+        const lane = row < Math.ceil(rows / 2) ? 2 * row : 2 * (row - Math.ceil(rows / 2)) + 1;
+        const col = anchor.slot % columns;
+        group.labelX = (col + .5) * cell;
+        group.labelY = (lane + .5) * pitch;
+        group.textWidth = Math.min(cell - 14, group.labelWidth);
+        group.labelWidth = cell - 14;
+        return { group, anchor };
+    }).sort((a, b) => a.anchor.slot - b.anchor.slot);
+    const occupied = [];
+    for (const { group, anchor } of ordered) {
+        const { outline, scale, points, lines } = group;
+        const xs = outline.map(p => p.x), ys = outline.map(p => p.y);
+        const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+        const area = skyAreas[group.name] ?? .10 + .12 * noise(group.name.codePointAt(0) + group.name.length);
+        const factor = Math.min(Math.sqrt(area * WIDTH * height / (w * h)),
+            (WIDTH - 80) / (w * skyZoom(1)), (height - 80) / (h * skyZoom(1)));
+        const zoom = factor * skyZoom(scale);
+        const left = 38 - Math.min(...xs) * factor * skyZoom(1);
+        const right = WIDTH - 38 - Math.max(...xs) * factor * skyZoom(1);
+        const top = 38 - Math.min(...ys) * factor * skyZoom(1);
+        const bottom = height - 38 - Math.max(...ys) * factor * skyZoom(1);
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const x = clamp(group.labelX, left, right);
+        const y = clamp(group.labelY + (group.labelY < height / 2 ? 1 : -1) * h * factor * .27, top, bottom);
+        // Move the whole figure, never individual vertices. Cache the centre during scrubbing.
+        if (anchor.columns !== columns || anchor.height !== height) {
+            let best = Infinity;
+            for (let i = 0; i < 100; i++) {
+                const cx = clamp(x + (i ? noise(anchor.slot * 170 + i) - .5 : 0) * 360, left, right);
+                const cy = clamp(y + (i ? noise(anchor.slot * 170 + i + 70) - .5 : 0) * 360, top, bottom);
+                let cost = Math.hypot(cx - x, cy - y);
+                for (const point of points) {
+                    const px = cx + point.x * zoom, py = cy + point.y * zoom;
+                    for (const label of groups) {
+                        if (Math.abs(px - label.labelX) > label.textWidth / 2 + 12) continue;
+                        const dy = Math.abs(py - label.labelY);
+                        if (dy < 16 * unit + 10) cost += 600 + 30 * (16 * unit + 10 - dy);
+                    }
+                    for (const other of occupied) {
+                        const distance = Math.hypot(px - other.x, py - other.y);
+                        if (distance < 22 + 6 * unit) cost += 350 + 30 * (22 + 6 * unit - distance);
+                    }
+                }
+                if (cost < best) {
+                    best = cost;
+                    Object.assign(anchor, { columns, height, cx, cy });
+                }
+                if (!cost) break;
+            }
+        }
+        group.cx = anchor.cx;
+        group.cy = anchor.cy;
+        for (const p of points) {
+            p.x = group.cx + p.x * zoom;
+            p.y = group.cy + p.y * zoom;
+            occupied.push(p);
+        }
+        for (const line of lines) for (const p of line) { p.x *= zoom; p.y *= zoom; }
+        // Sparse figures can have no adjacent occupied vertices. Give isolated stars a link.
+        const local = points.map(p => ({ x: p.x - group.cx, y: p.y - group.cy }));
+        const key = p => p.x.toFixed(5) + ',' + p.y.toFixed(5);
+        const linked = new Set(lines.flatMap(line => [key(line[0]), key(line.at(-1))]));
+        for (const p of local) {
+            if (linked.has(key(p)) || local.length < 2) continue;
+            const dist = q => Math.hypot(p.x - q.x, p.y - q.y);
+            const nearest = local.filter(q => q !== p).reduce((a, b) => dist(a) < dist(b) ? a : b);
+            lines.push([p, nearest]);
+            linked.add(key(p));
+            linked.add(key(nearest));
+        }
+    }
+    // Small adjustments let captions clear the stars without reflowing on every step.
+    for (const { group, anchor } of ordered) {
+        if (anchor.labelColumns !== columns) {
+            const offsets = [0, -.10, .10, -.20, .20, -.30, .30];
+            const clearance = offset => {
+                const y = group.labelY + pitch * offset;
+                let score = Math.abs(offset) * 10;
+                for (const p of occupied) {
+                    if (Math.abs(p.x - group.labelX) > group.textWidth / 2 + 10) continue;
+                    score += Math.max(0, 14 * unit + 10 - Math.abs(p.y - y));
+                }
+                return score;
+            };
+            anchor.offset = offsets.reduce((a, b) => clearance(a) <= clearance(b) ? a : b);
+            anchor.labelColumns = columns;
+        }
+        const maxOffset = Math.max(0, pitch / 2 - 15 * unit - 14);
+        group.labelY += Math.sign(anchor.offset) * Math.min(maxOffset, pitch * Math.abs(anchor.offset));
+    }
+    return { groups, height, unit };
+}
+
 export function layout(books, { maxGroups = Infinity, viewport = 620, measure, anchors } = {}) {
     const groups = constellationGroups(books).slice(0, maxGroups);
     const columns = viewport < 450 ? 2 : viewport < 680 ? 3 : 4;
@@ -60,7 +168,7 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure, a
         // Reserve vertices for temporarily hidden books so their neighbours never shuffle.
         const keys = anchors ? group.books.map(entry => entry.key).sort((a, b) => order.get(a) - order.get(b))
             : visible.map(entry => entry.key);
-        const { points: slots, paths, capacity } = constellationPattern(group.name, keys, visible.map(entry => entry.key));
+        const { points: slots, paths, capacity, vertices } = constellationPattern(group.name, keys, visible.map(entry => entry.key));
         const points = visible.map(entry => {
             const { x, y, k } = project(slots.get(entry.key));
             const size = Math.max(4, Math.min(18 * Math.sqrt(entry.contribution / maxContribution),
@@ -86,32 +194,10 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure, a
         const gap = Math.max(34, 15 * unit);
         const field = Math.max(90 * scale, bottom - top);
         return { ...group, index, points, lines, capacity, depth, scale, z, font, width, labelWidth,
+            outline: anchors ? vertices.map(project) : null,
             field, mid: (bottom + top) / 2, gap };
     });
-    if (anchors) {
-        // Keep the same cell even when a theme temporarily drops below the visibility threshold.
-        const gap = Math.max(30, 16 * unit);
-        const pitch = 2 * fieldRadius + gap * 2 + 16;
-        let height = 180;
-        for (const group of placed) {
-            if (!anchors.has(group.name)) anchors.set(group.name, anchors.size);
-            const slot = anchors.get(group.name);
-            const row = Math.floor(slot / columns);
-            const col = slot % columns;
-            group.cx = (col + .5) * WIDTH / columns;
-            group.cy = row * pitch + fieldRadius + 18 + 14 * noise(slot);
-            group.labelWidth = WIDTH / columns - 10;
-            group.gap = gap;
-            group.radius = fieldRadius;
-            for (const point of group.points) {
-                point.x += group.cx;
-                point.y += group.cy;
-            }
-            group.labelY = group.cy + fieldRadius * group.scale + gap;
-            height = Math.max(height, Math.ceil((row + 1) * pitch + 24));
-        }
-        return { groups: placed, height, unit };
-    }
+    if (anchors) return sharedSky(placed, anchors, columns, unit);
     // Mix distant and foreground clusters without letting their captions collide.
     const remaining = placed.slice().sort((a, b) => a.z - b.z);
     let y = 15;
@@ -150,7 +236,7 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure, a
     return { groups: placed, height: Math.max(180, Math.ceil(y)), unit };
 }
 
-function drawSky(context, { groups, height }, selectedKey = '', drawLabels = true, stepBook, camera = { x: 0, y: 0 }) {
+function drawSky(context, { groups, height }, selectedKey = '', drawLabels = true, stepBook, camera = { x: 0, y: 0 }, highlight = '') {
     const sky = context.createLinearGradient(0, 0, WIDTH, height);
     sky.addColorStop(0, '#11172b');
     sky.addColorStop(.6, '#090e1d');
@@ -171,45 +257,34 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
         context.fill();
     }
 
-    if (selectedKey) {
-        const related = groups.flatMap(group => group.points.filter(point => point.key === selectedKey));
-        context.strokeStyle = '#f1d29e9b';
-        context.lineWidth = 2;
-        context.setLineDash([12, 8]);
-        for (let index = 1; index < related.length; index++) {
-            const point = related[index];
-            const nearest = related.slice(0, index).reduce((best, candidate) =>
-                Math.hypot(candidate.x - point.x, candidate.y - point.y) < Math.hypot(best.x - point.x, best.y - point.y) ? candidate : best);
-            context.beginPath();
-            context.moveTo(nearest.x + nearest.dx, nearest.y + nearest.dy);
-            context.lineTo(point.x + point.dx, point.y + point.dy);
-            context.stroke();
-        }
-        context.setLineDash([]);
-    }
-
-    for (const group of [...groups].sort((a, b) => b.z - a.z)) {
-        const { color, cx, cy, points, lines, capacity, scale } = group;
+    const layers = [...groups].sort((a, b) =>
+        Number(a.name === highlight) - Number(b.name === highlight) || b.z - a.z);
+    for (const group of layers) {
+        const lit = group.name === highlight;
+        const { color, cx, cy, points, lines, scale } = group;
         context.save();
         context.translate(group.dx || 0, group.dy || 0);
-        context.save();
-        context.translate(cx, cy);
-        context.strokeStyle = color;
-        context.globalAlpha = (.22 + .42 * Math.min(1, points.length / capacity))
-            * Math.min(1, Math.sqrt(24 / Math.max(1, lines.length))) * (.5 + .5 * scale);
-        context.lineWidth = 1 + 1.5 * scale;
-        context.beginPath();
-        for (const line of lines) {
-            context.moveTo(line[0].x, line[0].y);
-            for (const p of line.slice(1)) context.lineTo(p.x, p.y);
+        if (lit) {
+            context.save();
+            context.translate(cx, cy);
+            context.strokeStyle = color;
+            context.globalAlpha = .78 * Math.min(1, Math.sqrt(32 / Math.max(1, lines.length)));
+            context.lineWidth = 1.6 + 1.6 * scale;
+            context.shadowColor = color;
+            context.shadowBlur = 6;
+            context.beginPath();
+            for (const line of lines) {
+                context.moveTo(line[0].x, line[0].y);
+                for (const p of line.slice(1)) context.lineTo(p.x, p.y);
+            }
+            context.stroke();
+            context.restore();
         }
-        context.stroke();
-        context.restore();
         for (const { key, book, x, y, size } of points) {
             const selected = selectedKey && key === selectedKey;
-            context.globalAlpha = selected || book === stepBook ? 1 : .42 + .58 * scale;
+            context.globalAlpha = highlight ? (lit ? 1 : .18) : selected || book === stepBook ? 1 : .42 + .58 * scale;
             const light = book.planned ? '#68efff' : color;
-            const halo = Math.max(book.planned ? 27 : 0, size * (selected ? 5 : book.planned ? 4.6 : 3.8));
+            const halo = Math.max(book.planned ? 27 : 0, size * (lit ? 6 : selected ? 5 : book.planned ? 4.6 : 3.8));
             const glow = context.createRadialGradient(x, y, 0, x, y, halo);
             glow.addColorStop(0, selected ? '#fff2c9f0' : light + 'ee');
             glow.addColorStop(.3, light + '7c');
@@ -305,7 +380,20 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
     canvas.setAttribute('aria-hidden', 'true');
     target.style.aspectRatio = WIDTH + '/' + height;
     const camera = motion.camera;
-    const paint = () => drawSky(context, map, selected, !onTheme, stepBook, camera);
+    let highlight = '';
+    const paint = () => drawSky(context, map, selected, !onTheme, stepBook, camera, highlight);
+    function illuminate(name) {
+        if (highlight === name) return;
+        highlight = name;
+        for (const group of groups) {
+            group.caption?.classList.toggle('is-lit', group.name === name);
+            group.caption?.classList.toggle('is-muted', Boolean(name) && group.name !== name);
+        }
+        paint();
+    }
+    function dismiss(event) {
+        if (!event.target.closest('.thinking-theme-hit')) illuminate('');
+    }
     for (const group of groups) {
         group.nodes = [];
         for (const point of group.points) point.dx = point.dy = 0;
@@ -331,7 +419,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
         paint();
         onSelect(null);
     }
-    for (const [index, { name, color, points, cx, labelY, labelWidth }] of groups.entries()) {
+    for (const [index, { name, color, points, labelY, labelWidth }] of groups.entries()) {
         for (const { book, key, x, y } of points) {
             const star = document.createElement('button');
             star.type = 'button';
@@ -345,11 +433,15 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
                 if (!event.detail) return select(key, name);
                 // On small screens several touch targets can overlap.
                 const box = target.getBoundingClientRect();
-                const px = (event.clientX - box.left) * WIDTH / box.width - (groups[index].dx || 0);
-                const py = (event.clientY - box.top) * height / box.height - (groups[index].dy || 0);
-                const distance = point => Math.hypot(point.x - px, point.y - py);
-                const nearest = points.reduce((a, b) => distance(a) < distance(b) ? a : b);
-                select(nearest.key, name);
+                const px = (event.clientX - box.left) * WIDTH / box.width;
+                const py = (event.clientY - box.top) * height / box.height;
+                let best = Infinity;
+                let nearest;
+                for (const group of groups) for (const p of group.points) {
+                    const distance = Math.hypot(p.x + p.dx - px, p.y + p.dy - py);
+                    if (distance < best) { best = distance; nearest = { key: p.key, name: group.name }; }
+                }
+                select(nearest.key, nearest.name);
             });
             buttons.push({ button: star, bookKey: key });
             star.setAttribute('aria-pressed', String(selected === key));
@@ -359,7 +451,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
         if (onTheme) {
             const caption = document.createElement('div');
             caption.className = 'thinking-sky-label';
-            caption.style.left = `${100 * cx / WIDTH}%`;
+            caption.style.left = 100 * groups[index].labelX / WIDTH + '%';
             caption.style.top = `${100 * labelY / height}%`;
             caption.style.setProperty('--label-size', groups[index].font / 10 + 'cqw');
             caption.style.width = `${100 * labelWidth / WIDTH}%`;
@@ -369,7 +461,26 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
             label.className = 'thinking-theme-hit';
             label.textContent = name;
             label.setAttribute('aria-label', `Все книги темы «${name}»`);
-            label.addEventListener('click', () => onTheme(name));
+            let touch = false;
+            label.addEventListener('pointerdown', event => { touch = event.pointerType === 'touch'; });
+            label.addEventListener('pointerenter', event => {
+                if (event.pointerType !== 'touch') illuminate(name);
+            });
+            label.addEventListener('pointerleave', event => {
+                if (event.pointerType !== 'touch' && highlight === name) illuminate('');
+            });
+            label.addEventListener('focus', () => {
+                if (!touch && label.matches(':focus-visible')) illuminate(name);
+            });
+            label.addEventListener('blur', () => { if (highlight === name) illuminate(''); });
+            label.addEventListener('click', event => {
+                if (touch && event.detail && highlight !== name) {
+                    illuminate(name);
+                    return;
+                }
+                illuminate('');
+                onTheme(name);
+            });
             caption.appendChild(label);
             caption.insertAdjacentHTML('beforeend', infoButton('theme-info-' + (groups[index].infoIndex ?? index), `О созвездии «${name}»`));
             groups[index].caption = caption;
@@ -396,7 +507,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
             motion.scales.set(group.name, scale);
             group.scale = scale;
             group.z = 700 * (1 / scale - 1);
-            const ratio = scale / to;
+            const ratio = skyZoom(scale) / skyZoom(to);
             const shift = (scale - .73) * 42;
             group.dx = camera.x * shift;
             group.dy = camera.y * shift * .75;
@@ -405,7 +516,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
                 const [x, y, size] = stars[index];
                 p.x = group.cx + x * ratio;
                 p.y = group.cy + y * ratio;
-                p.size = size * ratio;
+                p.size = size * scale / to;
                 p.dx = group.dx;
                 p.dy = group.dy;
                 const node = group.nodes[index];
@@ -414,7 +525,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
             });
             if (group.caption) {
                 group.caption.style.setProperty('--label-opacity', labelOpacity(scale).toFixed(4));
-                group.caption.style.top = 100 * (group.cy + group.radius * scale + group.gap) / height + '%';
+                group.caption.style.top = 100 * (group.labelY + (scale - .75) * 18) / height + '%';
                 const nearFont = Math.max(11.5, Math.min(15, 23 / map.unit));
                 const farFont = Math.max(10, nearFont * .68);
                 const font = farFont + (nearFont - farFont) * (scale - .5) * 2;
@@ -429,6 +540,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
         if (progress < 1) frame = requestAnimationFrame(tick);
     }
     tick(start);
+    target.addEventListener('pointerdown', dismiss);
     function move(event) {
         if (event.pointerType === 'touch' || event.buttons || event.target.closest('button')) return;
         const box = target.getBoundingClientRect();
@@ -443,6 +555,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
     }
     return { select, clear, get selected() { return selected; }, dispose() {
         cancelAnimationFrame(frame);
+        target.removeEventListener('pointerdown', dismiss);
         target.removeEventListener('pointermove', move);
         target.removeEventListener('pointerleave', move);
     } };

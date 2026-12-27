@@ -18,12 +18,16 @@ test('forecast preserves cells and reverses at the last displayed frame', t => {
         assert.deepEqual([g.cx, g.cy], [next.cx, next.cy]);
     }
     let frame;
-    const context = new Proxy({}, { get: () => () => ({ addColorStop() {}, width: 100 }) });
+    let strokes = 0, opened = '';
+    const context = new Proxy({ stroke() { strokes++; } }, {
+        get: (obj, key) => obj[key] ?? (() => ({ addColorStop() {}, width: 100 })),
+    });
     const element = () => ({
         style: { setProperty(key, value) { this[key] = value; } },
         children: [], appendChild(node) { this.children.push(node); },
         replaceChildren(...nodes) { this.children = nodes; },
-        setAttribute() {}, insertAdjacentHTML() {}, addEventListener() {}, removeEventListener() {},
+        classList: { toggle() {} }, setAttribute() {}, insertAdjacentHTML() {},
+        addEventListener(type, fn) { this[type] = fn; }, removeEventListener() {},
         getContext: () => context,
     });
     for (const [key, value] of Object.entries({
@@ -35,11 +39,24 @@ test('forecast preserves cells and reverses at the last displayed frame', t => {
         globalThis[key] = value;
     }
     const target = element();
-    const render = list => drawConstellation(target, list, { onSelect() {}, onTheme() {} });
+    const render = list => drawConstellation(target, list, { onSelect() {}, onTheme(name) { opened = name; } });
     const caption = () => target.children.find(node => node.children[0]?.textContent === themes[5]).style;
     const size = () => parseFloat(caption()['--label-size']);
     const brightness = () => Number(caption()['--label-opacity']);
-    render(books);
+    const controls = render(books);
+    const label = target.children.find(node => node.children[0]?.textContent === themes[0]).children[0];
+    controls.select(before.groups[0].points[0].key, themes[0]);
+    assert.equal(strokes, 0);
+    label.pointerenter({ pointerType: 'mouse' });
+    assert.equal(strokes, 1);
+    label.pointerleave({ pointerType: 'mouse' });
+    assert.equal(strokes, 1);
+    label.pointerdown({ pointerType: 'touch' });
+    label.click({ detail: 1 });
+    assert.equal(opened, '');
+    assert.equal(strokes, 2);
+    label.click({ detail: 1 });
+    assert.equal(opened, themes[0]);
     const initial = size();
     const dim = brightness();
     assert.ok(dim >= .56);
@@ -57,6 +74,21 @@ test('forecast preserves cells and reverses at the last displayed frame', t => {
     frame(performance.now() + 500);
     assert.equal(size(), initial);
     assert.equal(brightness(), dim);
+});
+
+test('shared sky preserves different footprints and keeps the projected stars on screen', () => {
+    const themes = ['Свобода', 'Самореализация', 'Мораль'];
+    const books = Array.from({ length: 51 }, (_, i) =>
+        ({ title: String(i), theme: themes[i % 3], tags: {}, reaction: 'read' }));
+    for (const viewport of [260, 325, 450, 620, 680, 1000]) {
+        const { groups, height } = layout(books, { viewport, anchors: new Map() });
+        const areas = groups.map(g => {
+            for (const p of g.points) assert.ok(p.x > 0 && p.x < 1000 && p.y > 0 && p.y < height);
+            const span = axis => Math.max(...g.points.map(p => p[axis])) - Math.min(...g.points.map(p => p[axis]));
+            return span('x') * span('y') / (1000 * height);
+        });
+        for (const [i, expected] of [.50, .32, .25].entries()) assert.ok(Math.abs(areas[i] - expected) < .045);
+    }
 });
 
 test('smaller shares project farther away, with the same books and a shorter sky', () => {
