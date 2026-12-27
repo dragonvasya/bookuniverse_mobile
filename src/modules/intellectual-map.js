@@ -1,3 +1,4 @@
+import { mapTour } from './map-tour.js';
 import { keanu } from '../data/keanu.js';
 import { compareMaps } from '../data/map-comparison.js';
 import { getDB } from '@db';
@@ -121,22 +122,29 @@ function starChart(books, count = books.length, plans = null) {
                 ${plans.length > 1 ? '<button type="button" data-reading-order aria-expanded="false" aria-controls="reading-order-slot">Порядок чтения</button>' : ''}</div>
             <div class="thinking-live-changes" data-live-changes aria-live="polite" aria-atomic="true"></div>
         </div>` : ''}
+        <div data-info-scope>
         <div class="thinking-polar" data-polar hidden aria-live="polite" aria-atomic="true">
             <button type="button" data-polar-book>
                 <span aria-hidden="true">✴</span>
                 <span><small>Полярная звезда</small><strong></strong></span>
             </button>
+            ${infoButton('map-guide', 'Как читать карту')}
         </div>
-        <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite" data-info-scope>
-            <div class="thinking-info-row"><span>Нажмите на звезду, чтобы увидеть книгу. Наведите указатель на название или коснитесь его, чтобы увидеть связи.</span>
-                ${infoButton('map-guide', 'Как читать карту')}</div>
             <div class="thinking-explanation" id="map-guide" hidden>
+                <button type="button" class="thinking-quiet" data-replay-tour>Показать подсказку ещё раз</button>
                 <p>Полярная звезда — книга с наибольшей суммой размеров видимых звёзд. Учитываем вашу реакцию, вклад в каждую тему и глубину созвездия. Золотые лучи отмечают самую заметную звезду этой книги. Нажмите на название книги, чтобы увидеть её связи.</p>
                 <p>Каждый луч розы ветров указывает на тему. Чем больше её доля, тем длиннее луч и ближе звёзды. При изменении планов направления сохраняются.</p>
                 <p data-map-basics>В основе карты — ${bookCount(count)}. На карте видны темы с долей от 5%. Чем больше вклад книги в тему, тем крупнее её звезда. Одна книга может появиться в нескольких созвездиях. Чем ближе созвездие, тем больше доля темы. Размер самого рисунка зависит от фигуры. Щёлкните по названию или коснитесь его повторно, чтобы открыть список книг.</p>
             </div>
-        </figcaption>
-        <div class="thinking-sky" data-chart aria-label="Книги на карте в виде звёзд"></div>
+        </div>
+        <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite" data-info-scope hidden></figcaption>
+        <div class="thinking-stage">
+            <div class="thinking-sky" data-chart aria-label="Книги на карте в виде звёзд"></div>
+            <div class="sky-tour" hidden>
+                <div role="status" aria-atomic="true"></div>
+                <button type="button" class="thinking-primary">Поехали</button>
+            </div>
+        </div>
     </figure>`;
 }
 
@@ -516,7 +524,7 @@ export function initIntellectualMap(openClub) {
     initMapInfo(dialog);
     dialog.setAttribute('aria-labelledby', 'thinking-rating-title');
     document.body.appendChild(dialog);
-    let publicShelf;
+    let publicShelf, disposeTour;
     let routeVersion = 0;
     let shareVersion = 0;
     let shareUrl = '';
@@ -675,6 +683,8 @@ export function initIntellectualMap(openClub) {
         return plannedBooks(entries, profile.books, library, order ?? profile.user.readingOrder);
     }
     function render({ focusTitle = false, top = false } = {}) {
+        disposeTour?.();
+        disposeTour = null;
         updateBackup();
         shareUrl = '';
         shareVersion++;
@@ -705,10 +715,12 @@ export function initIntellectualMap(openClub) {
         if (chart) {
             const figure = chart.closest('.thinking-chart');
             const detail = figure.querySelector('#thinking-star-detail');
-            const initialDetail = detail.innerHTML;
+            const basics = figure.querySelector('[data-map-basics]');
+            const originalBasics = basics.textContent;
             const options = {
                 onSelect(entry, group) {
-                    detail.innerHTML = entry ? constellationBookDetail(entry, group, library.axesFor) : initialDetail;
+                    detail.hidden = !entry;
+                    detail.innerHTML = entry ? constellationBookDetail(entry, group, library.axesFor) : '';
                     detail.scrollTop = 0;
                     detail.classList.toggle('is-selected', Boolean(entry));
                     calculation.querySelectorAll('[data-constellation-book]').forEach(button =>
@@ -728,7 +740,9 @@ export function initIntellectualMap(openClub) {
             const polar = figure.querySelector('[data-polar]');
             let controls;
             function updateSky(entries, stepBook) {
+                disposeTour?.();
                 controls = drawConstellation(chart, entries, { ...options, stepBook });
+                disposeTour = mapTour(figure, controls);
                 const leader = controls.polar;
                 polar.hidden = !leader;
                 const title = leader ? `«${leader.book.title}»` : '';
@@ -783,7 +797,7 @@ export function initIntellectualMap(openClub) {
                     slider.style.setProperty('--progress', (100 * count / plans.length) + '%');
                     ends.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.step) === count)));
                     options.onSelect(null);
-                    if (count) detail.querySelector('[data-map-basics]').textContent = 'Голубое кольцо отмечает книги из планов, двойное — книгу текущего шага. Стрелки сравнивают прогноз с текущей картой.';
+                    basics.textContent = count ? 'Голубое кольцо отмечает книги из планов, двойное — книгу текущего шага. Стрелки сравнивают прогноз с текущей картой.' : originalBasics;
                     updateSky(projected, snapshot.stepBook);
                     calculation.querySelector('.thinking-calculation-body').innerHTML = calculationBody(projected, taste);
                     const open = ['motivation-info', 'club-fit-info'].filter(id => root.querySelector('#' + id)?.hidden === false);

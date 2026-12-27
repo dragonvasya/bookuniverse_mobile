@@ -412,7 +412,7 @@ export function drawConstellation(target, books, options = {}) {
     const motion = previous?.motion ?? { anchors: new Map(), scales: new Map(), shares: new Map(), camera: { x: 0, y: 0 } };
     previous?.dispose();
     const { onSelect, onTheme, stepBook, maxGroups = Infinity } = options;
-    let controls;
+    let controls, demoPhase;
     let width;
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
         if (!target.isConnected) return dispose();
@@ -423,6 +423,7 @@ export function drawConstellation(target, books, options = {}) {
         const selected = controls?.selected;
         controls?.dispose();
         controls = mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, width || 620, selected, motion);
+        if (demoPhase) controls.demo(demoPhase);
     }
     function dispose() {
         observer?.disconnect();
@@ -438,6 +439,7 @@ export function drawConstellation(target, books, options = {}) {
         }).catch(() => {}); // Keep the system fallback if the font is unavailable.
     }
     return { select: (...args) => controls.select(...args), clear: () => controls.clear(),
+        demo(phase) { demoPhase = phase; return controls.demo?.(phase); },
         get polar() { return controls.polar; } };
 }
 
@@ -454,7 +456,8 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
     target.style.aspectRatio = WIDTH + '/' + height;
     const camera = motion.camera;
     let highlight = '';
-    const paint = () => drawSky(context, map, selected, !onTheme, stepBook, camera, highlight);
+    let example;
+    const paint = () => drawSky(context, map, example ?? selected, !onTheme, stepBook, camera, highlight);
     function illuminate(name) {
         if (highlight === name) return;
         highlight = name;
@@ -628,7 +631,21 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
         target.addEventListener('pointermove', move);
         target.addEventListener('pointerleave', move);
     }
-    return { select, clear, polar: map.polar, get selected() { return selected; }, dispose() {
+    // Paint the example without changing selection, ARIA state or poster contents.
+    function demo(phase) {
+        const group = groups.find(g => g.lines.length && g.points.some(p => p.key === map.polar?.key))
+            ?? groups.find(g => g.lines.length) ?? groups.find(g => g.points.length);
+        if (!group) return;
+        const point = group.points.find(p => p.key === map.polar?.key) ?? group.points[0];
+        const node = group.nodes[group.points.indexOf(point)];
+        node.classList.toggle('is-demo-star', phase === 'star');
+        example = phase === 'star' ? { key: point.key, theme: group.name } : null;
+        const name = phase === 'theme' ? group.name : '';
+        if (highlight === name) paint();
+        else illuminate(name);
+        return { title: point.book.title, theme: group.name, bottom: group.cy < height / 2 };
+    }
+    return { select, clear, demo, polar: map.polar, get selected() { return selected; }, dispose() {
         cancelAnimationFrame(frame);
         target.removeEventListener('pointerdown', dismiss);
         target.removeEventListener('pointermove', move);

@@ -70,14 +70,16 @@
 }
 .thinking-chart { overflow: clip; }
 .thinking-polar {
+    display: flex; align-items: center; padding-right: 6px;
     background: radial-gradient(ellipse 120px 70px at 28px 50%, #d9a04e25, transparent), #12192b;
     border-bottom: 1px solid var(--thinking-line);
 }
-.thinking-polar button {
+.thinking-polar [data-polar-book] {
+    min-width: 0;
     display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 16px;
     border: 0; background: transparent; text-align: left; color: #ffdc99;
 }
-.thinking-polar [aria-hidden] { font-size: 26px; text-shadow: 0 0 14px #ffbb54aa; }
+.thinking-polar [data-polar-book] [aria-hidden] { font-size: 26px; text-shadow: 0 0 14px #ffbb54aa; }
 .thinking-polar small { display: block; font: 400 10px/1.5 'DejaVu Sans', sans-serif; letter-spacing: .19em; text-transform: uppercase; }
 .thinking-polar strong { display: block; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; color: #fff3dc; }
 .thinking-polar button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
@@ -409,3 +411,25 @@
 .keanu-compare td, .keanu-compare th { padding:8px 3px; border-bottom:1px solid var(--thinking-line); }
 .keanu-compare td { background:linear-gradient(#9dc9ff,#9dc9ff) right bottom / var(--share) 2px no-repeat; }
 .keanu-compare td:last-child { background-image:linear-gradient(var(--thinking-gold),var(--thinking-gold)); }
+.thinking-stage { position: relative; }
+.sky-tour {
+    position: absolute; z-index: 4; inset: auto 10px 10px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    color: var(--thinking-text); pointer-events: none;
+}
+.sky-tour.at-top { top: 10px; bottom: auto; }
+.sky-tour [role="status"] {
+    max-width: 320px; padding: 10px 12px; font-size: 13px; line-height: 1.4;
+    background: #101729f5; border: 1px solid #bfcff04d; border-radius: 12px;
+    box-shadow: 0 4px 20px #05081480; overflow-wrap: anywhere;
+}
+.sky-tour strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--thinking-gold); }
+.sky-tour .thinking-primary { pointer-events: auto; flex: none; min-height: 44px; box-shadow: 0 2px 14px #05081499; }
+.thinking-star-hit.is-demo-star::after {
+    content: ''; position: absolute; inset: -2px; border: 2px solid #fff3c9;
+    border-radius: 50%; box-shadow: 0 0 15px #ffda8880; pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .thinking-star-hit.is-demo-star::after { animation: sky-tap .75s ease-out 2; }
+    @keyframes sky-tap { from { transform: scale(.45); } to { transform: scale(1.45); opacity: .25; } }
+}
