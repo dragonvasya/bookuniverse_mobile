@@ -1,3 +1,5 @@
+import { keanu } from '../data/keanu.js';
+import { compareMaps } from '../data/map-comparison.js';
 import { getDB } from '@db';
 import { isBookDiscussion, normalizeTitle } from '../data/reading-rankings.js';
 import {
@@ -130,6 +132,7 @@ function starChart(books, count = books.length, plans = null) {
                 ${infoButton('map-guide', 'Как читать карту')}</div>
             <div class="thinking-explanation" id="map-guide" hidden>
                 <p>Полярная звезда — книга с наибольшей суммой размеров видимых звёзд. Учитываем вашу реакцию, вклад в каждую тему и глубину созвездия. Золотые лучи отмечают самую заметную звезду этой книги. Нажмите на название книги, чтобы увидеть её связи.</p>
+                <p>Каждый луч розы ветров указывает на тему. Чем больше её доля, тем длиннее луч и ближе звёзды. При изменении планов направления сохраняются.</p>
                 <p data-map-basics>В основе карты — ${bookCount(count)}. На карте видны темы с долей от 5%. Чем больше вклад книги в тему, тем крупнее её звезда. Одна книга может появиться в нескольких созвездиях. Чем ближе созвездие, тем больше доля темы. Размер самого рисунка зависит от фигуры. Щёлкните по названию или коснитесь его повторно, чтобы открыть список книг.</p>
             </div>
         </figcaption>
@@ -196,6 +199,7 @@ function landing(books, clubStepDone) {
             <p class="thinking-lede">${description}</p>
             <button type="button" class="thinking-primary" data-action="start">${clubStepDone ?
                 'Продолжить карту' : 'Собрать свою интеллектуальную карту'} ${icon('arrow-right')}</button>
+            ${keanuLink}
         </div>
         <figure class="thinking-preview">
             <div class="thinking-sky" data-preview aria-label="Пример карты из девяти книг"></div>
@@ -273,6 +277,7 @@ function editPage(draft, editing, books, inProgress, axesFor) {
     return `<div class="thinking-flow">
         ${topHeading('Книги, которые вас сформировали', 'Отметьте реакции на прочитанное и книги в планах. Темы карты определяются по прочитанным книгам.',
             `<span data-club-action>${clubAction()}</span>`)}
+        ${keanuLink}
         <div class="thinking-build-grid">
             <section class="thinking-panel thinking-entry" aria-label="Добавление книги">${editForm(editing)}</section>
             <section class="thinking-panel thinking-book-list" data-thinking-queue data-info-scope>${queueContent(books, draft, inProgress, axesFor)}</section>
@@ -423,6 +428,7 @@ function results(draft, library, books, plans, context) {
             <div id="reading-order-slot"></div>
             <div class="thinking-result-aside">
                 ${ready.length || plans.length ? starChart(ready, scoredBooks(books, library.axesFor).length, plans) : ''}
+                ${keanuLink}
                 ${calculationWindow(ready, taste)}
             </div>
             <aside class="thinking-result-aside">
@@ -455,15 +461,36 @@ function results(draft, library, books, plans, context) {
     </div>`;
 }
 
-function visitorPage(shelf, axesFor) {
+const KEANU_HASH = '#shelf=keanu';
+const keanuLink = `<a class="thinking-quiet keanu-link" href="${KEANU_HASH}">${icon('compass')} Карта Киану Ривза · сравнить со своей</a>`;
+
+function comparisonPanel(books) {
+    const result = compareMaps(books, keanu.books);
+    if (!result) return '<p class="thinking-muted">Чтобы сравнить темы с Киану, добавьте хотя бы одну прочитанную книгу с известными темами в свою карту.</p>';
+    const { themes, overlap, common } = result;
+    const max = Math.max(...themes.flatMap(row => [row.mine, row.theirs]));
+    return `<details class="thinking-panel thinking-settings keanu-compare">
+        <summary>Сравнить со своей картой · сходство ${formatThemeShare(overlap)}</summary>
+        <div class="thinking-settings-body">
+            <p>Для каждой темы берём меньшую из двух долей и складываем их. Учитываем все темы прочитанного, включая те, что меньше 5%. Планы в расчёт не входят.</p>
+            <p>${common.length ? 'Общие книги — ' + common.map(book => '«'+esc(book.title)+'»').join(', ') : 'Общих книг пока нет.'}</p>
+            <table><thead><tr><th>Тема</th><th>Вы</th><th>Киану</th></tr></thead>
+            <tbody>${themes.map(({name,mine,theirs})=>`<tr><th scope="row">${esc(name)}</th>${[mine,theirs].map(share=>`<td style="--share:${100 * share / max}%">${formatThemeShare(share)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        </div></details>`;
+}
+
+function visitorPage(shelf, axesFor, ownBooks) {
+    const featured = shelf === keanu;
     const { name, role, company } = shelf.person;
     return `<div class="thinking-flow thinking-result">
         <p class="thinking-brand">Авиарежим · Интеллектуальные биографии</p>
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
             [role, company].filter(Boolean).map(esc).join(' · '),
-            '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
+            featured && ratedBooks(ownBooks).length ? '<button type="button" class="thinking-secondary" data-action="my-map">Моя карта</button>' : '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
+        ${featured ? comparisonPanel(ownBooks) : ''}
         ${ratedBooks(shelf.books).length ? starChart(shelf.books) : ''}
         ${calculationWindow(shelf.books, summarizeReadingAxes(shelf.books, axesFor, reactionWeight))}
+        ${featured ? `<p class="thinking-muted">Реакции подобраны по ответам в <a href="https://amatranscripts.com/ama/keanu_reeves_2013-10-20.html">Reddit AMA</a> и <a href="https://www.elle.com/culture/books/a61638208/keanu-reeves-china-mieville-book-recommendations-2024/">ELLE</a>. Сам Ривз баллов не выставлял.</p>` : ''}
         <section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
             <ol>${shelf.books.map(book => `<li>
                 <span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
@@ -584,7 +611,7 @@ export function initIntellectualMap(openClub) {
                 const form = root.querySelector('#thinking-book-form');
                 const typing = form && (editing || form.elements.title.value || form.elements.note.value || form.elements.author.value);
                 if (typing) { mode = 'edit'; refreshQueue(); }
-                else if (!publicShelf) render();
+                else if (!publicShelf || publicShelf === keanu) render();
                 window.dispatchEvent(new Event('mapReactionUpdated'));
             }
         } catch {
@@ -681,7 +708,7 @@ export function initIntellectualMap(openClub) {
             profiles: clubReadingProfiles(getDB().books, library.axesFor),
             pool: recommendationPool(library.list(), books.concat(plans)),
         } : null;
-        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor) : mode === 'result' ? results(draft, library, books, plans, context) :
+        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(books)) : mode === 'result' ? results(draft, library, books, plans, context) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
         const calculation = root.querySelector('.thinking-calculation');
@@ -832,7 +859,9 @@ export function initIntellectualMap(openClub) {
     async function route() {
         const current = ++routeVersion;
         publicShelf = null;
-        if (location.hash.startsWith(PUBLIC_PREFIX)) {
+        if (location.hash === KEANU_HASH) {
+            publicShelf = keanu;
+        } else if (location.hash.startsWith(PUBLIC_PREFIX)) {
             render();
             const result = await decodeShelf(location.hash.slice(PUBLIC_PREFIX.length));
             if (current !== routeVersion) return;
@@ -1115,6 +1144,10 @@ export function initIntellectualMap(openClub) {
             continueToBooks();
             openClub(button.dataset.clubId, { books: true });
             break;
+        case 'my-map':
+            mode = 'result';
+            location.hash = '#thinking';
+            break;
         case 'own':
             if (publicShelf) draft.referred = true;
             save();
@@ -1254,6 +1287,7 @@ export function initIntellectualMap(openClub) {
         if (!publicShelf && mode === 'landing') return render();
         const previous = books;
         refreshQueue();
+        if (publicShelf === keanu) return render();
         if (publicShelf || mode !== 'result') return;
         if (previous.length !== books.length || books.some((book, i) =>
             bookKey(book) !== bookKey(previous[i]) || book.reaction !== previous[i].reaction)) return render();

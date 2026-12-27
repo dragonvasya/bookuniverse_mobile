@@ -1,3 +1,4 @@
+import { windLayout, drawWind, windRadius } from './wind-rose.js';
 import { constellationPattern } from '../data/constellation-patterns.js';
 import { bookKey } from '../data/book-library.js';
 import { reactionWeight, constellationGroups, THEMES } from '../data/intellectual-map.js';
@@ -76,6 +77,7 @@ function sharedSky(groups, anchors, columns, unit) {
         const factor = Math.min(Math.sqrt(area * WIDTH * height / (w * h)),
             (WIDTH - 80) / (w * skyZoom(1)), (height - 80) / (h * skyZoom(1)));
         const zoom = factor * skyZoom(scale);
+        group.windZoom = zoom;
         const left = 38 - Math.min(...xs) * factor * skyZoom(1);
         const right = WIDTH - 38 - Math.max(...xs) * factor * skyZoom(1);
         const top = 38 - Math.min(...ys) * factor * skyZoom(1);
@@ -173,7 +175,7 @@ function polarStar(groups) {
         a.key.localeCompare(b.key, 'ru'))[0];
 }
 
-export function layout(books, { maxGroups = Infinity, viewport = 620, measure, anchors } = {}) {
+export function layout(books, { maxGroups = Infinity, viewport = 620, measure, anchors, rose = false } = {}) {
     const groups = constellationGroups(books).slice(0, maxGroups);
     const columns = viewport < 450 ? 2 : viewport < 680 ? 3 : 4;
     const maxContribution = Math.max(0, ...groups.flatMap(group => group.books.map(entry => entry.contribution))) || 1;
@@ -182,11 +184,11 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure, a
     const fieldRadius = Math.min(98, 68 + viewport * .055);
     const placed = groups.map((group, index) => {
         const depth = 1 / (1 + (group.share / .115) ** 2);
-        const { scale, z, project } = projectPlane(depth, group.name.length, fieldRadius, anchors);
+        const { scale, z, project } = projectPlane(depth, group.name.length, fieldRadius, anchors || rose);
         const visible = group.books.filter(entry => entry.visible)
             .sort((a, b) => order.get(a.key) - order.get(b.key));
         // Reserve vertices for temporarily hidden books so their neighbours never shuffle.
-        const keys = anchors ? group.books.map(entry => entry.key).sort((a, b) => order.get(a) - order.get(b))
+        const keys = anchors || rose ? group.books.map(entry => entry.key).sort((a, b) => order.get(a) - order.get(b))
             : visible.map(entry => entry.key);
         const { points: slots, paths, capacity, vertices } = constellationPattern(group.name, keys, visible.map(entry => entry.key));
         const points = visible.map(entry => {
@@ -214,10 +216,14 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure, a
         const gap = Math.max(34, 15 * unit);
         const field = Math.max(90 * scale, bottom - top);
         return { ...group, index, points, lines, capacity, depth, scale, z, font, width, labelWidth,
-            outline: anchors ? vertices.map(project) : null,
+            outline: anchors || rose ? vertices.map(project) : null,
             field, mid: (bottom + top) / 2, gap };
     });
-    if (anchors) return { ...sharedSky(placed, anchors, columns, unit), polar: polarStar(placed) };
+    if (anchors || rose) {
+        anchors ??= new Map();
+        const map = { ...sharedSky(placed, anchors, columns, unit), polar: polarStar(placed) };
+        return rose ? windLayout(map, anchors) : map;
+    }
     // Mix distant and foreground clusters without letting their captions collide.
     const remaining = placed.slice().sort((a, b) => a.z - b.z);
     let y = 15;
@@ -295,26 +301,29 @@ function drawPolarRays(context, x, y, size) {
 }
 
 function drawSky(context, { groups, height, polar }, selection, drawLabels = true, stepBook, camera = { x: 0, y: 0 }, highlight = '') {
-    const sky = context.createLinearGradient(0, 0, WIDTH, height);
-    sky.addColorStop(0, '#11172b');
-    sky.addColorStop(.6, '#090e1d');
-    sky.addColorStop(1, '#121627');
-    context.fillStyle = sky;
-    context.fillRect(0, 0, WIDTH, height);
-    const haze = context.createRadialGradient(490, height * .43, 0, 490, height * .43, 580);
-    haze.addColorStop(0, '#48438848');
-    haze.addColorStop(.55, '#28477930');
-    haze.addColorStop(1, '#14193300');
-    context.fillStyle = haze;
-    context.fillRect(0, 0, WIDTH, height);
-    for (let i = 0; i < Math.ceil(height / 680) * 210; i++) {
-        const radius = .45 + noise(i * 7) * 1.25;
-        context.fillStyle = i % 13 ? '#c2d2ff50' : '#dce6ffab';
-        context.beginPath();
-        context.arc(noise(i * 2) * WIDTH - camera.x * radius * 5, (Math.floor(i / 210) + noise(i * 3 + 6)) * 680 - camera.y * radius * 4, radius, 0, Math.PI * 2);
-        context.fill();
-    }
+    if (groups[0]?.wind != null && polar) drawWind(context, groups, camera, highlight);
+    else {
+        const sky = context.createLinearGradient(0, 0, WIDTH, height);
+        sky.addColorStop(0, '#11172b');
+        sky.addColorStop(.6, '#090e1d');
+        sky.addColorStop(1, '#121627');
+        context.fillStyle = sky;
+        context.fillRect(0, 0, WIDTH, height);
+        const haze = context.createRadialGradient(490, height * .43, 0, 490, height * .43, 580);
+        haze.addColorStop(0, '#48438848');
+        haze.addColorStop(.55, '#28477930');
+        haze.addColorStop(1, '#14193300');
+        context.fillStyle = haze;
+        context.fillRect(0, 0, WIDTH, height);
+        for (let i = 0; i < Math.ceil(height / 680) * 210; i++) {
+            const radius = .45 + noise(i * 7) * 1.25;
+            context.fillStyle = i % 13 ? '#c2d2ff50' : '#dce6ffab';
+            context.beginPath();
+            context.arc(noise(i * 2) * WIDTH - camera.x * radius * 5, (Math.floor(i / 210) + noise(i * 3 + 6)) * 680 - camera.y * radius * 4, radius, 0, Math.PI * 2);
+            context.fill();
+        }
 
+    }
     if (selection) drawBookLinks(context, groups, selection);
     const layers = [...groups].sort((a, b) =>
         Number(a.name === highlight) - Number(b.name === highlight) || b.z - a.z);
@@ -400,7 +409,7 @@ const charts = new WeakMap();
 export function drawConstellation(target, books, options = {}) {
     if (!target) return;
     const previous = charts.get(target);
-    const motion = previous?.motion ?? { anchors: new Map(), scales: new Map(), camera: { x: 0, y: 0 } };
+    const motion = previous?.motion ?? { anchors: new Map(), scales: new Map(), shares: new Map(), camera: { x: 0, y: 0 } };
     previous?.dispose();
     const { onSelect, onTheme, stepBook, maxGroups = Infinity } = options;
     let controls;
@@ -435,7 +444,7 @@ export function drawConstellation(target, books, options = {}) {
 function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, viewport, selected, motion) {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
-    const map = layout(books, { maxGroups, viewport, anchors: onSelect && motion.anchors, measure(name, font) {
+    const map = layout(books, { maxGroups, viewport, rose: true, anchors: motion.anchors, measure(name, font) {
         return measureLabel(context, name, font);
     } });
     const { groups, height } = map;
@@ -555,7 +564,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const transitions = groups.map(group => ({
-        group, from: motion.scales.get(group.name) ?? group.scale * .8, to: group.scale,
+        group, previousShare: motion.shares.get(group.name) ?? group.share, from: motion.scales.get(group.name) ?? group.scale * .8, to: group.scale,
         stars: group.points.map(p => [p.x - group.cx, p.y - group.cy, p.size]),
         lines: group.lines,
     }));
@@ -565,13 +574,15 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
     function tick(now) {
         frame = null;
         const progress = animate ? Math.min(1, Math.max(0, (now - start) / 460)) : 1;
-        for (const { group, from, to, stars, lines } of transitions) {
+        for (const { group, previousShare, from, to, stars, lines } of transitions) {
             // Start each interrupted transition at the last painted scale.
             const scale = to + (from - to) * (1 - progress) ** 3;
             motion.scales.set(group.name, scale);
+            group.windShare = group.share + (previousShare - group.share) * (1 - progress) ** 3;
+            motion.shares.set(group.name, group.windShare);
             group.scale = scale;
             group.z = 700 * (1 / scale - 1);
-            const ratio = skyZoom(scale) / skyZoom(to);
+            const ratio = windRadius(scale) / windRadius(to);
             const shift = (scale - .73) * 42;
             group.dx = camera.x * shift;
             group.dy = camera.y * shift * .75;
@@ -697,7 +708,7 @@ export async function renderPoster(books, chart) {
     await document.fonts?.ready;
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
-    const map = layout(books, { viewport, anchors, measure: (name, font) => measureLabel(context, name, font) });
+    const map = layout(books, { viewport, anchors, rose: true, measure: (name, font) => measureLabel(context, name, font) });
     for (const group of map.groups) {
         group.font = 16 + 7 * group.scale;
         group.labelY += (group.scale - .75) * 18;

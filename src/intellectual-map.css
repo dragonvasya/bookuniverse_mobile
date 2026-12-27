@@ -401,3 +401,11 @@
     font-size: 13px;
 }
 .thinking-backups button { cursor: pointer; font: inherit; }
+.thinking-content .keanu-link { display:flex; align-items:center; gap:7px; color:var(--thinking-gold); text-decoration:none; white-space:normal; line-height:1.45; padding:10px 4px; }
+.thinking-muted a { color:var(--thinking-gold); }
+.keanu-compare table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+.keanu-compare th { font-weight:500; text-align:left; overflow-wrap:anywhere; }
+.keanu-compare th:not(:first-child), .keanu-compare td { text-align:right; width:25%; }
+.keanu-compare td, .keanu-compare th { padding:8px 3px; border-bottom:1px solid var(--thinking-line); }
+.keanu-compare td { background:linear-gradient(#9dc9ff,#9dc9ff) right bottom / var(--share) 2px no-repeat; }
+.keanu-compare td:last-child { background-image:linear-gradient(var(--thinking-gold),var(--thinking-gold)); }
