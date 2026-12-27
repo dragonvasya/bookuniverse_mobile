@@ -1,5 +1,6 @@
 // Acknowledgement stays on this device, separate from the reader's shelf.
 const key = 'bookuniverse_sky_tour_v1';
+const stepMs = 3000;
 let acknowledged = false;
 
 export function mapTour(figure, controls) {
@@ -10,41 +11,56 @@ export function mapTour(figure, controls) {
     const replay = figure.querySelector('[data-replay-tour]');
     const events = new AbortController();
     const { signal } = events;
-    let starTimer, finishTimer, observer, playing = false;
+    const sky = stage.querySelector('[data-chart]');
+    let timer, playing = false, requested = false;
     try { acknowledged ||= localStorage.getItem(key) === '1'; } catch { /* session only */ }
 
     function stop() {
-        clearTimeout(starTimer);
-        clearTimeout(finishTimer);
+        clearTimeout(timer);
         if (playing) controls.demo(null);
         playing = false;
+        sky.inert = false;
         message.hidden = true;
+        tip.hidden = true;
     }
 
     function close() {
         stop();
-        tip.hidden = true;
-        observer?.disconnect();
+        requested = false;
+        observer.disconnect();
     }
 
-    function start() {
-        if (!controls.polar) return;
-        stop();
-        const example = controls.demo('theme');
-        if (!example) return;
+    function show(phase) {
+        const example = controls.demo(phase);
+        if (!example) return stop();
         playing = true;
+        sky.inert = true;
         tip.hidden = message.hidden = false;
         tip.classList.toggle('at-top', !example.bottom);
-        const action = window.matchMedia('(hover: hover)').matches ? 'Наведите указатель на название' : 'Коснитесь названия';
-        message.textContent = action + ' «' + example.theme + '», чтобы увидеть связи.';
-        starTimer = setTimeout(() => {
-            controls.demo('star');
+        if (phase === 'theme') {
+            const action = window.matchMedia('(hover: hover)').matches ? 'Наведите указатель на название' : 'Коснитесь названия';
+            message.textContent = action + ' «' + example.theme + '», чтобы увидеть связи.';
+        } else {
             message.textContent = 'Нажмите на звезду, чтобы увидеть книгу.';
             const title = document.createElement('strong');
             title.textContent = '«' + example.title + '»';
             message.append(title);
-        }, 1450);
-        finishTimer = setTimeout(stop, 3000);
+        }
+        timer = setTimeout(() => show(phase === 'theme' ? 'star' : 'theme'), stepMs);
+    }
+
+    const observer = new IntersectionObserver(entries => {
+        if (signal.aborted || !requested) return;
+        const entry = entries.at(-1);
+        if (!entry.isIntersecting || entry.intersectionRatio < .5) stop();
+        else if (!playing) show('theme');
+    }, { threshold: .5 });
+
+    function start() {
+        if (!controls.polar) return;
+        close();
+        requested = true;
+        observer.observe(stage);
     }
 
     button.addEventListener('click', () => {
@@ -59,22 +75,6 @@ export function mapTour(figure, controls) {
         start();
     }, { signal });
 
-    // A real tap always wins over the demo, even before the timer ends.
-    function interrupt(event) {
-        if (!tip.contains(event.target) && !tip.hidden) close();
-    }
-    for (const type of ['pointerdown', 'keydown', 'click']) {
-        figure.addEventListener(type, interrupt, { capture: true, signal });
-    }
-    if (!acknowledged && controls.polar) {
-        observer = new IntersectionObserver(([entry]) => {
-            if (signal.aborted || acknowledged) return;
-            if (entry.isIntersecting && entry.intersectionRatio >= .5) {
-                observer.disconnect();
-                start();
-            }
-        }, { threshold: .5 });
-        observer.observe(stage);
-    }
+    if (!acknowledged) start();
     return () => { events.abort(); close(); };
 }
