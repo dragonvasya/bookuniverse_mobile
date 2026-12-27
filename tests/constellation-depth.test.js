@@ -1,7 +1,55 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layout } from '../src/modules/constellation.js';
+import { drawConstellation, layout } from '../src/modules/constellation.js';
 import { THEMES, exampleBooks, constellationGroups } from '../src/data/intellectual-map.js';
+
+test('forecast preserves cells and reverses at the last displayed frame', t => {
+    const themes = Object.keys(THEMES);
+    const books = Array.from({ length: 10 }, (_, i) => ({
+        title: String(i), theme: themes[i % 6], tags: {}, reaction: 'read',
+    }));
+    const forecast = [...books, { title: 'next', theme: themes[5], tags: {}, reaction: 'changed', planned: true }];
+    const anchors = new Map();
+    const before = layout(books, { anchors });
+    const after = layout(forecast, { anchors });
+    assert.notEqual(before.groups[0].name, after.groups[0].name);
+    for (const g of before.groups) {
+        const next = after.groups.find(item => item.name === g.name);
+        assert.deepEqual([g.cx, g.cy], [next.cx, next.cy]);
+    }
+    let frame;
+    const context = new Proxy({}, { get: () => () => ({ addColorStop() {}, width: 100 }) });
+    const element = () => ({
+        style: { setProperty(key, value) { this[key] = value; } },
+        children: [], appendChild(node) { this.children.push(node); },
+        replaceChildren(...nodes) { this.children = nodes; },
+        setAttribute() {}, insertAdjacentHTML() {}, addEventListener() {}, removeEventListener() {},
+        getContext: () => context,
+    });
+    for (const [key, value] of Object.entries({
+        document: { createElement: element }, window: { matchMedia: () => ({ matches: false }) },
+        requestAnimationFrame: fn => { frame = fn; return 1; }, cancelAnimationFrame: () => { frame = null; },
+    })) {
+        const old = globalThis[key];
+        t.after(() => { if (old === undefined) delete globalThis[key]; else globalThis[key] = old; });
+        globalThis[key] = value;
+    }
+    const target = element();
+    const render = list => drawConstellation(target, list, { onSelect() {}, onTheme() {} });
+    const size = () => parseFloat(target.children.find(node =>
+        node.children[0]?.textContent === themes[5]).style['--label-size']);
+    render(books);
+    const initial = size();
+    render(forecast);
+    assert.equal(size(), initial);
+    frame(performance.now() + 120);
+    const midway = size();
+    assert.ok(midway > initial);
+    render(books);
+    assert.equal(size(), midway);
+    frame(performance.now() + 500);
+    assert.equal(size(), initial);
+});
 
 test('smaller shares project farther away, with the same books and a shorter sky', () => {
     const original = constellationGroups(exampleBooks);

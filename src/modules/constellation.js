@@ -12,9 +12,9 @@ function noise(index) {
 
 // Camera looks along +Z. Thematic share sets distance, independently of the
 // weight of a single book. Tilt each plane before projecting its vertices.
-function projectPlane(depth, index, radius) {
-    const tilt = .28 + .26 * depth;
-    const yaw = (index % 2 ? -1 : 1) * (.13 + .18 * depth);
+function projectPlane(depth, index, radius, fixedPlane) {
+    const tilt = fixedPlane ? .39 : .28 + .26 * depth;
+    const yaw = (index % 2 ? -1 : 1) * (fixedPlane ? .21 : .13 + .18 * depth);
     const focal = 700;
     const z = focal * depth * .93;
     const scale = focal / (focal + z);
@@ -22,25 +22,28 @@ function projectPlane(depth, index, radius) {
         const dx = radius * x * Math.cos(yaw);
         const dy = radius * (y * Math.cos(tilt) + x * Math.sin(yaw) * Math.sin(tilt));
         const dz = radius * (y * Math.sin(tilt) - x * Math.sin(yaw) * Math.cos(tilt));
-        const k = focal / (focal + z + dz);
+        const k = fixedPlane ? scale * focal / (focal + dz) : focal / (focal + z + dz);
         return { x: dx * k, y: dy * k, k };
     }
     return { scale, z, project };
 }
 
-export function layout(books, { maxGroups = Infinity, viewport = 620, measure } = {}) {
+export function layout(books, { maxGroups = Infinity, viewport = 620, measure, anchors } = {}) {
     const groups = constellationGroups(books).slice(0, maxGroups);
-    const maxScore = Math.max(0, ...groups.map(group => group.score)) || 1;
+    const columns = viewport < 450 ? 2 : viewport < 680 ? 3 : 4;
     const maxContribution = Math.max(0, ...groups.flatMap(group => group.books.map(entry => entry.contribution))) || 1;
     const order = new Map(books.map((book, index) => [bookKey(book), index]));
     const unit = WIDTH / Math.max(260, viewport);
-    const fieldRadius = groups.length === 1 ? 108 : Math.min(104, 70 + viewport * .065);
+    const fieldRadius = Math.min(98, 68 + viewport * .055);
     const placed = groups.map((group, index) => {
-        const depth = 1 - group.score / maxScore;
-        const { scale, z, project } = projectPlane(depth, index, fieldRadius);
+        const depth = 1 / (1 + (group.share / .115) ** 2);
+        const { scale, z, project } = projectPlane(depth, group.name.length, fieldRadius, anchors);
         const visible = group.books.filter(entry => entry.visible)
             .sort((a, b) => order.get(a.key) - order.get(b.key));
-        const { points: slots, paths, capacity } = constellationPattern(group.name, visible.map(entry => entry.key));
+        // Reserve vertices for temporarily hidden books so their neighbours never shuffle.
+        const keys = anchors ? group.books.map(entry => entry.key).sort((a, b) => order.get(a) - order.get(b))
+            : visible.map(entry => entry.key);
+        const { points: slots, paths, capacity } = constellationPattern(group.name, keys, visible.map(entry => entry.key));
         const points = visible.map(entry => {
             const { x, y, k } = project(slots.get(entry.key));
             const size = Math.max(4, Math.min(18 * Math.sqrt(entry.contribution / maxContribution),
@@ -58,7 +61,7 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure } 
         const extent = points.concat(lines.flat());
         const top = Math.min(0, ...extent.map(p => p.y - (p.size || 0) * 1.65));
         const bottom = Math.max(0, ...extent.map(p => p.y + (p.size || 0) * 1.65));
-        const font = Math.max(11 * unit, 31 * (.76 + .24 * scale));
+        const font = Math.max(10 * unit, 26 * (.32 + .68 * scale));
         const textWidth = measure?.(group.name, font) ?? group.name.length * font * .58;
         const labelWidth = Math.min(478, Math.ceil(textWidth + 29 * unit + 18));
         const width = Math.max(labelWidth, 2.15 * fieldRadius * scale + 44, 202);
@@ -67,6 +70,30 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure } 
         return { ...group, index, points, lines, capacity, depth, scale, z, font, width, labelWidth,
             field, mid: (bottom + top) / 2, gap };
     });
+    if (anchors) {
+        // Keep the same cell even when a theme temporarily drops below the visibility threshold.
+        const gap = Math.max(30, 16 * unit);
+        const pitch = 2 * fieldRadius + gap * 2 + 16;
+        let height = 180;
+        for (const group of placed) {
+            if (!anchors.has(group.name)) anchors.set(group.name, anchors.size);
+            const slot = anchors.get(group.name);
+            const row = Math.floor(slot / columns);
+            const col = slot % columns;
+            group.cx = (col + .5) * WIDTH / columns;
+            group.cy = row * pitch + fieldRadius + 18 + 14 * noise(slot);
+            group.labelWidth = WIDTH / columns - 10;
+            group.gap = gap;
+            group.radius = fieldRadius;
+            for (const point of group.points) {
+                point.x += group.cx;
+                point.y += group.cy;
+            }
+            group.labelY = group.cy + fieldRadius * group.scale + gap;
+            height = Math.max(height, Math.ceil((row + 1) * pitch + 24));
+        }
+        return { groups: placed, height, unit };
+    }
     // Mix distant and foreground clusters without letting their captions collide.
     const remaining = placed.slice().sort((a, b) => a.z - b.z);
     let y = 15;
@@ -118,11 +145,11 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
     haze.addColorStop(1, '#14193300');
     context.fillStyle = haze;
     context.fillRect(0, 0, WIDTH, height);
-    for (let i = 0; i < Math.ceil(height / 680 * 210); i++) {
+    for (let i = 0; i < Math.ceil(height / 680) * 210; i++) {
         const radius = .45 + noise(i * 7) * 1.25;
         context.fillStyle = i % 13 ? '#c2d2ff50' : '#dce6ffab';
         context.beginPath();
-        context.arc(noise(i * 2) * WIDTH - camera.x * radius * 5, noise(i * 3 + 6) * height - camera.y * radius * 4, radius, 0, Math.PI * 2);
+        context.arc(noise(i * 2) * WIDTH - camera.x * radius * 5, (Math.floor(i / 210) + noise(i * 3 + 6)) * 680 - camera.y * radius * 4, radius, 0, Math.PI * 2);
         context.fill();
     }
 
@@ -212,7 +239,9 @@ const charts = new WeakMap();
 
 export function drawConstellation(target, books, options = {}) {
     if (!target) return;
-    charts.get(target)?.dispose();
+    const previous = charts.get(target);
+    const motion = previous?.motion ?? { anchors: new Map(), scales: new Map(), camera: { x: 0, y: 0 } };
+    previous?.dispose();
     const { onSelect, onTheme, stepBook, maxGroups = Infinity } = options;
     let controls;
     let width;
@@ -224,7 +253,7 @@ export function drawConstellation(target, books, options = {}) {
         width = target.clientWidth;
         const selected = controls?.selected;
         controls?.dispose();
-        controls = mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, width || 620, selected);
+        controls = mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, width || 620, selected, motion);
     }
     function dispose() {
         observer?.disconnect();
@@ -232,14 +261,14 @@ export function drawConstellation(target, books, options = {}) {
     }
     render();
     observer?.observe(target);
-    charts.set(target, { dispose });
+    charts.set(target, { dispose, motion });
     return { select: (...args) => controls.select(...args), clear: () => controls.clear() };
 }
 
-function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, viewport, selected = '') {
+function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, viewport, selected = '', motion) {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
-    const map = layout(books, { maxGroups, viewport, measure(name, font) {
+    const map = layout(books, { maxGroups, viewport, anchors: onSelect && motion.anchors, measure(name, font) {
         context.font = '600 ' + font + 'px Inter, sans-serif';
         return context.measureText(name).width;
     } });
@@ -248,15 +277,17 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
     canvas.height = height;
     canvas.setAttribute('aria-hidden', 'true');
     target.style.aspectRatio = WIDTH + '/' + height;
-    const camera = { x: 0, y: 0 };
+    const camera = motion.camera;
     const paint = () => drawSky(context, map, selected, !onTheme, stepBook, camera);
     for (const group of groups) {
         group.nodes = [];
         for (const point of group.points) point.dx = point.dy = 0;
     }
-    paint();
     target.replaceChildren(canvas);
-    if (!onSelect) return { dispose() {} };
+    if (!onSelect) {
+        paint();
+        return { dispose() {} };
+    }
     const buttons = [];
     function select(key, theme) {
         const group = groups.find(item => item.name === theme);
@@ -314,32 +345,68 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
             label.addEventListener('click', () => onTheme(name));
             caption.appendChild(label);
             caption.insertAdjacentHTML('beforeend', infoButton('theme-info-' + (groups[index].infoIndex ?? index), `О созвездии «${name}»`));
+            groups[index].caption = caption;
             groups[index].nodes.push(caption);
             target.appendChild(caption);
         }
     }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const transitions = groups.map(group => ({
+        group, from: motion.scales.get(group.name) ?? group.scale * .8, to: group.scale,
+        stars: group.points.map(p => [p.x - group.cx, p.y - group.cy, p.size]),
+        lines: group.lines,
+    }));
+    const animate = !reduced && motion.scales.size && transitions.some(t => t.from !== t.to);
+    const start = performance.now();
     let frame;
+    function tick(now) {
+        frame = null;
+        const progress = animate ? Math.min(1, Math.max(0, (now - start) / 460)) : 1;
+        for (const { group, from, to, stars, lines } of transitions) {
+            // Start each interrupted transition at the last painted scale.
+            const scale = to + (from - to) * (1 - progress) ** 3;
+            motion.scales.set(group.name, scale);
+            group.scale = scale;
+            group.z = 700 * (1 / scale - 1);
+            const ratio = scale / to;
+            const shift = (scale - .73) * 42;
+            group.dx = camera.x * shift;
+            group.dy = camera.y * shift * .75;
+            group.lines = ratio === 1 ? lines : lines.map(line => line.map(p => ({ x: p.x * ratio, y: p.y * ratio })));
+            group.points.forEach((p, index) => {
+                const [x, y, size] = stars[index];
+                p.x = group.cx + x * ratio;
+                p.y = group.cy + y * ratio;
+                p.size = size * ratio;
+                p.dx = group.dx;
+                p.dy = group.dy;
+                const node = group.nodes[index];
+                node.style.left = 100 * p.x / WIDTH + '%';
+                node.style.top = 100 * p.y / height + '%';
+            });
+            if (group.caption) {
+                group.caption.style.top = 100 * (group.cy + group.radius * scale + group.gap) / height + '%';
+                const nearFont = Math.max(12, Math.min(18, 26 / map.unit));
+                const farFont = Math.max(10, nearFont * .68);
+                const font = farFont + (nearFont - farFont) * (scale - .5) * 2;
+                group.caption.style.setProperty('--label-size', font.toFixed(3) + 'px');
+            }
+            const offset = group.dx / map.unit + 'px ' + group.dy / map.unit + 'px';
+            for (const node of group.nodes) node.style.translate = offset;
+        }
+        paint();
+        if (progress < 1) frame = requestAnimationFrame(tick);
+    }
+    tick(start);
     function move(event) {
         if (event.pointerType === 'touch' || event.buttons || event.target.closest('button')) return;
         const box = target.getBoundingClientRect();
         const reset = event.type === 'pointerleave';
         camera.x = reset ? 0 : 2 * (event.clientX - box.left) / box.width - 1;
         camera.y = reset ? 0 : 2 * (event.clientY - box.top) / box.height - 1;
-        if (frame) return;
-        frame = requestAnimationFrame(() => {
-            frame = null;
-            for (const group of groups) {
-                const shift = (group.scale - .73) * 42;
-                group.dx = camera.x * shift;
-                group.dy = camera.y * shift * .75;
-                for (const p of group.points) { p.dx = group.dx; p.dy = group.dy; }
-                const offset = `${group.dx / map.unit}px ${group.dy / map.unit}px`;
-                for (const node of group.nodes) node.style.translate = offset;
-            }
-            paint();
-        });
+        if (!frame) frame = requestAnimationFrame(tick);
     }
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!reduced) {
         target.addEventListener('pointermove', move);
         target.addEventListener('pointerleave', move);
     }

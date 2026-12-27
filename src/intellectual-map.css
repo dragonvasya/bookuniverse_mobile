@@ -303,7 +303,7 @@
 .thinking-sky-label button { pointer-events: auto; }
 .thinking-content .thinking-theme-hit {
     border: 0; border-radius: 5px; background: transparent; color: var(--star-color);
-    font-size: clamp(11px, var(--label-size, 3.1cqw), 21px); font-weight: 600; min-height: 30px; line-height: 1.12;
+    font-size: clamp(10px, var(--label-size, 2.6cqw), 18px); font-weight: 600; min-height: 30px; line-height: 1.12;
 }
 .thinking-theme-hit:hover { text-decoration: underline; text-underline-offset: 3px; }
 .thinking-sky-label .thinking-info { width: 26px; height: 30px; color: var(--star-color); }
