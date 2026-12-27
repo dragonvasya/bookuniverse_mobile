@@ -4,9 +4,23 @@ import { plannedBooks, readingSnapshot, reorderForecast } from '../src/data/map-
 import { rankClubProfiles } from '../src/data/club-matching.js';
 import { readingQueue, sameOrder, moveReadingItem } from '../src/data/reading-order.js';
 import { bookKey, openBookLibrary } from '../src/data/book-library.js';
+import { REVIEWED_BOOK_ANNOTATIONS } from '../src/data/book-library-seed.js';
+import { cleanTags } from '../src/data/book-themes.js';
 import { constellationGroups, exampleBooks, mapThemeScores, recommendationPool, nextReads } from '../src/data/intellectual-map.js';
 
 const library = openBookLibrary({ getItem: () => null });
+
+test('reviewed catalogue entries work offline on both shelves without a manual theme', () => {
+    for (const { title, author, tags } of REVIEWED_BOOK_ANNOTATIONS) {
+        const item = { title, author };
+        assert.deepEqual(cleanTags(tags), tags, title);
+        assert.deepEqual(library.lookup(item).tags, tags, title);
+        assert.ok(library.axesFor(item), title);
+        const [plan] = plannedBooks([], [{ ...item, status: 'want' }], library);
+        assert.ok(plan.theme, title);
+        assert.ok(constellationGroups([plan]).some(group => group.books.some(b => b.visible)), title);
+    }
+});
 
 test('reordering keeps the step, updates the selected prefix and retains book annotations', () => {
     const plans = exampleBooks.slice(0, 4).map(b => ({ ...b, planned: true, reaction: 'read' }));

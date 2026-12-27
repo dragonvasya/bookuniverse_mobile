@@ -127,7 +127,6 @@ function starChart(books, count = books.length, plans = null) {
             <div class="thinking-forecast-key"><span aria-hidden="true">✦</span><output>${plans.length ? 'Каждый шаг добавляет книгу из планов.' : 'Для прогноза добавьте книги на полку «В планах».'}</output>
                 ${plans.length > 1 ? '<button type="button" data-reading-order aria-expanded="false" aria-controls="reading-order-slot">Порядок чтения</button>' : ''}</div>
             <div class="thinking-live-changes" data-live-changes aria-live="polite" aria-atomic="true"></div>
-            <div data-missing-plans></div>
         </div>` : ''}
         <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite" data-info-scope>
             <div class="thinking-info-row"><span>Нажмите на звезду, чтобы увидеть книгу, или на название созвездия, чтобы открыть список книг.</span>
@@ -369,7 +368,6 @@ function liveChanges({ forecast, motives, clubs, stepBook }) {
     return `<section class="thinking-step-book">
         <h4>«${esc(stepBook.title)}»</h4>
         ${stepBook.author ? `<span>${esc(stepBook.author)}</span>` : ''}
-        ${stepBook.theme ? '' : '<div>Пока нет разметки по темам. Книга ещё не учтена в созвездиях.</div>'}
     </section>${highlight('Мотив', motives)}${highlight('Клуб', clubs)}`;
 }
 
@@ -565,6 +563,8 @@ export function initIntellectualMap(openClub) {
             const remote = await syncMapBooks(owner, sent);
             if (version !== epoch) return;
             const merged = mergeMap(draft.books, pending, sent, remote);
+            // Remote records may predate the catalogue's topic annotations.
+            merged.books = enrichDraft({ ...draft, books: merged.books }, library).books;
             const changed = JSON.stringify(draft.books) !== JSON.stringify(merged.books);
             const firstLoad = !draft.books.length && merged.books.length;
             const wasPending = Object.keys(pending).length;
@@ -663,7 +663,7 @@ export function initIntellectualMap(openClub) {
 
     let forecastKeys = '';
     let forecastStep = 0;
-    let refreshOrder;
+    let refreshOrder, refreshAnnotation;
     function profilePlans(entries, order) {
         const profile = getProfile();
         return plannedBooks(entries, profile.books, library, order ?? profile.user.readingOrder);
@@ -674,7 +674,7 @@ export function initIntellectualMap(openClub) {
         shareVersion++;
         books = readQueue(draft, library);
         const plans = !publicShelf && mode === 'result' ? profilePlans(books) : [];
-        refreshOrder = null;
+        refreshOrder = refreshAnnotation = null;
         forecastStep = Math.min(forecastStep, plans.length);
         forecastKeys = JSON.stringify(plans.map(bookKey));
         const context = !publicShelf && mode === 'result' ? {
@@ -724,7 +724,6 @@ export function initIntellectualMap(openClub) {
             if (slider && plans.length) {
                 const output = figure.querySelector('output');
                 const hint = output.textContent;
-                const missing = figure.querySelector('[data-missing-plans]');
                 const ends = figure.querySelectorAll('[data-step]');
                 const orderButton = figure.querySelector('[data-reading-order]');
                 let editor;
@@ -773,58 +772,33 @@ export function initIntellectualMap(openClub) {
                     root.querySelector('[data-forecast-reads]').innerHTML = recommendationPanel(snapshot.recommendations);
                     figure.querySelector('[data-live-changes]').innerHTML = liveChanges(snapshot);
                     open.forEach(id => setMapInfo(root, id, true));
-                    missing.innerHTML = added.map((book, i) => book.theme ? '' : `<label>${esc(book.title)}
-                        <select data-plan-theme="${i}"><option value="">${book.searching ? 'Определяем тему…' : 'Выберите тему для прогноза'}</option>
-                        ${Object.keys(THEMES).map(name => `<option>${name}</option>`).join('')}</select></label>`).join('');
                 }
-                async function includePlans() {
-                    preview();
-                    for (const book of plans.slice(0, Number(slider.value))) {
-                        if (!slider.isConnected || !Number(slider.value)) return;
-                        if (book.theme || book.attempted) continue;
-                        book.attempted = book.searching = true;
-                        preview();
-                        const controller = new AbortController();
-                        const timeout = setTimeout(() => controller.abort(), 6500);
-                        try {
-                            const synopsis = await findBookSynopsis(book, controller.signal);
-                            if (!slider.isConnected || book.theme) continue;
-                            const tags = suggestBookTags(synopsis);
-                            const theme = rankedThemes(bookThemeScores(tags))[0]?.[0];
-                            if (theme) {
-                                Object.assign(book, { theme, tags });
-                                library.save({ ...book, axes: estimateReadingAxes(synopsis) });
-                            }
-                        } catch {
-                            // A manual topic remains available when no synopsis is available.
-                        } finally {
-                            clearTimeout(timeout);
-                            book.searching = false;
-                            if (slider.isConnected && Number(slider.value)) preview();
-                        }
+                function refreshPlan(book) {
+                    const plan = plans.find(item => bookKey(item) === bookKey(book));
+                    if (!plan) return;
+                    const tags = library.lookup(plan)?.tags;
+                    if (tags && !plan.theme) {
+                        plan.tags = tags;
+                        plan.theme = rankedThemes(bookThemeScores(tags))[0]?.[0] ?? '';
                     }
+                    if (Number(slider.value)) preview();
                 }
+                refreshAnnotation = refreshPlan;
                 slider.addEventListener('input', preview);
-                slider.addEventListener('change', includePlans);
                 refreshOrder = next => {
                     if (!reorderForecast(plans, next)) return false;
                     // Use the same update as a slider change, without replacing the range input.
-                    includePlans();
+                    preview();
                     return true;
                 };
                 if (forecastStep) {
                     slider.value = String(forecastStep);
-                    includePlans();
+                    preview();
                 }
                 ends.forEach(button => button.addEventListener('click', () => {
                     slider.value = button.dataset.step;
-                    includePlans();
-                }));
-                missing.addEventListener('change', event => {
-                    if (!event.target.value) return;
-                    plans[Number(event.target.dataset.planTheme)].theme = event.target.value;
                     preview();
-                });
+                }));
             }
             calculation.addEventListener('click', event => {
                 const select = event.target.closest('[data-constellation-book]');
@@ -934,28 +908,35 @@ export function initIntellectualMap(openClub) {
             const theme = rankedThemes(bookThemeScores(tags))[0]?.[0];
             if (version !== epoch) return;
             const current = draft.books.find(item => bookKey(item) === key);
-            if (current) {
+            if (!current || book.planned) {
+                // Shelf-only entries must never create a reaction or change reading status.
+                if (theme || axes) changed = library.save({ ...book, tags, axes });
+            } else {
                 if ((theme && !current.theme) || axes) library.save({ ...current, tags, axes });
                 if (theme && !current.theme) saveBook({ ...current, tags, theme });
                 changed = Boolean(theme && !current.theme) || Boolean(axes && library.axesFor(current));
-                if (changed) window.dispatchEvent(new Event('readingAxesUpdated'));
             }
+            if (changed) window.dispatchEvent(new Event('readingAxesUpdated'));
         } catch {
             // The reaction stays saved when no usable catalogue description is available.
         } finally {
             clearTimeout(timeout);
             if (version !== epoch) return;
             annotationRequests.delete(key);
-            if (changed && mode === 'result' && !publicShelf) render();
+            if (changed && book.planned) refreshAnnotation?.(book);
+            else if (changed && reactionWeight(book) && mode === 'result' && !publicShelf) render();
             else refreshQueue();
         }
     }
 
     async function resumeAnalysis() {
         const version = epoch;
-        for (const book of draft.books) {
+        const queue = readQueue(draft, library);
+        const read = new Set(Object.values(getProfile().books).filter(b => b?.status === 'read').map(bookKey));
+        const candidates = queue.filter(book => reactionWeight(book) || read.has(bookKey(book)));
+        for (const book of candidates.concat(profilePlans(queue))) {
             if (version !== epoch) break;
-            if (reactionWeight(book) && (!book.theme || !library.axesFor(book))) await annotateBook(book);
+            if (!book.theme || !library.axesFor(book)) await annotateBook(book);
         }
     }
 
@@ -1254,6 +1235,7 @@ export function initIntellectualMap(openClub) {
     });
     window.addEventListener('mapSyncRequested', () => requestSync());
     window.addEventListener('profileUpdated', () => {
+        if (!publicShelf && root.closest('.m-page')?.classList.contains('active')) resumeAnalysis();
         if (!publicShelf && mode === 'landing') return render();
         refreshQueue();
         if (publicShelf || mode !== 'result') return;

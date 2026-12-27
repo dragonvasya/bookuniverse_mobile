@@ -5,7 +5,7 @@ import { readingMotivations } from './reading-motivations.js';
 import { summarizeReadingAxes } from './reading-axes.js';
 import { readingQueue } from './reading-order.js';
 
-// Keep the existing book objects, including any manually chosen or pending topics.
+// Keep the existing book objects while background analysis is running.
 // A membership change needs a full render to rebuild the slider and recommendation pool.
 export function reorderForecast(plans, next) {
     if (plans.length !== next.length) return false;
