@@ -1,4 +1,5 @@
 import { glukhovsky } from '../data/glukhovsky.js';
+import { cooper } from '../data/cooper.js';
 import { eyeButton, mapVisibility } from './map-visibility.js';
 import { mapTour } from './map-tour.js';
 import { keanu } from '../data/keanu.js';
@@ -21,7 +22,7 @@ import { drawConstellation, drawMapThumbnail, downloadBlob, downloadPoster } fro
 import { figureName } from '../data/constellation-patterns.js';
 import { plannedBooks, readingSnapshot, reorderForecast } from '../data/map-forecast.js';
 import { infoButton, initMapInfo, setMapInfo } from './map-info.js';
-import { getAccountId, getBookKey, getProfile, getSelectedClub, selectCatalogClub, setBookStatus, openReadingOrder } from './profile.js';
+import { getAccountId, getBookKey, getProfile, getSelectedClub, selectCatalogClub, setBookStatus, openBookStatusPicker, openReadingOrder } from './profile.js';
 import { syncMapBooks } from '../services/supabase.js';
 import { mapStorageKey, loadMap, queueChanges, mergeMap, missingBooks } from '../services/map-sync.js';
 import '../intellectual-map.css';
@@ -130,6 +131,7 @@ function starChart(books, count = books.length, plans = null) {
                 <span aria-hidden="true">✴</span>
                 <span><small>Полярная звезда</small><strong></strong></span>
             </button>
+            <button type="button" class="sky-bookmark" data-polar-mark></button>
             ${infoButton('map-guide', 'Как читать карту')}
         </div>
             <div class="thinking-explanation" id="map-guide" hidden>
@@ -297,15 +299,42 @@ function editPage(draft, editing, books, inProgress, axesFor) {
     </div>`;
 }
 
+function mapCover(key) {
+    const covers = getDB().books.filter(item => item.coverUrl && !item.coverUrl.startsWith('data:image/svg') && bookKey(item) === key);
+    return (covers.find(item => item.coverUrl.startsWith('/')) ?? covers[0])?.coverUrl;
+}
+
+function bindBookmark(button, book) {
+    const key = bookKey(book);
+    const shelf = getProfile().books;
+    const saved = shelf[getBookKey(book)] ?? Object.values(shelf).find(item => bookKey(item) === key);
+    const status = saved?.status;
+    const label = status === 'read' ? 'Прочитано' : status === 'want' ? 'В планах' : 'Отметить книгу';
+    button.title = label;
+    button.setAttribute('aria-label', label + ' · ' + book.title);
+    button.dataset.status = status || '';
+    button.innerHTML = `<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"
+        fill="${status ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        ${status === 'read'
+            ? '<circle cx="12" cy="12" r="9.5"/><path d="m7.5 12 3 3 6-6" stroke="#111524" stroke-linecap="round" fill="none"/>'
+            : '<path d="M5 3h14v18l-7-4.5L5 21Z"/>'}
+    </svg>`;
+    // The visitor's shelf never inherits another reader's reaction or note.
+    button.onclick = () => openBookStatusPicker({
+        title: saved?.title ?? book.title, author: saved?.author ?? book.author,
+        coverUrl: saved?.coverUrl || mapCover(key),
+    });
+}
+
 function constellationBookDetail(entry, group, axesFor) {
     const { book, key, contribution, themeShare } = entry;
     const reaction = REACTIONS[book.reaction];
     const tags = Object.keys(book.tags).length ? bookThemeScores(book.tags) : { [book.theme]: 1 };
-    const covers = getDB().books.filter(item => item.coverUrl && !item.coverUrl.startsWith('data:image/svg') && bookKey(item) === key);
-    const cover = (covers.find(item => item.coverUrl.startsWith('/')) ?? covers[0])?.coverUrl;
+    const cover = mapCover(key);
     return `<div class="thinking-star-heading">
         <div class="thinking-star-cover">${icon('book-open')}${cover ? `<img src="${esc(cover)}" alt="">` : ''}</div>
         <div><strong>${esc(book.title)}</strong><span>${esc(book.author)}</span><span>${book.planned ? 'Хочу прочитать и обсудить' : reaction.label} · <b style="color:${group.color}">${group.name}</b></span></div>
+        <button type="button" class="sky-bookmark" data-star-mark></button>
         ${infoButton('star-info', 'Как эта книга влияет на созвездие')}
         <button type="button" class="thinking-icon-btn" data-clear-constellation aria-label="Снять выделение">${icon('x')}</button>
     </div>
@@ -470,6 +499,10 @@ const featuredReaders = [
         hash: '#shelf=glukhovsky', shelf: glukhovsky, shortName: 'Дмитрий', linkName: 'Дмитрия Глуховского',
         sources: 'Веса реакций подобраны редакцией по <a href="https://srsly.ru/article/show/4609/">интервью «вДудь»</a>, <a href="https://www.litres.ru/cms/10570/">интервью Литрес</a> и подборкам <a href="https://www.livelib.ru/selection/32100-knigi-moej-zhizni-dmitrij-gluhovskij">LiveLib</a> и <a href="https://readrate.com/rus/ratings/dmitriy-glukhovskiy-knigi-dlya-metro-i-ne-tolko">ReadRate</a>. Сам Глуховский баллов не выставлял.',
     },
+    {
+        hash: '#shelf=cooper', shelf: cooper, shortName: 'Брэдли', linkName: 'Брэдли Купера',
+        sources: 'Книги и комментарии взяты из <a href="https://www.thedailybeast.com/bradley-cooper-on-his-favorite-books-huckleberry-finn-lolita-ayn-rand">авторской подборки Купера в The Daily Beast</a>. Реакции и баллы — редакционная интерпретация.',
+    },
 ];
 const featuredReader = shelf => featuredReaders.find(reader => reader.shelf === shelf);
 const readerLinks = featuredReaders.map(reader =>
@@ -557,7 +590,7 @@ export function initIntellectualMap(openClub) {
     initMapInfo(dialog);
     dialog.setAttribute('aria-labelledby', 'thinking-rating-title');
     document.body.appendChild(dialog);
-    let publicShelf, disposeTour;
+    let publicShelf, disposeTour, refreshBookmarks, selectedStar;
     let routeVersion = 0;
     let shareVersion = 0;
     let shareUrl = '';
@@ -715,7 +748,8 @@ export function initIntellectualMap(openClub) {
         const profile = getProfile();
         return plannedBooks(entries, profile.books, library, order ?? profile.user.readingOrder);
     }
-    function render({ focusTitle = false, top = false } = {}) {
+    function render({ focusTitle = false, top = false, restoreStar } = {}) {
+        refreshBookmarks = selectedStar = null;
         disposeTour?.();
         disposeTour = null;
         updateBackup();
@@ -756,10 +790,14 @@ export function initIntellectualMap(openClub) {
             const detail = figure.querySelector('#thinking-star-detail');
             const basics = figure.querySelector('[data-map-basics]');
             const originalBasics = basics.textContent;
+            let selectedBook;
             const options = {
                 onSelect(entry, group) {
                     detail.hidden = !entry;
                     detail.innerHTML = entry ? constellationBookDetail(entry, group, library.axesFor) : '';
+                    selectedBook = entry?.book;
+                    selectedStar = entry && { key: entry.key, theme: group.name };
+                    if (selectedBook) bindBookmark(detail.querySelector('[data-star-mark]'), selectedBook);
                     detail.scrollTop = 0;
                     detail.classList.toggle('is-selected', Boolean(entry));
                     calculation.querySelectorAll('[data-constellation-book]').forEach(button =>
@@ -778,18 +816,24 @@ export function initIntellectualMap(openClub) {
             const current = publicShelf?.books ?? ratedBooks(visible);
             const polar = figure.querySelector('[data-polar]');
             let controls;
+            refreshBookmarks = () => {
+                if (controls.polar) bindBookmark(polar.querySelector('[data-polar-mark]'), controls.polar.book);
+                if (selectedBook) bindBookmark(detail.querySelector('[data-star-mark]'), selectedBook);
+            };
             function updateSky(entries, stepBook) {
                 disposeTour?.();
                 controls = drawConstellation(chart, entries, { ...options, stepBook });
                 disposeTour = mapTour(figure, controls);
                 const leader = controls.polar;
+                refreshBookmarks();
                 polar.hidden = !leader;
                 const title = leader ? `«${leader.book.title}»` : '';
                 const text = polar.querySelector('strong');
                 if (text.textContent !== title) text.textContent = title;
             }
             updateSky(current);
-            polar.querySelector('button').addEventListener('click', () => {
+            if (restoreStar) controls.select(restoreStar.key, restoreStar.theme);
+            polar.querySelector('[data-polar-book]').addEventListener('click', () => {
                 const leader = controls.polar;
                 if (leader) controls.select(leader.key, leader.theme);
             });
@@ -1330,11 +1374,12 @@ export function initIntellectualMap(openClub) {
     });
     window.addEventListener('mapSyncRequested', () => requestSync());
     window.addEventListener('profileUpdated', () => {
+        refreshBookmarks?.();
         if (!publicShelf && root.closest('.m-page')?.classList.contains('active')) resumeAnalysis();
         if (!publicShelf && mode === 'landing') return render();
         const previous = books;
         refreshQueue();
-        if (featuredReader(publicShelf)) return render();
+        if (featuredReader(publicShelf)) return render({ restoreStar: selectedStar });
         if (publicShelf || mode !== 'result') return;
         if (previous.length !== books.length || books.some((book, i) =>
             bookKey(book) !== bookKey(previous[i]) || book.reaction !== previous[i].reaction)) return render();
