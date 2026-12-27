@@ -417,7 +417,7 @@ function readerPanels({ projected, description, motives, forecast }) {
     </section>` : ''}`;
 }
 
-function results(draft, library, books, plans, context) {
+function results(library, books, plans, context) {
     const snapshot = forecastPanels(readingSnapshot(books, [], library.axesFor), context);
     const { projected: ready, taste } = snapshot;
     const pending = books.filter(needsReaction).length;
@@ -436,27 +436,6 @@ function results(draft, library, books, plans, context) {
                 <div data-forecast-clubs>${clubMatches(snapshot.clubs)}</div>
                 <div data-forecast-reads>${recommendationPanel(snapshot.recommendations)}</div>
             </aside>
-        </div>
-        <div class="thinking-settings-grid">
-            <details class="thinking-panel thinking-settings">
-                <summary>О себе</summary>
-                <div class="thinking-settings-body">
-                    <p class="thinking-muted">Необязательные поля. Можно отдельно разрешить их показ на полке.</p>
-                    <div class="thinking-person-fields">
-                        ${[['name', 'Имя'], ['role', 'Должность'], ['company', 'Компания']].map(([key, label]) =>
-                            `<label>${label}<input data-person="${key}" maxlength="90" value="${esc(draft.person[key])}"></label>`).join('')}
-                    </div>
-                </div>
-            </details>
-            ${publicControls(draft)}
-            <details class="thinking-panel thinking-settings">
-                <summary>Участие в исследовании</summary>
-                <div class="thinking-settings-body">
-                    <label class="thinking-check"><input type="checkbox" data-setting="researchAllowed"${checked(draft.researchAllowed)}> Согласен поделиться данными для исследования</label>
-                    <p class="thinking-muted">Можно скачать анкету и самостоятельно передать исследователям. В файле будут книги, темы, реакции, должность и компания, если заполнены.</p>
-                    <button type="button" class="thinking-secondary" data-action="research"${disabled(!draft.researchAllowed)}>${icon('file-arrow-down')} Скачать анкету</button>
-                </div>
-            </details>
         </div>
     </div>`;
 }
@@ -708,7 +687,7 @@ export function initIntellectualMap(openClub) {
             profiles: clubReadingProfiles(getDB().books, library.axesFor),
             pool: recommendationPool(library.list(), books.concat(plans)),
         } : null;
-        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(books)) : mode === 'result' ? results(draft, library, books, plans, context) :
+        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(books)) : mode === 'result' ? results(library, books, plans, context) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
         const calculation = root.querySelector('.thinking-calculation');
