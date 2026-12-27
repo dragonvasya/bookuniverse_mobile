@@ -119,10 +119,19 @@ function starChart(books, count = books.length, plans = null) {
                 ${plans.length > 1 ? '<button type="button" data-reading-order aria-expanded="false" aria-controls="reading-order-slot">Порядок чтения</button>' : ''}</div>
             <div class="thinking-live-changes" data-live-changes aria-live="polite" aria-atomic="true"></div>
         </div>` : ''}
+        <div class="thinking-polar" data-polar hidden aria-live="polite" aria-atomic="true">
+            <button type="button" data-polar-book>
+                <span aria-hidden="true">✴</span>
+                <span><small>Полярная звезда</small><strong></strong></span>
+            </button>
+        </div>
         <figcaption class="thinking-star-detail" id="thinking-star-detail" aria-live="polite" data-info-scope>
             <div class="thinking-info-row"><span>Нажмите на звезду, чтобы увидеть книгу. Наведите указатель на название или коснитесь его, чтобы увидеть связи.</span>
                 ${infoButton('map-guide', 'Как читать карту')}</div>
-            <p class="thinking-explanation" id="map-guide" hidden>В основе карты — ${bookCount(count)}. На карте видны темы с долей от 5%. Чем больше вклад книги в тему, тем крупнее её звезда. Одна книга может появиться в нескольких созвездиях. Чем ближе созвездие, тем больше доля темы. Размер самого рисунка зависит от фигуры. Щёлкните по названию или коснитесь его повторно, чтобы открыть список книг.</p>
+            <div class="thinking-explanation" id="map-guide" hidden>
+                <p>Полярная звезда — книга с наибольшей суммой размеров видимых звёзд. Учитываем вашу реакцию, вклад в каждую тему и глубину созвездия. Золотые лучи отмечают самую заметную звезду этой книги. Нажмите на название книги, чтобы увидеть её связи.</p>
+                <p data-map-basics>В основе карты — ${bookCount(count)}. На карте видны темы с долей от 5%. Чем больше вклад книги в тему, тем крупнее её звезда. Одна книга может появиться в нескольких созвездиях. Чем ближе созвездие, тем больше доля темы. Размер самого рисунка зависит от фигуры. Щёлкните по названию или коснитесь его повторно, чтобы открыть список книг.</p>
+            </div>
         </figcaption>
         <div class="thinking-sky" data-chart aria-label="Книги на карте в виде звёзд"></div>
     </figure>`;
@@ -710,7 +719,21 @@ export function initIntellectualMap(openClub) {
                 },
             };
             const current = publicShelf?.books ?? ratedBooks(books);
-            let controls = drawConstellation(chart, current, options);
+            const polar = figure.querySelector('[data-polar]');
+            let controls;
+            function updateSky(entries, stepBook) {
+                controls = drawConstellation(chart, entries, { ...options, stepBook });
+                const leader = controls.polar;
+                polar.hidden = !leader;
+                const title = leader ? `«${leader.book.title}»` : '';
+                const text = polar.querySelector('strong');
+                if (text.textContent !== title) text.textContent = title;
+            }
+            updateSky(current);
+            polar.querySelector('button').addEventListener('click', () => {
+                const leader = controls.polar;
+                if (leader) controls.select(leader.key, leader.theme);
+            });
             const slider = figure.querySelector('input[type="range"]');
             if (slider && plans.length) {
                 const output = figure.querySelector('output');
@@ -754,8 +777,8 @@ export function initIntellectualMap(openClub) {
                     slider.style.setProperty('--progress', (100 * count / plans.length) + '%');
                     ends.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.step) === count)));
                     options.onSelect(null);
-                    if (count) detail.querySelector('#map-guide').textContent = 'Голубое кольцо отмечает книги из планов, двойное — книгу текущего шага. Стрелки сравнивают прогноз с текущей картой.';
-                    controls = drawConstellation(chart, projected, { ...options, stepBook: snapshot.stepBook });
+                    if (count) detail.querySelector('[data-map-basics]').textContent = 'Голубое кольцо отмечает книги из планов, двойное — книгу текущего шага. Стрелки сравнивают прогноз с текущей картой.';
+                    updateSky(projected, snapshot.stepBook);
                     calculation.querySelector('.thinking-calculation-body').innerHTML = calculationBody(projected, taste);
                     const open = ['motivation-info', 'club-fit-info'].filter(id => root.querySelector('#' + id)?.hidden === false);
                     root.querySelector('[data-forecast-reader]').innerHTML = readerPanels(snapshot);

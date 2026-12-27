@@ -152,6 +152,27 @@ function sharedSky(groups, anchors, columns, unit) {
     return { groups, height, unit };
 }
 
+// Sum apparent radii before minimum hit sizes and perspective within each plane.
+// The same books must give the same result at any screen width and camera position.
+function polarStar(groups) {
+    const totals = new Map();
+    for (const { name, scale, points } of groups) {
+        for (const { key, book, contribution } of points) {
+            const radius = Math.sqrt(contribution) * scale;
+            const entry = totals.get(key) ?? { key, book, score: 0, peak: 0, count: 0 };
+            entry.score += radius;
+            entry.count++;
+            if (radius > entry.peak) {
+                entry.peak = radius;
+                entry.theme = name;
+            }
+            totals.set(key, entry);
+        }
+    }
+    return [...totals.values()].sort((a, b) => b.score - a.score || b.count - a.count ||
+        a.key.localeCompare(b.key, 'ru'))[0];
+}
+
 export function layout(books, { maxGroups = Infinity, viewport = 620, measure, anchors } = {}) {
     const groups = constellationGroups(books).slice(0, maxGroups);
     const columns = viewport < 450 ? 2 : viewport < 680 ? 3 : 4;
@@ -196,7 +217,7 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure, a
             outline: anchors ? vertices.map(project) : null,
             field, mid: (bottom + top) / 2, gap };
     });
-    if (anchors) return sharedSky(placed, anchors, columns, unit);
+    if (anchors) return { ...sharedSky(placed, anchors, columns, unit), polar: polarStar(placed) };
     // Mix distant and foreground clusters without letting their captions collide.
     const remaining = placed.slice().sort((a, b) => a.z - b.z);
     let y = 15;
@@ -254,7 +275,26 @@ function drawBookLinks(context, groups, selection) {
     context.restore();
 }
 
-function drawSky(context, { groups, height }, selection, drawLabels = true, stepBook, camera = { x: 0, y: 0 }, highlight = '') {
+function drawPolarRays(context, x, y, size) {
+    context.save();
+    context.translate(x, y);
+    context.fillStyle = '#ffe1a0';
+    context.shadowColor = '#ffbb54';
+    context.shadowBlur = 10;
+    for (let i = 0; i < 8; i++) {
+        const length = Math.max(31, size * 2.6) * (i % 2 ? .72 : 1);
+        context.beginPath();
+        context.moveTo(0, -length);
+        context.quadraticCurveTo(1.5, -7, 4, 0);
+        context.quadraticCurveTo(0, 4, -4, 0);
+        context.quadraticCurveTo(-1.5, -7, 0, -length);
+        context.fill();
+        context.rotate(Math.PI / 4);
+    }
+    context.restore();
+}
+
+function drawSky(context, { groups, height, polar }, selection, drawLabels = true, stepBook, camera = { x: 0, y: 0 }, highlight = '') {
     const sky = context.createLinearGradient(0, 0, WIDTH, height);
     sky.addColorStop(0, '#11172b');
     sky.addColorStop(.6, '#090e1d');
@@ -301,15 +341,17 @@ function drawSky(context, { groups, height }, selection, drawLabels = true, step
         }
         for (const { key, book, x, y, size } of points) {
             const selected = key === selection?.key;
-            context.globalAlpha = selected || lit ? 1 : highlight ? .18 : book === stepBook ? 1 : .42 + .58 * scale;
-            const light = book.planned ? '#68efff' : color;
-            const halo = Math.max(book.planned ? 27 : 0, size * (lit ? 6 : selected ? 5 : book.planned ? 4.6 : 3.8));
+            const isPolar = key === polar?.key && group.name === polar.theme;
+            context.globalAlpha = selected || lit ? 1 : highlight ? .18 : isPolar || book === stepBook ? 1 : .42 + .58 * scale;
+            const light = isPolar ? '#ffcf77' : book.planned ? '#68efff' : color;
+            const halo = Math.max(isPolar ? 67 : book.planned ? 27 : 0, size * (lit ? 6 : selected ? 5 : book.planned ? 4.6 : 3.8));
             const glow = context.createRadialGradient(x, y, 0, x, y, halo);
             glow.addColorStop(0, selected ? '#fff2c9f0' : light + 'ee');
             glow.addColorStop(.3, light + '7c');
             glow.addColorStop(1, light + '00');
             context.fillStyle = glow;
             context.fillRect(x - halo, y - halo, halo * 2, halo * 2);
+            if (isPolar) drawPolarRays(context, x, y, size);
             if (book.planned) {
                 context.strokeStyle = '#92faff';
                 context.lineWidth = 2.4;
@@ -386,7 +428,8 @@ export function drawConstellation(target, books, options = {}) {
             if (target.isConnected && charts.get(target)?.dispose === dispose) render();
         }).catch(() => {}); // Keep the system fallback if the font is unavailable.
     }
-    return { select: (...args) => controls.select(...args), clear: () => controls.clear() };
+    return { select: (...args) => controls.select(...args), clear: () => controls.clear(),
+        get polar() { return controls.polar; } };
 }
 
 function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, viewport, selected, motion) {
@@ -449,6 +492,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
             star.style.top = `${100 * y / height}%`;
             star.style.setProperty('--star-color', color);
             star.title = `${book.title} · ${name}${book.planned ? ' · Хочу прочитать' : ''}`;
+            if (map.polar?.key === key && map.polar.theme === name) star.title += ' · Полярная звезда';
             star.setAttribute('aria-label', star.title);
             star.addEventListener('click', event => {
                 if (!event.detail) return select(key, name);
@@ -573,7 +617,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
         target.addEventListener('pointermove', move);
         target.addEventListener('pointerleave', move);
     }
-    return { select, clear, get selected() { return selected; }, dispose() {
+    return { select, clear, polar: map.polar, get selected() { return selected; }, dispose() {
         cancelAnimationFrame(frame);
         target.removeEventListener('pointerdown', dismiss);
         target.removeEventListener('pointermove', move);
@@ -682,7 +726,10 @@ export async function renderPoster(books, chart) {
     context.fillText('моё мышление?', 48, 211);
     context.fillStyle = '#c1c8db';
     context.font = '26px Inter, sans-serif';
-    context.fillText('Моя карта книжных влияний', 52, 260);
+    if (map.polar) {
+        context.fillStyle = '#ffdc99';
+        context.fillText(fitText(context, '✴  Полярная звезда · «' + map.polar.book.title + '»', 975), 52, 260);
+    } else context.fillText('Моя карта книжных влияний', 52, 260);
 
     context.save();
     context.translate(40, 304);

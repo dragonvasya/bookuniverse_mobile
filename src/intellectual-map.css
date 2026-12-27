@@ -69,6 +69,18 @@
     box-shadow: 0 20px 50px #090b1559;
 }
 .thinking-chart { overflow: clip; }
+.thinking-polar {
+    background: radial-gradient(ellipse 120px 70px at 28px 50%, #d9a04e25, transparent), #12192b;
+    border-bottom: 1px solid var(--thinking-line);
+}
+.thinking-polar button {
+    display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 16px;
+    border: 0; background: transparent; text-align: left; color: #ffdc99;
+}
+.thinking-polar [aria-hidden] { font-size: 26px; text-shadow: 0 0 14px #ffbb54aa; }
+.thinking-polar small { display: block; font: 400 10px/1.5 'DejaVu Sans', sans-serif; letter-spacing: .19em; text-transform: uppercase; }
+.thinking-polar strong { display: block; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; color: #fff3dc; }
+.thinking-polar button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .thinking-forecast { padding: 8px 16px 12px; border-bottom: 1px solid var(--thinking-line); background: linear-gradient(110deg, #1d2037, #102738); }
 .thinking-forecast-range { display: flex; align-items: center; gap: 15px; }
 .thinking-content .thinking-forecast-range button { padding: 10px 0; border: 0; background: transparent; color: var(--thinking-muted); font-size: 14px; font-weight: 650; }

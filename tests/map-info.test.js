@@ -78,6 +78,8 @@ test('PNG gallery follows the main sky, precedes the books and skips singleton f
     globalThis.document = { createElement: () => ({ getContext: () => context }) };
     const canvas = await renderPoster(exampleBooks);
     assert.equal(canvas.width, 1080);
+    const leader = layout(exampleBooks, { anchors: new Map() }).polar;
+    assert.ok(labels.some(label => label.includes('Полярная звезда') && label.includes(leader.book.title)));
     const start = labels.indexOf('Главные созвездия');
     const end = labels.indexOf('Книги на карте');
     const groups = constellationGroups(exampleBooks);

@@ -3,6 +3,26 @@ import assert from 'node:assert/strict';
 import { atlasLabelSize, drawConstellation, layout } from '../src/modules/constellation.js';
 import { THEMES, exampleBooks, constellationGroups } from '../src/data/intellectual-map.js';
 
+test('polar star combines visible contributions and changes with the forecast in both directions', () => {
+    const first = { title: 'Alpha', theme: 'Наука', tags: {}, reaction: 'read' };
+    const broad = { title: 'Beta', theme: 'Мораль', tags: { совесть: 5, призвание: 5 }, reaction: 'read', planned: true };
+    const other = { title: 'Gamma', theme: 'Семья', tags: {}, reaction: 'read', planned: true };
+    for (const viewport of [325, 610, 920]) {
+        const anchors = new Map();
+        const sky = books => layout(books, { viewport, anchors });
+        assert.equal(sky([]).polar, undefined);
+        assert.equal(sky([first]).polar.book, first);
+        const preview = sky([first, broad]);
+        assert.equal(preview.polar.book, broad);
+        assert.equal(preview.polar.count, 2);
+        assert.ok(preview.groups.find(g => g.name === preview.polar.theme).points.some(p => p.key === preview.polar.key));
+        assert.equal(sky([first, other]).polar.book, first);
+        assert.equal(sky([first, other, broad]).polar.book, broad);
+        assert.equal(sky([first]).polar.book, first);
+        assert.equal(sky([{ ...first, reaction: 'changed' }, broad]).polar.book.title, first.title);
+    }
+});
+
 test('forecast preserves cells and reverses at the last displayed frame', t => {
     const themes = Object.keys(THEMES);
     const books = Array.from({ length: 10 }, (_, i) => ({
