@@ -4,6 +4,20 @@ import { reactionWeight, constellationGroups } from '../data/intellectual-map.js
 import { infoButton } from './map-info.js';
 
 const WIDTH = 1000;
+const atlasFont = size => `400 ${size}px "DejaVu Sans", sans-serif`;
+const TRACKING = .16;
+
+function measureLabel(context, name, size) {
+    context.font = atlasFont(size);
+    context.letterSpacing = '0px';
+    return context.measureText(name.toUpperCase()).width;
+}
+
+// Reduce tracking first on narrow screens, keeping the info button inside the cell.
+export function atlasLabelSize(preferred, width, emWidth, length) {
+    const spacing = Math.max(.04, Math.min(TRACKING, (width / preferred - emWidth) / length));
+    return { spacing, size: Math.min(preferred, width / (emWidth + length * spacing)) };
+}
 
 function noise(index) {
     const value = Math.sin(index * 12.9898 + 54.233) * 43758.5453;
@@ -61,8 +75,9 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure, a
         const extent = points.concat(lines.flat());
         const top = Math.min(0, ...extent.map(p => p.y - (p.size || 0) * 1.65));
         const bottom = Math.max(0, ...extent.map(p => p.y + (p.size || 0) * 1.65));
-        const font = Math.max(10 * unit, 26 * (.32 + .68 * scale));
-        const textWidth = measure?.(group.name, font) ?? group.name.length * font * .58;
+        const font = Math.max(10 * unit, 22 * (.32 + .68 * scale));
+        const textWidth = (measure?.(group.name, font) ?? group.name.length * font * .72)
+            + group.name.length * font * TRACKING;
         const labelWidth = Math.min(478, Math.ceil(textWidth + 29 * unit + 18));
         const width = Math.max(labelWidth, 2.15 * fieldRadius * scale + 44, 202);
         const gap = Math.max(34, 15 * unit);
@@ -228,10 +243,11 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
     }
     if (!drawLabels) return;
     for (const { name, color, cx, labelY, labelWidth, font } of groups) {
-        context.font = '600 ' + font + 'px Inter, sans-serif';
+        context.font = atlasFont(font);
+        context.letterSpacing = font * TRACKING + 'px';
         context.textAlign = 'center';
         context.fillStyle = color;
-        context.fillText(name, cx, labelY, labelWidth);
+        context.fillText(name.toUpperCase(), cx, labelY, labelWidth);
     }
 }
 
@@ -262,6 +278,12 @@ export function drawConstellation(target, books, options = {}) {
     render();
     observer?.observe(target);
     charts.set(target, { dispose, motion });
+    const face = atlasFont(16);
+    if (document.fonts && !document.fonts.check(face, 'ЗВЁЗДЫ')) {
+        document.fonts.load(face, 'ЗВЁЗДЫ').then(() => {
+            if (target.isConnected && charts.get(target)?.dispose === dispose) render();
+        }).catch(() => {}); // Keep the system fallback if the font is unavailable.
+    }
     return { select: (...args) => controls.select(...args), clear: () => controls.clear() };
 }
 
@@ -269,8 +291,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
     const map = layout(books, { maxGroups, viewport, anchors: onSelect && motion.anchors, measure(name, font) {
-        context.font = '600 ' + font + 'px Inter, sans-serif';
-        return context.measureText(name).width;
+        return measureLabel(context, name, font);
     } });
     const { groups, height } = map;
     canvas.width = WIDTH;
@@ -346,6 +367,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
             caption.appendChild(label);
             caption.insertAdjacentHTML('beforeend', infoButton('theme-info-' + (groups[index].infoIndex ?? index), `О созвездии «${name}»`));
             groups[index].caption = caption;
+            groups[index].emWidth = measureLabel(context, name, 100) / 100;
             groups[index].nodes.push(caption);
             target.appendChild(caption);
         }
@@ -386,10 +408,12 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
             });
             if (group.caption) {
                 group.caption.style.top = 100 * (group.cy + group.radius * scale + group.gap) / height + '%';
-                const nearFont = Math.max(12, Math.min(18, 26 / map.unit));
+                const nearFont = Math.max(11.5, Math.min(15, 23 / map.unit));
                 const farFont = Math.max(10, nearFont * .68);
                 const font = farFont + (nearFont - farFont) * (scale - .5) * 2;
-                group.caption.style.setProperty('--label-size', font.toFixed(3) + 'px');
+                const fit = atlasLabelSize(font, group.labelWidth / map.unit - 30, group.emWidth, group.name.length);
+                group.caption.style.setProperty('--label-size', fit.size.toFixed(3) + 'px');
+                group.caption.style.setProperty('--atlas-spacing', fit.spacing.toFixed(4) + 'em');
             }
             const offset = group.dx / map.unit + 'px ' + group.dy / map.unit + 'px';
             for (const node of group.nodes) node.style.translate = offset;
@@ -436,15 +460,15 @@ function fitText(context, text, maxWidth) {
 }
 
 export async function downloadPoster(books) {
-    await document.fonts?.ready;
-    const map = layout(books, { viewport: WIDTH });
+    await document.fonts?.load(atlasFont(22), 'ЗВЁЗДЫ').catch(() => {});
     const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    const map = layout(books, { viewport: WIDTH, measure: (name, font) => measureLabel(context, name, font) });
     canvas.width = 1080;
     const split = Math.ceil(books.length / 2);
     const listStart = 304 + map.height + 51;
     canvas.height = Math.max(1350, listStart + 72 + split * 35);
     if (canvas.height > 16000) return false;
-    const context = canvas.getContext('2d');
     context.fillStyle = '#101421';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = '#e8ca9e';

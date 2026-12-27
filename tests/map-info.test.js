@@ -34,6 +34,6 @@ test('the preview and poster sky draw only theme names, without numerical labels
     t.after(() => { globalThis.document = previous; });
     globalThis.document = { createElement: () => ({ setAttribute() {}, getContext: () => context }) };
     drawConstellation({ style: {}, replaceChildren() {} }, exampleBooks);
-    assert.deepEqual(labels, constellationGroups(exampleBooks).map(group => group.name));
+    assert.deepEqual(labels, constellationGroups(exampleBooks).map(group => group.name.toUpperCase()));
     assert.ok(labels.length > 0);
 });

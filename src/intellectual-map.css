@@ -1,3 +1,11 @@
+@font-face {
+    font-family: 'DejaVu Sans';
+    src: url('/fonts/DejaVuSans-ru.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+}
+
 #page-thinking {
     --thinking-bg: #111524;
     --thinking-panel: #191e31;
@@ -303,10 +311,12 @@
 .thinking-sky-label button { pointer-events: auto; }
 .thinking-content .thinking-theme-hit {
     border: 0; border-radius: 5px; background: transparent; color: var(--star-color);
-    font-size: clamp(10px, var(--label-size, 2.6cqw), 18px); font-weight: 600; min-height: 30px; line-height: 1.12;
+    font: 400 var(--label-size, 12px)/1.15 'DejaVu Sans', sans-serif;
+    text-transform: uppercase; letter-spacing: var(--atlas-spacing, .16em);
+    white-space: nowrap; min-height: 30px; padding: 0;
 }
 .thinking-theme-hit:hover { text-decoration: underline; text-underline-offset: 3px; }
-.thinking-sky-label .thinking-info { width: 26px; height: 30px; color: var(--star-color); }
+.thinking-sky-label .thinking-info { flex: 0 0 26px; width: 26px; height: 30px; color: var(--star-color); }
 .thinking-sky-label .thinking-info span { width: 15px; height: 15px; font-size: 11px; }
 .thinking-sky-label .thinking-info:hover span { background: #ffffff20; }
 .thinking-content .thinking-settings { padding: 0; }
