@@ -1144,7 +1144,7 @@ export function initIntellectualMap(openClub) {
         case 'poster':
             button.disabled = true;
             try {
-                if (!await downloadPoster(ratedBooks(books))) notify('Постер не удалось скачать. Попробуйте снова.');
+                if (!await downloadPoster(ratedBooks(books), root.querySelector('[data-chart]'))) notify('Постер не удалось скачать. Попробуйте снова.');
             } catch {
                 notify('Постер не удалось скачать. Попробуйте снова.');
             } finally {

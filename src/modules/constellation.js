@@ -248,8 +248,8 @@ function drawBookLinks(context, groups, selection) {
     context.beginPath();
     for (const star of stars) {
         if (star === origin) continue;
-        context.moveTo(origin.x + origin.dx, origin.y + origin.dy);
-        context.lineTo(star.x + star.dx, star.y + star.dy);
+        context.moveTo(origin.x + (origin.dx ?? 0), origin.y + (origin.dy ?? 0));
+        context.lineTo(star.x + (star.dx ?? 0), star.y + (star.dy ?? 0));
     }
     context.stroke();
     context.restore();
@@ -341,13 +341,15 @@ function drawSky(context, { groups, height }, selection, drawLabels = true, step
     }
     if (!drawLabels) return;
     context.save();
-    for (const { name, cx, labelY, labelWidth, font, scale } of groups) {
-        context.font = atlasFont(font);
-        context.letterSpacing = font * TRACKING + 'px';
+    for (const { name, cx, labelX, labelY, labelWidth, font, scale } of groups) {
+        const fit = atlasLabelSize(font, labelWidth, measureLabel(context, name, 100) / 100, name.length);
+        context.font = atlasFont(fit.size);
+        context.letterSpacing = fit.size * fit.spacing + 'px';
         context.textAlign = 'center';
+        context.textBaseline = 'middle';
         context.fillStyle = LABEL_COLOR;
         context.globalAlpha = labelOpacity(scale);
-        context.fillText(name.toUpperCase(), cx, labelY, labelWidth);
+        context.fillText(name.toUpperCase(), labelX ?? cx, labelY, labelWidth);
     }
     context.restore();
 }
@@ -378,7 +380,7 @@ export function drawConstellation(target, books, options = {}) {
     }
     render();
     observer?.observe(target);
-    charts.set(target, { dispose, motion });
+    charts.set(target, { dispose, motion, get selected() { return controls.selected; } });
     const face = atlasFont(16);
     if (document.fonts && !document.fonts.check(face, 'ЗВЁЗДЫ')) {
         document.fonts.load(face, 'ЗВЁЗДЫ').then(() => {
@@ -599,14 +601,76 @@ function fitText(context, text, maxWidth) {
     return characters.join('') + '…';
 }
 
-export async function downloadPoster(books) {
+// Crop the projected sky around the highlighted stars, including the full sweep of any arcs.
+// A uniform zoom preserves the geometry, while star sizes stay legible in the small print.
+export function posterCloseup(map, focus, height) {
+    const extent = focus.points.concat(focus.lines.flat().map(p => ({ x: focus.cx + p.x, y: focus.cy + p.y })));
+    const xs = extent.map(p => p.x), ys = extent.map(p => p.y);
+    const left = Math.min(...xs), right = Math.max(...xs);
+    const top = Math.min(...ys), bottom = Math.max(...ys);
+    const zoom = Math.min((WIDTH - 180) / Math.max(1, right - left), (height - 150) / Math.max(1, bottom - top), 8);
+    const x = value => WIDTH / 2 + (value - (left + right) / 2) * zoom;
+    const y = value => height / 2 + (value - (top + bottom) / 2) * zoom;
+    const groups = map.groups.map(group => ({
+        ...group, cx: x(group.cx), cy: y(group.cy),
+        points: group.points.map(p => ({
+            ...p, x: x(p.x), y: y(p.y), size: group === focus ? Math.max(9, p.size * 1.35) : p.size,
+        })).filter(p => p.x > -100 && p.x < WIDTH + 100 && p.y > -100 && p.y < height + 100),
+        lines: group === focus ? group.lines.map(line => line.map(p => ({ x: p.x * zoom, y: p.y * zoom }))) : [],
+    }));
+    return { groups, height };
+}
+
+function drawCloseup(context, map, group, x, y, width, height) {
+    const ratio = width / WIDTH;
+    const sky = posterCloseup(map, group, (height - 48) / ratio);
+    context.save();
+    context.translate(x, y);
+    context.beginPath();
+    context.rect(0, 0, width, height);
+    context.clip();
+    context.save();
+    context.scale(ratio, ratio);
+    drawSky(context, sky, null, false, undefined, undefined, group.name);
+    context.restore();
+    context.fillStyle = '#121627';
+    context.fillRect(0, height - 48, width, 48);
+    context.fillStyle = LABEL_COLOR;
+    context.font = atlasFont(17);
+    context.letterSpacing = '2.4px';
+    context.textAlign = 'center';
+    context.fillText(group.name.toUpperCase(), width / 2, height - 19, width - 28);
+    context.strokeStyle = '#566484';
+    context.strokeRect(.5, .5, width - 1, height - 1);
+    context.restore();
+}
+
+export async function renderPoster(books, chart) {
+    const active = charts.get(chart);
+    const selection = active?.selected;
+    const viewport = chart?.clientWidth || WIDTH;
+    // Keep screen positions without mutating the live forecast or adding unread books to the PNG.
+    const anchors = new Map(Array.from(active?.motion.anchors ?? [], ([name, anchor]) => [name, { ...anchor }]));
     await document.fonts?.load(atlasFont(22), 'ЗВЁЗДЫ').catch(() => {});
+    await document.fonts?.ready;
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
-    const map = layout(books, { viewport: WIDTH, measure: (name, font) => measureLabel(context, name, font) });
+    const map = layout(books, { viewport, anchors, measure: (name, font) => measureLabel(context, name, font) });
+    for (const group of map.groups) {
+        group.font = 16 + 7 * group.scale;
+        group.labelY += (group.scale - .75) * 18;
+    }
+    const featured = map.groups.filter(group => group.lines.length).slice(0, 6);
+    const columns = featured.length <= 2 || featured.length === 4 ? 2 : 3;
+    const gap = 20;
+    const tileWidth = (WIDTH - gap * (columns - 1)) / columns;
+    const tileHeight = columns === 2 ? 286 : 252;
+    const rows = Math.ceil(featured.length / columns);
+    const galleryTop = 304 + map.height + 86;
+    const galleryBottom = rows ? galleryTop + rows * (tileHeight + gap) - gap : 304 + map.height;
     canvas.width = 1080;
     const split = Math.ceil(books.length / 2);
-    const listStart = 304 + map.height + 51;
+    const listStart = galleryBottom + 112;
     canvas.height = Math.max(1350, listStart + 72 + split * 35);
     if (canvas.height > 16000) return false;
     context.fillStyle = '#101421';
@@ -624,11 +688,24 @@ export async function downloadPoster(books) {
 
     context.save();
     context.translate(40, 304);
-    drawSky(context, map);
+    context.beginPath();
+    context.rect(0, 0, WIDTH, map.height);
+    context.clip();
+    drawSky(context, map, selection);
     context.restore();
     context.strokeStyle = '#566484';
     context.strokeRect(40, 304, 1000, map.height);
 
+    context.fillStyle = '#f6f0e2';
+    context.font = 'bold 34px Georgia, serif';
+    if (rows) context.fillText('Главные созвездия', 42, galleryTop - 28);
+    featured.forEach((group, index) => {
+        const row = Math.floor(index / columns);
+        const count = Math.min(columns, featured.length - row * columns);
+        const x = 40 + ((columns - count) / 2 + index % columns) * (tileWidth + gap);
+        drawCloseup(context, map, group, x, galleryTop + row * (tileHeight + gap), tileWidth, tileHeight);
+    });
+    context.fillText('Книги на карте', 42, listStart - 52);
     books.forEach((book, index) => {
         const x = index < split ? 54 : 560;
         const y = listStart + (index % split) * 35;
@@ -643,7 +720,12 @@ export async function downloadPoster(books) {
     context.font = '20px Inter, sans-serif';
     context.fillStyle = '#a1aac1';
     context.fillText('Книжная Вселенная · Созвездия', 54, canvas.height - 23);
+    return canvas;
+}
 
+export async function downloadPoster(books, chart) {
+    const canvas = await renderPoster(books, chart);
+    if (!canvas) return false;
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) return false;
     downloadBlob(blob, 'моя-интеллектуальная-карта.png');
