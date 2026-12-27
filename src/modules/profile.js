@@ -699,21 +699,35 @@ export function checkAndSyncSession() {
     if (currentCloudUser && !runningSync) scheduleSync(0);
 }
 
-export function openReadingOrder() {
+export function openReadingOrder({ host, onPreview, onClose, step = 0 } = {}) {
     const profile = getProfile();
     const queue = readingQueue(profile.books, profile.user.readingOrder);
     if (queue.length < 2 || document.getElementById('reading-order-dialog')) return;
     const original = queue.map(([key]) => key);
-    const dialog = document.createElement('dialog');
+    const dialog = document.createElement(host ? 'section' : 'dialog');
     dialog.id = 'reading-order-dialog';
-    dialog.className = 'm-club-dialog m-reading-dialog';
+    dialog.className = host ? 'm-reading-dialog m-reading-inline' : 'm-club-dialog m-reading-dialog';
     dialog.setAttribute('aria-labelledby', 'reading-order-title');
     dialog.innerHTML = `<header><h2 id="reading-order-title">Порядок чтения</h2>
-        <p>Перемещайте книги стрелками или перетаскивайте их мышью. Ползунок в «Созвездиях» пройдёт по этому списку.</p></header>
+        <p>${host ? 'Меняйте очередь стрелками или мышью. Прогноз обновляется сразу.' : 'Перемещайте книги стрелками или перетаскивайте их мышью.'}</p></header>
         <ol></ol><footer><button type="button" data-cancel>Отмена</button>
         <button type="button" data-save disabled>Сохранить</button></footer>`;
     const list = dialog.querySelector('ol');
     const save = dialog.querySelector('[data-save]');
+    function highlight(count) {
+        step = count;
+        for (const [i, item] of Array.from(list.children).entries()) {
+            item.classList.toggle('is-included', i < step);
+            item.setAttribute('aria-current', i + 1 === step ? 'step' : 'false');
+        }
+    }
+    function reveal(row) {
+        if (!row) return;
+        const box = list.getBoundingClientRect();
+        const bounds = row.getBoundingClientRect();
+        if (bounds.top < box.top) list.scrollTop += bounds.top - box.top;
+        else if (bounds.bottom > box.bottom) list.scrollTop += bounds.bottom - box.bottom;
+    }
     let dragging = null;
     function draw() {
         list.innerHTML = queue.map(([, book], index) => `<li draggable="true" data-row="${index}">
@@ -723,15 +737,17 @@ export function openReadingOrder() {
             <button type="button" data-move="1" aria-label="Ниже · ${escapeHtml(book.title)}" ${index === queue.length - 1 ? 'disabled' : ''}>↓</button>
         </li>`).join('');
         save.disabled = sameOrder(original, queue.map(([key]) => key));
+        highlight(step);
     }
     function move(from, to) {
         if (from === to) return;
         moveReadingItem(queue, from, to);
         draw();
+        onPreview?.(queue.map(([key]) => key));
         const row = list.children[to];
         const next = row.querySelector(`[data-move="${Math.sign(to - from)}"]:enabled`) ?? row.querySelector('button:enabled');
         next.focus({ preventScroll: true });
-        row.scrollIntoView({ block: 'nearest' });
+        reveal(row);
     }
     list.addEventListener('click', event => {
         const button = event.target.closest('[data-move]');
@@ -761,19 +777,33 @@ export function openReadingOrder() {
         if (row && dragging !== null) move(dragging, Number(row.dataset.row));
         dragging = null;
     });
-    dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+    function close(saved = false) {
+        if (!host) return dialog.close();
+        dialog.remove();
+        onClose?.(saved);
+    }
+    dialog.querySelector('[data-cancel]').onclick = () => close();
+    dialog.addEventListener('keydown', event => {
+        if (host && event.key === 'Escape') close();
+    });
     save.onclick = () => {
         const current = getProfile();
         const readingOrder = readingQueue(current.books, queue.map(([key]) => key)).map(([key]) => key);
         if (updateUserProfile({ readingOrder })) {
-            dialog.close();
+            close(true);
             showToast('Порядок чтения сохранён', 'ph-check-circle');
         }
     };
     dialog.onclose = () => dialog.remove();
     draw();
-    document.body.appendChild(dialog);
-    dialog.showModal();
+    if (!host) {
+        document.body.appendChild(dialog);
+        dialog.showModal();
+        return;
+    }
+    host.appendChild(dialog);
+    reveal(list.children[step - 1]);
+    return { highlight };
 }
 
 export function renderProfile() {
@@ -964,7 +994,13 @@ export function renderProfile() {
     }
 
     container.innerHTML = heroHtml + syncCardHtml + tabContentHtml;
-    container.querySelector('[data-reading-order]')?.addEventListener('click', openReadingOrder);
+    container.querySelector('[data-reading-order]')?.addEventListener('click', () => {
+        const editor = document.querySelector('#thinking-content [data-reading-order]');
+        const tab = document.querySelector('.m-nav-btn[data-page="thinking"]');
+        if (!editor || !tab) return openReadingOrder();
+        tab.click();
+        if (editor.getAttribute('aria-expanded') !== 'true') editor.click();
+    });
     clearTimeout(clubTimer);
     if (membership) {
         const showChange = () => {
@@ -1128,7 +1164,7 @@ export function initProfile() {
         if (changed) {
             sessionVersion++;
             clubDialog?.close();
-            document.querySelector('#reading-order-dialog')?.close();
+            document.querySelector('dialog#reading-order-dialog')?.close();
             clearTimeout(syncTimer);
             runningSync = null;
             lastSync = 0;

@@ -105,6 +105,41 @@
 .thinking-progress span { font-size: 13px; color: var(--thinking-muted); }
 .thinking-build-grid, .thinking-result-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 .thinking-result-grid { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+#reading-order-slot:empty { display: none; }
+#reading-order-slot { min-width: 0; }
+.thinking-content .m-reading-inline {
+    display: flex; flex-direction: column; padding: 13px; max-height: min(66dvh, 750px);
+    border-radius: 15px; background: var(--thinking-panel); border: 1px solid var(--thinking-line);
+}
+.m-reading-inline h2 { font: 600 21px/1.25 var(--font-serif); }
+.m-reading-inline p { margin: 5px 0 10px; font-size: 12px; line-height: 1.4; color: var(--thinking-muted); }
+.m-reading-inline ol { margin: 0; padding: 0; }
+.thinking-content .m-reading-inline li { padding: 5px 0; gap: 3px; }
+.thinking-content .m-reading-inline li > span { width: 22px; }
+.thinking-content .m-reading-inline li.is-included > span { color: #92faff; }
+.thinking-content .m-reading-inline li[aria-current=step] { background: #68efff15; box-shadow: inset 2px 0 #92faff; }
+.thinking-content .m-reading-inline button { color: var(--thinking-text); min-width: 36px; min-height: 38px; }
+.thinking-content .m-reading-inline footer button { font-size: 13px; }
+.thinking-content .m-reading-inline [data-save] { background: var(--thinking-gold); color: #211a27; }
+.thinking-content .m-reading-inline button:hover:enabled { border-color: var(--thinking-gold); }
+.thinking-forecast-key button[aria-expanded=true] { color: #92faff; }
+@media (min-width: 1150px) {
+    .thinking-content:has(.m-reading-inline) { width: min(1520px, 100%); padding-inline: clamp(16px, 2vw, 32px); }
+    .thinking-result-grid:has(.m-reading-inline) { grid-template-columns: minmax(285px, .92fr) minmax(0, 1.65fr) minmax(300px, 1fr); }
+    #reading-order-slot:not(:empty) { position: sticky; top: 8px; }
+}
+@media (min-width: 741px) and (max-width: 1149px) {
+    .thinking-result-grid:has(.m-reading-inline) { grid-template-columns: minmax(0, 1.45fr) minmax(280px, 1fr); grid-template-rows: auto 1fr; }
+    #reading-order-slot:not(:empty) { grid-column: 2; grid-row: 1; }
+    #reading-order-slot:not(:empty) + .thinking-result-aside { grid-column: 1; grid-row: 1 / 3; }
+    .thinking-content .m-reading-inline { max-height: min(46dvh, 420px); }
+}
+@media (max-width: 740px) {
+    .thinking-content .m-reading-inline { max-height: clamp(205px, 32dvh, 305px); padding: 9px; }
+    .m-reading-inline h2 { font-size: 17px; margin-bottom: 5px; }
+    .m-reading-inline header p { display: none; }
+    .thinking-content .m-reading-inline footer { padding-top: 6px; }
+}
 .thinking-result-aside, .thinking-settings-grid { display: grid; gap: 12px; }
 .thinking-result-aside > :is([data-forecast-reader], [data-forecast-clubs], [data-forecast-reads]) { display: contents; }
 .thinking-live-changes:not(:empty) { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--thinking-line); display: grid; gap: 6px; font-size: 12px; line-height: 1.4; }

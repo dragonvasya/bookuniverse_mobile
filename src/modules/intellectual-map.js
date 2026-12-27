@@ -125,7 +125,7 @@ function starChart(books, count = books.length, plans = null) {
                 <button type="button" data-step="${plans.length}" aria-pressed="false" ${disabled(!plans.length)}>Стало</button>
             </div>
             <div class="thinking-forecast-key"><span aria-hidden="true">✦</span><output>${plans.length ? 'Каждый шаг добавляет книгу из планов.' : 'Для прогноза добавьте книги на полку «В планах».'}</output>
-                ${plans.length > 1 ? '<button type="button" data-reading-order aria-haspopup="dialog">Порядок чтения</button>' : ''}</div>
+                ${plans.length > 1 ? '<button type="button" data-reading-order aria-expanded="false" aria-controls="reading-order-slot">Порядок чтения</button>' : ''}</div>
             <div class="thinking-live-changes" data-live-changes aria-live="polite" aria-atomic="true"></div>
             <div data-missing-plans></div>
         </div>` : ''}
@@ -422,6 +422,7 @@ function results(draft, library, books, plans, context) {
         ${topHeading('Моя интеллектуальная карта', '',
             `<button type="button" class="thinking-quiet" data-action="edit-map">${pending ? 'Дополнить реакции' : 'Изменить книги'}</button>`)}
         <div class="thinking-result-grid">
+            <div id="reading-order-slot"></div>
             <div class="thinking-result-aside">
                 ${ready.length || plans.length ? starChart(ready, scoredBooks(books, library.axesFor).length, plans) : ''}
                 ${calculationWindow(ready, taste)}
@@ -663,9 +664,9 @@ export function initIntellectualMap(openClub) {
     let forecastKeys = '';
     let forecastStep = 0;
     let refreshOrder;
-    function profilePlans(entries) {
+    function profilePlans(entries, order) {
         const profile = getProfile();
-        return plannedBooks(entries, profile.books, library, profile.user.readingOrder);
+        return plannedBooks(entries, profile.books, library, order ?? profile.user.readingOrder);
     }
     function render({ focusTitle = false, top = false } = {}) {
         updateBackup();
@@ -725,14 +726,39 @@ export function initIntellectualMap(openClub) {
                 const hint = output.textContent;
                 const missing = figure.querySelector('[data-missing-plans]');
                 const ends = figure.querySelectorAll('[data-step]');
-                figure.querySelector('[data-reading-order]')?.addEventListener('click', openReadingOrder);
+                const orderButton = figure.querySelector('[data-reading-order]');
+                let editor;
+                function stepHint() {
+                    return editor ? 'Сдвиньте ползунок, чтобы увидеть влияние очереди на карту.' : hint;
+                }
+                orderButton?.addEventListener('click', () => {
+                    if (editor) {
+                        root.querySelector('#reading-order-slot [data-cancel]')?.focus();
+                        return;
+                    }
+                    editor = openReadingOrder({
+                        host: root.querySelector('#reading-order-slot'),
+                        step: Number(slider.value),
+                        onPreview: order => refreshOrder(profilePlans(books, order)),
+                        onClose(saved) {
+                            editor = null;
+                            orderButton.setAttribute('aria-expanded', 'false');
+                            if (!Number(slider.value)) output.textContent = hint;
+                            if (!saved) refreshOrder(profilePlans(books));
+                            orderButton.focus({ preventScroll: true });
+                        },
+                    });
+                    orderButton.setAttribute('aria-expanded', String(Boolean(editor)));
+                    if (!Number(slider.value)) output.textContent = stepHint();
+                });
                 function preview() {
                     const count = Number(slider.value);
                     forecastStep = count;
+                    editor?.highlight(count);
                     const added = plans.slice(0, count);
                     const snapshot = forecastPanels(readingSnapshot(books, added, library.axesFor), context);
                     const { projected, taste } = snapshot;
-                    const message = count ? `В планах · Шаг ${count} из ${plans.length}` : hint;
+                    const message = count ? `В планах · Шаг ${count} из ${plans.length}` : stepHint();
                     output.textContent = message;
                     slider.setAttribute('aria-valuetext', count ? `${message}. ${snapshot.stepBook.title}` : 'Текущая карта');
                     slider.style.setProperty('--progress', (100 * count / plans.length) + '%');
