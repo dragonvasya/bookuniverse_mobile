@@ -27,7 +27,10 @@ test('details are opt-in and both controls for a constellation stay in sync', ()
 test('the preview and poster sky draw only theme names, without numerical labels', t => {
     const labels = [];
     const gradient = { addColorStop() {} };
-    const context = new Proxy({ fillText: text => labels.push(text) }, {
+    const context = new Proxy({ fillText(text) {
+        assert.equal(this.fillStyle, '#ffffff');
+        labels.push(text);
+    } }, {
         get: (obj, key) => obj[key] ?? (() => gradient)
     });
     const previous = globalThis.document;

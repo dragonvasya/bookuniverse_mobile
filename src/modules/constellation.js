@@ -6,6 +6,7 @@ import { infoButton } from './map-info.js';
 const WIDTH = 1000;
 const atlasFont = size => `400 ${size}px "DejaVu Sans", sans-serif`;
 const TRACKING = .16;
+const LABEL_COLOR = '#ffffff';
 
 function measureLabel(context, name, size) {
     context.font = atlasFont(size);
@@ -242,11 +243,11 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
         context.restore();
     }
     if (!drawLabels) return;
-    for (const { name, color, cx, labelY, labelWidth, font } of groups) {
+    for (const { name, cx, labelY, labelWidth, font } of groups) {
         context.font = atlasFont(font);
         context.letterSpacing = font * TRACKING + 'px';
         context.textAlign = 'center';
-        context.fillStyle = color;
+        context.fillStyle = LABEL_COLOR;
         context.fillText(name.toUpperCase(), cx, labelY, labelWidth);
     }
 }
@@ -357,7 +358,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
             caption.style.top = `${100 * labelY / height}%`;
             caption.style.setProperty('--label-size', groups[index].font / 10 + 'cqw');
             caption.style.width = `${100 * labelWidth / WIDTH}%`;
-            caption.style.setProperty('--star-color', color);
+            caption.style.setProperty('--star-color', LABEL_COLOR);
             const label = document.createElement('button');
             label.type = 'button';
             label.className = 'thinking-theme-hit';
