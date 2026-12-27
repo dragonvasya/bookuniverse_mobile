@@ -7,6 +7,8 @@ const WIDTH = 1000;
 const atlasFont = size => `400 ${size}px "DejaVu Sans", sans-serif`;
 const TRACKING = .16;
 const LABEL_COLOR = '#ffffff';
+// Use the current projected scale, including intermediate frames of a slider change.
+const labelOpacity = scale => Math.max(.56, Math.min(1, .56 + .44 * (scale - .52) / .48));
 
 function measureLabel(context, name, size) {
     context.font = atlasFont(size);
@@ -243,13 +245,16 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
         context.restore();
     }
     if (!drawLabels) return;
-    for (const { name, cx, labelY, labelWidth, font } of groups) {
+    context.save();
+    for (const { name, cx, labelY, labelWidth, font, scale } of groups) {
         context.font = atlasFont(font);
         context.letterSpacing = font * TRACKING + 'px';
         context.textAlign = 'center';
         context.fillStyle = LABEL_COLOR;
+        context.globalAlpha = labelOpacity(scale);
         context.fillText(name.toUpperCase(), cx, labelY, labelWidth);
     }
+    context.restore();
 }
 
 const charts = new WeakMap();
@@ -408,6 +413,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
                 node.style.top = 100 * p.y / height + '%';
             });
             if (group.caption) {
+                group.caption.style.setProperty('--label-opacity', labelOpacity(scale).toFixed(4));
                 group.caption.style.top = 100 * (group.cy + group.radius * scale + group.gap) / height + '%';
                 const nearFont = Math.max(11.5, Math.min(15, 23 / map.unit));
                 const farFont = Math.max(10, nearFont * .68);

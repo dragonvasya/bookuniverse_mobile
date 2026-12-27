@@ -29,6 +29,7 @@ test('the preview and poster sky draw only theme names, without numerical labels
     const gradient = { addColorStop() {} };
     const context = new Proxy({ fillText(text) {
         assert.equal(this.fillStyle, '#ffffff');
+        assert.ok(this.globalAlpha >= .56 && this.globalAlpha <= 1);
         labels.push(text);
     } }, {
         get: (obj, key) => obj[key] ?? (() => gradient)

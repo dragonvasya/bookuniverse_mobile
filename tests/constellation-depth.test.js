@@ -36,19 +36,27 @@ test('forecast preserves cells and reverses at the last displayed frame', t => {
     }
     const target = element();
     const render = list => drawConstellation(target, list, { onSelect() {}, onTheme() {} });
-    const size = () => parseFloat(target.children.find(node =>
-        node.children[0]?.textContent === themes[5]).style['--label-size']);
+    const caption = () => target.children.find(node => node.children[0]?.textContent === themes[5]).style;
+    const size = () => parseFloat(caption()['--label-size']);
+    const brightness = () => Number(caption()['--label-opacity']);
     render(books);
     const initial = size();
+    const dim = brightness();
+    assert.ok(dim >= .56);
     render(forecast);
     assert.equal(size(), initial);
+    assert.equal(brightness(), dim);
     frame(performance.now() + 120);
     const midway = size();
+    const brighter = brightness();
+    assert.ok(brighter > dim && brighter <= 1);
     assert.ok(midway > initial);
     render(books);
     assert.equal(size(), midway);
+    assert.equal(brightness(), brighter);
     frame(performance.now() + 500);
     assert.equal(size(), initial);
+    assert.equal(brightness(), dim);
 });
 
 test('smaller shares project farther away, with the same books and a shorter sky', () => {
