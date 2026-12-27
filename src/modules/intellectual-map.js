@@ -1,3 +1,4 @@
+import { glukhovsky } from '../data/glukhovsky.js';
 import { eyeButton, mapVisibility } from './map-visibility.js';
 import { mapTour } from './map-tour.js';
 import { keanu } from '../data/keanu.js';
@@ -208,7 +209,7 @@ function landing(books, clubStepDone) {
             <p class="thinking-lede">${description}</p>
             <button type="button" class="thinking-primary" data-action="start">${clubStepDone ?
                 'Продолжить карту' : 'Собрать свою интеллектуальную карту'} ${icon('arrow-right')}</button>
-            ${keanuLink}
+            ${readerLinks}
         </div>
         <figure class="thinking-preview">
             <div class="thinking-sky" data-preview aria-label="Пример карты из девяти книг"></div>
@@ -288,7 +289,7 @@ function editPage(draft, editing, books, inProgress, axesFor) {
     return `<div class="thinking-flow">
         ${topHeading('Книги, которые вас сформировали', 'Отметьте реакции на прочитанное и книги в планах. Темы карты определяются по прочитанным книгам.',
             `<span data-club-action>${clubAction()}</span>`)}
-        ${keanuLink}
+        ${readerLinks}
         <div class="thinking-build-grid">
             <section class="thinking-panel thinking-entry" aria-label="Добавление книги">${editForm(editing)}</section>
             <section class="thinking-panel thinking-book-list" data-thinking-queue data-info-scope>${queueContent(books, draft, inProgress, axesFor)}</section>
@@ -443,11 +444,11 @@ function results(library, books, plans, context) {
                 <section class="reader-maps" aria-labelledby="reader-maps-title">
                     <h3 id="reader-maps-title">Что читают другие</h3>
                     <div class="reader-maps-strip">
-                        <a href="${KEANU_HASH}" class="reader-map-card">
-                            <canvas data-keanu-thumbnail aria-hidden="true"></canvas>
-                            <span>Карта «Киану Ривз»</span>
-                            <strong class="reader-map-match" data-keanu-match aria-live="polite" aria-atomic="true">${keanuMatch(ready)}</strong>
-                        </a>
+                        ${featuredReaders.map(reader => `<a href="${reader.hash}" class="reader-map-card">
+                            <canvas data-reader-thumbnail aria-hidden="true"></canvas>
+                            <span>Карта «${esc(reader.shelf.person.name)}»</span>
+                            <strong class="reader-map-match" data-reader-match aria-live="polite" aria-atomic="true">${readerMatch(ready, reader.shelf)}</strong>
+                        </a>`).join('')}
                     </div>
                 </section>
             </div>
@@ -460,43 +461,55 @@ function results(library, books, plans, context) {
     </div>`;
 }
 
-const KEANU_HASH = '#shelf=keanu';
-const keanuLink = `<a class="thinking-quiet keanu-link" href="${KEANU_HASH}">${icon('compass')} Карта Киану Ривза · сравнить со своей</a>`;
+const featuredReaders = [
+    {
+        hash: '#shelf=keanu', shelf: keanu, shortName: 'Киану', linkName: 'Киану Ривза',
+        sources: "Реакции подобраны по ответам в <a href=\"https://amatranscripts.com/ama/keanu_reeves_2013-10-20.html\">Reddit AMA</a> и <a href=\"https://www.elle.com/culture/books/a61638208/keanu-reeves-china-mieville-book-recommendations-2024/\">ELLE</a>. Сам Ривз баллов не выставлял.",
+    },
+    {
+        hash: '#shelf=glukhovsky', shelf: glukhovsky, shortName: 'Дмитрий', linkName: 'Дмитрия Глуховского',
+        sources: 'Веса реакций подобраны редакцией по <a href="https://srsly.ru/article/show/4609/">интервью «вДудь»</a>, <a href="https://www.litres.ru/cms/10570/">интервью Литрес</a> и подборкам <a href="https://www.livelib.ru/selection/32100-knigi-moej-zhizni-dmitrij-gluhovskij">LiveLib</a> и <a href="https://readrate.com/rus/ratings/dmitriy-glukhovskiy-knigi-dlya-metro-i-ne-tolko">ReadRate</a>. Сам Глуховский баллов не выставлял.',
+    },
+];
+const featuredReader = shelf => featuredReaders.find(reader => reader.shelf === shelf);
+const readerLinks = featuredReaders.map(reader =>
+    `<a class="thinking-quiet reader-link" href="${reader.hash}">${icon('compass')} Карта ${reader.linkName} · сравнить со своей</a>`
+).join('');
 
-function keanuMatch(books) {
-    const comparison = compareMaps(books, keanu.books);
+function readerMatch(books, shelf) {
+    const comparison = compareMaps(books, shelf.books);
     if (!comparison) return '';
     const label = books.some(book => book.planned) ? 'Прогноз' : 'Совпадение';
     return label + ' ' + formatThemeShare(comparison.overlap);
 }
 
-function comparisonPanel(books) {
-    const result = compareMaps(books, keanu.books);
-    if (!result) return '<p class="thinking-muted">Чтобы сравнить темы с Киану, добавьте хотя бы одну прочитанную книгу с известными темами в свою карту.</p>';
+function comparisonPanel(books, reader) {
+    const result = compareMaps(books, reader.shelf.books);
+    if (!result) return '<p class="thinking-muted">Чтобы сравнить темы, добавьте хотя бы одну прочитанную книгу с известными темами в свою карту.</p>';
     const { themes, overlap, common } = result;
     const max = Math.max(...themes.flatMap(row => [row.mine, row.theirs]));
-    return `<details class="thinking-panel thinking-settings keanu-compare">
+    return `<details class="thinking-panel thinking-settings reader-compare">
         <summary>Сравнить со своей картой · сходство ${formatThemeShare(overlap)}</summary>
         <div class="thinking-settings-body">
             <p>Для каждой темы берём меньшую из двух долей и складываем их. Учитываем все темы прочитанного, включая те, что меньше 5%. Планы в расчёт не входят.</p>
             <p>${common.length ? 'Общие книги — ' + common.map(book => '«'+esc(book.title)+'»').join(', ') : 'Общих книг пока нет.'}</p>
-            <table><thead><tr><th>Тема</th><th>Вы</th><th>Киану</th></tr></thead>
+            <table><thead><tr><th>Тема</th><th>Вы</th><th>${reader.shortName}</th></tr></thead>
             <tbody>${themes.map(({name,mine,theirs})=>`<tr><th scope="row">${esc(name)}</th>${[mine,theirs].map(share=>`<td style="--share:${100 * share / max}%">${formatThemeShare(share)}</td>`).join('')}</tr>`).join('')}</tbody></table>
         </div></details>`;
 }
 
 function visitorPage(shelf, axesFor, ownBooks) {
-    const featured = shelf === keanu;
+    const featured = featuredReader(shelf);
     const { name, role, company } = shelf.person;
     return `<div class="thinking-flow thinking-result">
         <p class="thinking-brand">Авиарежим · Интеллектуальные биографии</p>
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
             [role, company].filter(Boolean).map(esc).join(' · '),
             featured && ratedBooks(ownBooks).length ? '<button type="button" class="thinking-secondary" data-action="my-map">Моя карта</button>' : '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
-        ${featured ? comparisonPanel(ownBooks) : ''}
+        ${featured ? comparisonPanel(ownBooks, featured) : ''}
         ${ratedBooks(shelf.books).length ? starChart(shelf.books) : ''}
         ${calculationWindow(shelf.books, summarizeReadingAxes(shelf.books, axesFor, reactionWeight))}
-        ${featured ? `<p class="thinking-muted">Реакции подобраны по ответам в <a href="https://amatranscripts.com/ama/keanu_reeves_2013-10-20.html">Reddit AMA</a> и <a href="https://www.elle.com/culture/books/a61638208/keanu-reeves-china-mieville-book-recommendations-2024/">ELLE</a>. Сам Ривз баллов не выставлял.</p>` : ''}
+        ${featured ? `<p class="thinking-muted">${featured.sources}</p>` : ''}
         <section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
             <ol>${shelf.books.map(book => `<li>
                 <span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
@@ -618,7 +631,7 @@ export function initIntellectualMap(openClub) {
                 const form = root.querySelector('#thinking-book-form');
                 const typing = form && (editing || form.elements.title.value || form.elements.note.value || form.elements.author.value);
                 if (typing) { mode = 'edit'; refreshQueue(); }
-                else if (!publicShelf || publicShelf === keanu) render();
+                else if (!publicShelf || featuredReader(publicShelf)) render();
                 window.dispatchEvent(new Event('mapReactionUpdated'));
             }
         } catch {
@@ -721,8 +734,11 @@ export function initIntellectualMap(openClub) {
         root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(visible)) : mode === 'result' ? results(library, visible, plans, context) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
-        const thumbnail = root.querySelector('[data-keanu-thumbnail]');
-        if (thumbnail) drawMapThumbnail(thumbnail, keanu.books);
+        const cards = [...root.querySelectorAll('.reader-map-card')].map(card => {
+            const { shelf } = featuredReaders.find(reader => reader.hash === card.hash);
+            drawMapThumbnail(card.querySelector('[data-reader-thumbnail]'), shelf.books);
+            return { shelf, match: card.querySelector('[data-reader-match]') };
+        });
         const calculation = root.querySelector('.thinking-calculation');
         if (calculation) {
             root.querySelector('[data-open-calculation]').addEventListener('click', () => {
@@ -822,7 +838,7 @@ export function initIntellectualMap(openClub) {
                     options.onSelect(null);
                     basics.textContent = count ? 'Голубое кольцо отмечает книги из планов, двойное — книгу текущего шага. Стрелки сравнивают прогноз с текущей картой.' : originalBasics;
                     updateSky(projected, snapshot.stepBook);
-                    root.querySelector('[data-keanu-match]').textContent = keanuMatch(projected);
+                    for (const { shelf, match } of cards) match.textContent = readerMatch(projected, shelf);
                     calculation.querySelector('.thinking-calculation-body').innerHTML = calculationBody(projected, taste);
                     const open = ['motivation-info', 'club-fit-info'].filter(id => root.querySelector('#' + id)?.hidden === false);
                     root.querySelector('[data-forecast-reader]').innerHTML = readerPanels(snapshot);
@@ -875,10 +891,8 @@ export function initIntellectualMap(openClub) {
 
     async function route() {
         const current = ++routeVersion;
-        publicShelf = null;
-        if (location.hash === KEANU_HASH) {
-            publicShelf = keanu;
-        } else if (location.hash.startsWith(PUBLIC_PREFIX)) {
+        publicShelf = featuredReaders.find(reader => reader.hash === location.hash)?.shelf ?? null;
+        if (!publicShelf && location.hash.startsWith(PUBLIC_PREFIX)) {
             render();
             const result = await decodeShelf(location.hash.slice(PUBLIC_PREFIX.length));
             if (current !== routeVersion) return;
@@ -1129,7 +1143,7 @@ export function initIntellectualMap(openClub) {
 
     window.addEventListener('mapVisibilityChanged', () => {
         if (mode === 'edit' && !publicShelf) refreshQueue();
-        else if (mode === 'result' || publicShelf === keanu) render();
+        else if (mode === 'result' || featuredReader(publicShelf)) render();
         window.dispatchEvent(new Event('mapReactionUpdated'));
     });
 
@@ -1320,7 +1334,7 @@ export function initIntellectualMap(openClub) {
         if (!publicShelf && mode === 'landing') return render();
         const previous = books;
         refreshQueue();
-        if (publicShelf === keanu) return render();
+        if (featuredReader(publicShelf)) return render();
         if (publicShelf || mode !== 'result') return;
         if (previous.length !== books.length || books.some((book, i) =>
             bookKey(book) !== bookKey(previous[i]) || book.reaction !== previous[i].reaction)) return render();
