@@ -236,7 +236,26 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure, a
     return { groups: placed, height: Math.max(180, Math.ceil(y)), unit };
 }
 
-function drawSky(context, { groups, height }, selectedKey = '', drawLabels = true, stepBook, camera = { x: 0, y: 0 }, highlight = '') {
+function drawBookLinks(context, groups, selection) {
+    const stars = groups.flatMap(group => group.points.filter(p => p.key === selection.key));
+    if (stars.length < 2) return;
+    const origin = groups.find(group => group.name === selection.theme)
+        ?.points.find(p => p.key === selection.key) ?? stars[0];
+    context.save();
+    context.strokeStyle = '#f1d29ed9';
+    context.lineWidth = 2.5;
+    context.setLineDash([12, 8]);
+    context.beginPath();
+    for (const star of stars) {
+        if (star === origin) continue;
+        context.moveTo(origin.x + origin.dx, origin.y + origin.dy);
+        context.lineTo(star.x + star.dx, star.y + star.dy);
+    }
+    context.stroke();
+    context.restore();
+}
+
+function drawSky(context, { groups, height }, selection, drawLabels = true, stepBook, camera = { x: 0, y: 0 }, highlight = '') {
     const sky = context.createLinearGradient(0, 0, WIDTH, height);
     sky.addColorStop(0, '#11172b');
     sky.addColorStop(.6, '#090e1d');
@@ -257,6 +276,7 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
         context.fill();
     }
 
+    if (selection) drawBookLinks(context, groups, selection);
     const layers = [...groups].sort((a, b) =>
         Number(a.name === highlight) - Number(b.name === highlight) || b.z - a.z);
     for (const group of layers) {
@@ -281,8 +301,8 @@ function drawSky(context, { groups, height }, selectedKey = '', drawLabels = tru
             context.restore();
         }
         for (const { key, book, x, y, size } of points) {
-            const selected = selectedKey && key === selectedKey;
-            context.globalAlpha = highlight ? (lit ? 1 : .18) : selected || book === stepBook ? 1 : .42 + .58 * scale;
+            const selected = key === selection?.key;
+            context.globalAlpha = selected || lit ? 1 : highlight ? .18 : book === stepBook ? 1 : .42 + .58 * scale;
             const light = book.planned ? '#68efff' : color;
             const halo = Math.max(book.planned ? 27 : 0, size * (lit ? 6 : selected ? 5 : book.planned ? 4.6 : 3.8));
             const glow = context.createRadialGradient(x, y, 0, x, y, halo);
@@ -368,7 +388,7 @@ export function drawConstellation(target, books, options = {}) {
     return { select: (...args) => controls.select(...args), clear: () => controls.clear() };
 }
 
-function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, viewport, selected = '', motion) {
+function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, viewport, selected, motion) {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
     const map = layout(books, { maxGroups, viewport, anchors: onSelect && motion.anchors, measure(name, font) {
@@ -409,13 +429,13 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
         const entry = group?.books.find(item => item.key === key);
         if (!entry) return;
         buttons.forEach(({ button, bookKey }) => button.setAttribute('aria-pressed', String(bookKey === key)));
-        selected = key;
+        selected = { key, theme };
         paint();
         onSelect(entry, group);
     }
     function clear() {
         buttons.forEach(({ button }) => button.setAttribute('aria-pressed', 'false'));
-        selected = '';
+        selected = null;
         paint();
         onSelect(null);
     }
@@ -444,7 +464,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
                 select(nearest.key, nearest.name);
             });
             buttons.push({ button: star, bookKey: key });
-            star.setAttribute('aria-pressed', String(selected === key));
+            star.setAttribute('aria-pressed', String(selected?.key === key));
             groups[index].nodes.push(star);
             target.appendChild(star);
         }

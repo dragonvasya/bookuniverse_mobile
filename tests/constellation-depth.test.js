@@ -19,7 +19,12 @@ test('forecast preserves cells and reverses at the last displayed frame', t => {
     }
     let frame;
     let strokes = 0, opened = '';
-    const context = new Proxy({ stroke() { strokes++; } }, {
+    const links = [];
+    const context = new Proxy({
+        stroke() { strokes++; },
+        moveTo(x, y) { this.start = [x, y]; },
+        lineTo(x, y) { links.push(this.start, [x, y]); },
+    }, {
         get: (obj, key) => obj[key] ?? (() => ({ addColorStop() {}, width: 100 })),
     });
     const element = () => ({
@@ -74,6 +79,26 @@ test('forecast preserves cells and reverses at the last displayed frame', t => {
     frame(performance.now() + 500);
     assert.equal(size(), initial);
     assert.equal(brightness(), dim);
+
+    // Book links originate at the clicked star, even outside the first constellation.
+    const shared = { title: 'Shared', theme: 'Наука', reaction: 'read',
+        tags: { эксперимент: 5, совесть: 5, призвание: 5 } };
+    const chart = element();
+    const controlsForBook = drawConstellation(chart, [shared], { onSelect() {}, onTheme() {} });
+    const stars = chart.children.filter(node => node.className === 'thinking-star-hit');
+    assert.equal(stars.length, 3);
+    const height = Number(chart.style.aspectRatio.split('/')[1]);
+    const xy = node => [parseFloat(node.style.left) * 10, parseFloat(node.style.top) * height / 100];
+    links.length = 0;
+    stars[1].click({ detail: 0 });
+    assert.equal(links.length, 4);
+    [stars[1], stars[0], stars[1], stars[2]].forEach((star, i) => {
+        const [x, y] = xy(star);
+        assert.ok(Math.hypot(x - links[i][0], y - links[i][1]) < 1e-6);
+    });
+    links.length = 0;
+    controlsForBook.clear();
+    assert.equal(links.length, 0);
 });
 
 test('shared sky preserves different footprints and keeps the projected stars on screen', () => {
