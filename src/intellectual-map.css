@@ -281,6 +281,23 @@
     text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #f1d29e66;
 }
 .thinking-calculation-link:hover { text-decoration-color: currentColor; }
+.reader-maps { min-width: 0; padding-top: 12px; border-top: 1px solid var(--thinking-line); }
+.reader-maps h3 { margin: 0 0 10px; font-size: 16px; }
+.reader-maps-strip {
+    display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity;
+    padding: 3px; margin: -3px; scrollbar-width: thin;
+}
+.reader-map-card {
+    flex: 0 0 144px; scroll-snap-align: start; display: grid; gap: 8px;
+    text-align: center; color: var(--thinking-text); text-decoration: none;
+    font-size: 13px; line-height: 1.4; border-radius: 12px;
+}
+.reader-map-card canvas {
+    display: block; width: 144px; height: 144px; border-radius: 12px;
+    border: 1px solid var(--thinking-line); background: #0b1020;
+}
+.reader-map-card:is(:hover, :focus-visible) { color: var(--thinking-gold); }
+.reader-map-card:is(:hover, :focus-visible) canvas { border-color: currentColor; }
 .thinking-calculation {
     margin: auto; padding: 0; width: min(640px, 94vw); max-height: 88vh; max-height: 88dvh;
     background: var(--thinking-bg); color: var(--thinking-text);

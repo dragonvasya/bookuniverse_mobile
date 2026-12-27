@@ -406,6 +406,15 @@ function drawSky(context, { groups, height, polar }, selection, drawLabels = tru
 
 const charts = new WeakMap();
 
+// Use the full sky projection but omit captions at thumbnail scale.
+export function drawMapThumbnail(canvas, books) {
+    const map = layout(books, { viewport: 390, rose: true });
+    const context = canvas.getContext('2d');
+    canvas.width = canvas.height = 432;
+    context.scale(canvas.width / WIDTH, canvas.height / map.height);
+    drawSky(context, map, null, false);
+}
+
 export function drawConstellation(target, books, options = {}) {
     if (!target) return;
     const previous = charts.get(target);

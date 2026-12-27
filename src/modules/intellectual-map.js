@@ -16,7 +16,7 @@ import { clubReadingProfiles, rankClubProfiles } from '../data/club-matching.js'
 import { summarizeReadingAxes } from '../data/reading-axes.js';
 import { estimateReadingAxes } from '../data/reading-axis-annotation.js';
 import { bookReadingAxes, personalReadingAxes } from './reading-axes-panel.js';
-import { drawConstellation, downloadBlob, downloadPoster } from './constellation.js';
+import { drawConstellation, drawMapThumbnail, downloadBlob, downloadPoster } from './constellation.js';
 import { figureName } from '../data/constellation-patterns.js';
 import { plannedBooks, readingSnapshot, reorderForecast } from '../data/map-forecast.js';
 import { infoButton, initMapInfo, setMapInfo } from './map-info.js';
@@ -439,8 +439,16 @@ function results(library, books, plans, context) {
             <div id="reading-order-slot"></div>
             <div class="thinking-result-aside">
                 ${ready.length || plans.length ? starChart(ready, scoredBooks(books, library.axesFor).length, plans) : '<p class="thinking-muted">На карте нет видимых книг. Откройте «Изменить книги», чтобы вернуть их.</p>'}
-                ${keanuLink}
                 ${calculationWindow(ready, taste)}
+                <section class="reader-maps" aria-labelledby="reader-maps-title">
+                    <h3 id="reader-maps-title">Что читают другие</h3>
+                    <div class="reader-maps-strip">
+                        <a href="${KEANU_HASH}" class="reader-map-card">
+                            <canvas data-keanu-thumbnail aria-hidden="true"></canvas>
+                            <span>Карта «Киану Ривз»</span>
+                        </a>
+                    </div>
+                </section>
             </div>
             <aside class="thinking-result-aside">
                 <div data-forecast-reader>${readerPanels(snapshot)}</div>
@@ -705,6 +713,8 @@ export function initIntellectualMap(openClub) {
         root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(visible)) : mode === 'result' ? results(library, visible, plans, context) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
+        const thumbnail = root.querySelector('[data-keanu-thumbnail]');
+        if (thumbnail) drawMapThumbnail(thumbnail, keanu.books);
         const calculation = root.querySelector('.thinking-calculation');
         if (calculation) {
             root.querySelector('[data-open-calculation]').addEventListener('click', () => {
