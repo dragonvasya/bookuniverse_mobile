@@ -2,7 +2,7 @@ import { getDB } from '@db';
 import { isBookDiscussion, normalizeTitle } from '../data/reading-rankings.js';
 import {
     MIN_BOOKS, REACTIONS, THEMES, LEGACY_DISCUSSION, cleanDraft, decodeShelf, encodeShelf, exampleBooks,
-    makePublicShelf, ratedBooks, reactionDetails, reactionWeight, needsReaction,
+    makePublicShelf, mapReadingQueue, ratedBooks, reactionDetails, reactionWeight, needsReaction,
     nextReads, recommendationPool, constellationGroups, themeGroups,
 } from '../data/intellectual-map.js';
 import { bookKey, openBookLibrary } from '../data/book-library.js';
@@ -57,16 +57,7 @@ function catalogBooks(library) {
 }
 
 function readQueue(draft, library) {
-    const books = new Map(draft.books.map(book => [bookKey(book), book]));
-    for (const book of Object.values(getProfile().books)) {
-        if (book?.status !== 'read' || !book.title) continue;
-        const key = bookKey(book);
-        if (books.has(key)) continue;
-        const tags = library.lookup(book)?.tags ?? {};
-        const theme = rankedThemes(bookThemeScores(tags))[0]?.[0] ?? '';
-        books.set(key, { ...book, author: book.author ?? '', theme, tags, reaction: '', note: '' });
-    }
-    return [...books.values()];
+    return mapReadingQueue(draft.books, getProfile().books, library);
 }
 
 function selectedClub() {
@@ -187,7 +178,7 @@ function topHeading(title, description, extra = '') {
 }
 
 function landing(books, clubStepDone) {
-    const description = books.length ? 'Поставьте реакции на прочитанное, чтобы построить карту тем.' :
+    const description = books.length ? 'Книги из «Прочитано» без вашей оценки учитываются с реакцией «Читал». Её можно изменить.' :
         'Добавьте книги, которые повлияли на ваши взгляды и решения. Из них мы соберём созвездия и подберём клубы.';
     return `<div class="thinking-landing">
         <div class="thinking-intro">
@@ -234,7 +225,7 @@ function queueContent(books, draft, inProgress, axesFor) {
     return `<div class="thinking-info-row"><h3>Реакции на книги</h3>${infoButton('queue-info', 'Как реакции влияют на карту')}</div>
         <div id="queue-info" class="thinking-explanation" hidden>
             <p>В расчёте — ${bookCount(done)}. Без уточнённой реакции — ${pending}. В планах — ${planned}.</p>
-            <p>Вес реакции определяет вклад книги в карту. ${Object.values(REACTIONS).filter(r => r.weight).map(r => '«' + r.label + '» ×' + r.weight).join(', ')}. Планы в расчёт не входят.</p>
+            <p>По умолчанию книги из «Прочитано» получают реакцию «Читал». ${Object.values(REACTIONS).filter(r => r.weight).map(r => '«' + r.label + '» ×' + r.weight).join(', ')}. Планы в расчёт не входят.</p>
         </div>
         ${pending ? '<p class="thinking-muted">Уточните реакции на книги. Прочитанные книги из профиля появляются здесь автоматически.</p>' : ''}
         ${hasUnconfirmedDiscussion ? '<p class="thinking-muted">Для прежних реакций «Хочу обсудить» подтвердите, прочитана ли книга. До уточнения они исключены из расчёта.</p>' : ''}
@@ -573,14 +564,14 @@ export function initIntellectualMap(openClub) {
             failed = Object.keys(pending).some(key => pending[key] === sent[key]);
             if (!changed && !wasPending) return;
             draft.books = merged.books;
-            if (firstLoad && scoredBooks(draft.books, library.axesFor).length) {
+            if (firstLoad && scoredBooks(readQueue(draft, library), library.axesFor).length) {
                 draft.finishedAt ||= new Date().toISOString();
                 draft.clubStepDone = true;
                 if (location.hash !== '#thinking-start') mode = 'result';
             }
             persist();
             if (changed) {
-                if (!draft.books.length && mode === 'result') mode = 'edit';
+                if (!readQueue(draft, library).length && mode === 'result') mode = 'edit';
                 const form = root.querySelector('#thinking-book-form');
                 const typing = form && (editing || form.elements.title.value || form.elements.note.value || form.elements.author.value);
                 if (typing) { mode = 'edit'; refreshQueue(); }
@@ -626,7 +617,7 @@ export function initIntellectualMap(openClub) {
         draft.books.push(...additions);
         draft.clubStepDone = true;
         draft.changedAt = new Date().toISOString();
-        if (scoredBooks(draft.books, library.axesFor).length) draft.finishedAt ||= draft.changedAt;
+        if (scoredBooks(readQueue(draft, library), library.axesFor).length) draft.finishedAt ||= draft.changedAt;
         mode = draft.finishedAt ? 'result' : 'edit';
         save();
         for (const book of additions) if (!getProfile().books[getBookKey(book)]) syncReactionStatus(book);
@@ -943,6 +934,7 @@ export function initIntellectualMap(openClub) {
     function showRating(book) {
         const key = bookKey(book);
         const current = draft.books.find(item => bookKey(item) === key);
+        const effective = books.find(item => bookKey(item) === key)?.reaction;
         rating = { book };
         dialog.innerHTML = `<div class="thinking-rating-head"><h3 id="thinking-rating-title">${esc(book.title)}</h3>
             <button type="button" data-close-rating aria-label="Закрыть">${icon('x')}</button></div>
@@ -951,7 +943,7 @@ export function initIntellectualMap(openClub) {
             <p hidden id="rating-info">Чем выше вес реакции, тем заметнее книга на карте. Книги в планах пока не влияют на созвездия.</p>
             <div class="thinking-rating-options">
                 ${Object.entries(REACTIONS).map(([key, { label, icon: emoji, weight }]) =>
-                    `<button type="button" data-reaction="${key}" aria-pressed="${current?.reaction === key}"><span>${emoji}</span>${label}<small hidden data-map-value>${weight ? '×' + weight : 'В планах'}</small></button>`).join('')}
+                    `<button type="button" data-reaction="${key}" aria-pressed="${effective === key}"><span>${emoji}</span>${label}<small hidden data-map-value>${weight ? '×' + weight : 'В планах'}</small></button>`).join('')}
             </div>
             ${current?.reaction ? '<button type="button" class="thinking-rating-clear" data-reaction="">Снять реакцию</button>' : ''}`;
         dialog.showModal();
@@ -966,7 +958,7 @@ export function initIntellectualMap(openClub) {
         if (!action || !rating) return;
         const { book } = rating;
         const existing = draft.books.find(item => bookKey(item) === bookKey(book));
-        const tags = existing?.tags ?? book.tags ?? library.lookup(book)?.tags ?? {};
+        const tags = Object.keys(existing?.tags ?? {}).length ? existing.tags : library.lookup(book)?.tags ?? book.tags ?? {};
         const theme = rankedThemes(bookThemeScores(tags))[0]?.[0] ?? existing?.theme ?? '';
         const reaction = action.dataset.reaction;
         const updated = { title: book.title, author: book.author ?? '', ...existing, reaction, tags, theme };
@@ -976,7 +968,7 @@ export function initIntellectualMap(openClub) {
         if (reactionWeight(updated)) annotateBook(updated);
         window.dispatchEvent(new Event('mapReactionUpdated'));
         if (mode === 'result' && !publicShelf) {
-            if (!scoredBooks(draft.books, library.axesFor).length) mode = 'edit';
+            if (!scoredBooks(readQueue(draft, library), library.axesFor).length) mode = 'edit';
             render();
         } else refreshQueue();
     });
@@ -1229,7 +1221,7 @@ export function initIntellectualMap(openClub) {
         annotationRequests.clear();
         attempted.clear();
         draft = readLocal();
-        mode = draft.finishedAt ? (scoredBooks(draft.books, library.axesFor).length ? 'result' : 'edit') : 'landing';
+        mode = draft.finishedAt ? (scoredBooks(readQueue(draft, library), library.axesFor).length ? 'result' : 'edit') : 'landing';
         route();
         requestSync();
     });
@@ -1237,8 +1229,11 @@ export function initIntellectualMap(openClub) {
     window.addEventListener('profileUpdated', () => {
         if (!publicShelf && root.closest('.m-page')?.classList.contains('active')) resumeAnalysis();
         if (!publicShelf && mode === 'landing') return render();
+        const previous = books;
         refreshQueue();
         if (publicShelf || mode !== 'result') return;
+        if (previous.length !== books.length || books.some((book, i) =>
+            bookKey(book) !== bookKey(previous[i]) || book.reaction !== previous[i].reaction)) return render();
         const next = profilePlans(books);
         const keys = JSON.stringify(next.map(bookKey));
         if (keys === forecastKeys) return;
@@ -1262,9 +1257,9 @@ export function initIntellectualMap(openClub) {
         activate: () => {
             if (!location.hash.startsWith(PUBLIC_PREFIX)) resumeAnalysis();
         },
-        getReaction: book => draft.books.find(item => bookKey(item) === bookKey(book))?.reaction ?? '',
+        getReaction: book => books.find(item => bookKey(item) === bookKey(book))?.reaction ?? '',
         rateClubBook: book => showRating(book),
         axesFor: library.axesFor,
-        getReadingTaste: () => summarizeReadingAxes(draft.books, library.axesFor, reactionWeight),
+        getReadingTaste: () => summarizeReadingAxes(books, library.axesFor, reactionWeight),
     };
 }

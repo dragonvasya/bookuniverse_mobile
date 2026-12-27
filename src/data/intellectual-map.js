@@ -21,6 +21,24 @@ const LEGACY_IMPACTS = { 1: 'read', 2: 'liked', 3: 'changed' };
 export const reactionWeight = book => REACTIONS[book.reaction]?.weight ?? 0;
 export const ratedBooks = books => books.filter(book => book.theme && reactionWeight(book));
 
+// Apply shelf defaults only to the calculation. Never sync them as personal reactions.
+export function mapReadingQueue(entries, shelf, library) {
+    const books = new Map(entries.map(book => [bookKey(book), book]));
+    for (const item of Object.values(shelf)) {
+        if (item?.status !== 'read' || !item.title) continue;
+        const key = bookKey(item);
+        const saved = books.get(key);
+        if (saved?.reaction) continue;
+        const tags = Object.keys(saved?.tags ?? {}).length ? saved.tags : library.lookup(item)?.tags ?? {};
+        const theme = rankedThemes(bookThemeScores(tags))[0]?.[0] || saved?.theme || '';
+        books.set(key, {
+            ...(saved ?? { ...item, author: item.author ?? '', note: '' }),
+            tags, theme, reaction: 'read',
+        });
+    }
+    return [...books.values()];
+}
+
 const LEGACY_THEMES = {
     self: 'Смысл жизни', people: 'Отношения', work: 'Самореализация',
     society: 'Общество', ideas: 'Наука', art: 'Творчество',

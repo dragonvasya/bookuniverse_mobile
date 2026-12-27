@@ -594,12 +594,15 @@ export function initClubs(bookTools) {
     }
 
     backBtn.addEventListener('click', showList);
-    function refreshBooks() { bookList?.renderBooksGrid(); }
+    // The map recomputes shelf defaults in the same event dispatch.
+    function refreshBooks() {
+        queueMicrotask(() => {
+            bookList?.renderBooksGrid();
+            bookList?.refreshReadingProfile();
+        });
+    }
     window.addEventListener('profileUpdated', refreshBooks);
-    window.addEventListener('mapReactionUpdated', () => {
-        refreshBooks();
-        bookList?.refreshReadingProfile();
-    });
+    window.addEventListener('mapReactionUpdated', refreshBooks);
     window.addEventListener('readingAxesUpdated', () => bookList?.refreshReadingProfile());
     window.addEventListener('selectedClubUpdated', () => {
         if (selectedClub) bookList = renderDetail(selectedClub);
