@@ -3172,7 +3172,7 @@ html, body {
   background: var(--bg3); padding: 10px 14px; cursor: pointer; margin-bottom: 14px;
 }
 .m-reading-number {
-  position: absolute; bottom: 2px; left: 2px; padding: 2px 5px;
+  position: absolute; top: 2px; left: 2px; padding: 2px 5px;
   background: #111326ed; border-radius: 5px; color: #fff; font-size: 11px;
 }
 .m-reading-dialog[open] { display: flex; flex-direction: column; width: min(480px, calc(100% - 24px)); padding: 18px 14px 12px; }

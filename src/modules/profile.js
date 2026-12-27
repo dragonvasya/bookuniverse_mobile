@@ -700,7 +700,7 @@ export function checkAndSyncSession() {
     if (currentCloudUser && !runningSync) scheduleSync(0);
 }
 
-export function openReadingOrder({ host, onPreview, onClose, step = 0 } = {}) {
+export function openReadingOrder({ host, onPreview, onClose, step = 0, inForecast = () => true } = {}) {
     const profile = getProfile();
     const queue = readingQueue(profile.books, profile.user.readingOrder);
     if (queue.length < 2 || document.getElementById('reading-order-dialog')) return;
@@ -717,9 +717,12 @@ export function openReadingOrder({ host, onPreview, onClose, step = 0 } = {}) {
     const save = dialog.querySelector('[data-save]');
     function highlight(count) {
         step = count;
+        let position = 0;
         for (const [i, item] of Array.from(list.children).entries()) {
-            item.classList.toggle('is-included', i < step);
-            item.setAttribute('aria-current', i + 1 === step ? 'step' : 'false');
+            const visible = inForecast(queue[i][1]);
+            if (visible) position++;
+            item.classList.toggle('is-included', visible && position <= step);
+            item.setAttribute('aria-current', visible && position === step ? 'step' : 'false');
         }
     }
     function reveal(row) {
@@ -803,7 +806,7 @@ export function openReadingOrder({ host, onPreview, onClose, step = 0 } = {}) {
         return;
     }
     host.appendChild(dialog);
-    reveal(list.children[step - 1]);
+    reveal(list.querySelector('[aria-current="step"]'));
     return { highlight };
 }
 
@@ -929,6 +932,7 @@ export function renderProfile() {
                 </div>
             </div>`;
         } else {
+            const visibility = mapVisibility(localStorage, getAccountId());
             const items = wantBooks.map((book, index) => {
                 const coverHtml = book.coverUrl
                     ? `<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" class="m-shelf-cover" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('📖'))" />`
@@ -941,6 +945,7 @@ export function renderProfile() {
                             <i class="ph-fill ph-bookmark-simple"></i>
                         </button>
                         <span class="m-reading-number">${index + 1}</span>
+                        ${eyeButton(visibility.isHidden(book), index)}
                     </div>
                     <div class="m-shelf-info">
                         <div class="m-shelf-title">${escapeHtml(book.title)}</div>
@@ -1075,7 +1080,7 @@ export function renderProfile() {
             const eye = event.target.closest('[data-eye]');
             if (eye) {
                 const index = Number(eye.dataset.eye);
-                const book = readBooks[index];
+                const book = (activeProfileTab === 'want' ? wantBooks : readBooks)[index];
                 const visibility = mapVisibility(localStorage, getAccountId());
                 try { visibility.toggle(book); }
                 catch { return showToast('Не удалось сохранить видимость книги', 'ph-warning'); }

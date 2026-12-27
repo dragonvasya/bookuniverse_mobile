@@ -270,7 +270,7 @@ function queueContent(books, draft, inProgress, axesFor) {
                         `<span>${!book.theme && !hasAxes ? 'Темы и оси пока не рассчитаны' : book.theme ? 'Оценки по осям пока нет' : 'Темы пока не определены'}</span>
                         <button type="button" class="thinking-reaction-chip" data-action="retry-analysis" data-index="${index}">Повторить анализ</button>` : ''}
                 </div>
-                ${reactionWeight(book) ? eyeButton(visibility.isHidden(book), index) : ''}
+                ${eyeButton(visibility.isHidden(book), index)}
                 <button type="button" class="thinking-icon-btn" data-action="edit" data-index="${index}" aria-label="Изменить «${esc(book.title)}»">${icon('pencil-simple')}</button>
                 ${savedKeys.has(bookKey(book)) ? `<button type="button" class="thinking-icon-btn" data-action="remove" data-index="${index}" aria-label="Убрать «${esc(book.title)}»">${icon('x')}</button>` : ''}
             </li>`;
@@ -476,7 +476,7 @@ function results(library, books, plans, context) {
                         ${featuredReaders.map(reader => `<a href="${reader.hash}" class="reader-map-card">
                             <canvas data-reader-thumbnail aria-hidden="true"></canvas>
                             <span>Карта «${esc(reader.shelf.person.name)}»</span>
-                            <strong class="reader-map-match" data-reader-match aria-live="polite" aria-atomic="true">${readerMatch(ready, reader.shelf)}</strong>
+                            <strong class="reader-map-match" data-reader-match aria-live="polite" aria-atomic="true"></strong>
                         </a>`).join('')}
                     </div>
                 </section>
@@ -509,11 +509,19 @@ const readerLinks = featuredReaders.map(reader =>
     `<a class="thinking-quiet reader-link" href="${reader.hash}">${icon('compass')} Карта ${reader.linkName} · сравнить со своей</a>`
 ).join('');
 
-function readerMatch(books, shelf) {
-    const comparison = compareMaps(books, shelf.books);
-    if (!comparison) return '';
+function rankReaderMaps(cards, books) {
     const label = books.some(book => book.planned) ? 'Прогноз' : 'Совпадение';
-    return label + ' ' + formatThemeShare(comparison.overlap);
+    // Start from the catalogue order on every step so ties are reversible.
+    const ranked = cards.map(({ card, shelf, match }) => {
+        const overlap = compareMaps(books, shelf.books)?.overlap;
+        const text = overlap == null ? '' : label + ' ' + formatThemeShare(overlap);
+        if (match.textContent !== text) match.textContent = text;
+        return { card, score: overlap ?? -1 };
+    }).sort((a, b) => b.score - a.score);
+    for (const [index, { card }] of ranked.entries()) {
+        const strip = card.parentElement;
+        if (strip.children[index] !== card) strip.insertBefore(card, strip.children[index]);
+    }
 }
 
 function comparisonPanel(books, reader) {
@@ -746,7 +754,8 @@ export function initIntellectualMap(openClub) {
     let refreshOrder, refreshAnnotation;
     function profilePlans(entries, order) {
         const profile = getProfile();
-        return plannedBooks(entries, profile.books, library, order ?? profile.user.readingOrder);
+        const plans = plannedBooks(entries, profile.books, library, order ?? profile.user.readingOrder);
+        return mapVisibility(localStorage, owner).visible(plans);
     }
     function render({ focusTitle = false, top = false, restoreStar } = {}) {
         refreshBookmarks = selectedStar = null;
@@ -763,7 +772,7 @@ export function initIntellectualMap(openClub) {
         forecastKeys = JSON.stringify(plans.map(bookKey));
         const context = !publicShelf && mode === 'result' ? {
             profiles: clubReadingProfiles(getDB().books, library.axesFor),
-            pool: recommendationPool(library.list(), books.concat(plans)),
+            pool: recommendationPool(library.list(), books.concat(Object.values(getProfile().books))),
         } : null;
         root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(visible)) : mode === 'result' ? results(library, visible, plans, context) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
@@ -771,8 +780,9 @@ export function initIntellectualMap(openClub) {
         const cards = [...root.querySelectorAll('.reader-map-card')].map(card => {
             const { shelf } = featuredReaders.find(reader => reader.hash === card.hash);
             drawMapThumbnail(card.querySelector('[data-reader-thumbnail]'), shelf.books);
-            return { shelf, match: card.querySelector('[data-reader-match]') };
+            return { card, shelf, match: card.querySelector('[data-reader-match]') };
         });
+        rankReaderMaps(cards, visible);
         const calculation = root.querySelector('.thinking-calculation');
         if (calculation) {
             root.querySelector('[data-open-calculation]').addEventListener('click', () => {
@@ -852,8 +862,10 @@ export function initIntellectualMap(openClub) {
                         root.querySelector('#reading-order-slot [data-cancel]')?.focus();
                         return;
                     }
+                    const forecastBooks = new Set(plans.map(bookKey));
                     editor = openReadingOrder({
                         host: root.querySelector('#reading-order-slot'),
+                        inForecast: book => forecastBooks.has(bookKey(book)),
                         step: Number(slider.value),
                         onPreview: order => refreshOrder(profilePlans(books, order)),
                         onClose(saved) {
@@ -882,7 +894,7 @@ export function initIntellectualMap(openClub) {
                     options.onSelect(null);
                     basics.textContent = count ? 'Голубое кольцо отмечает книги из планов, двойное — книгу текущего шага. Стрелки сравнивают прогноз с текущей картой.' : originalBasics;
                     updateSky(projected, snapshot.stepBook);
-                    for (const { shelf, match } of cards) match.textContent = readerMatch(projected, shelf);
+                    rankReaderMaps(cards, projected);
                     calculation.querySelector('.thinking-calculation-body').innerHTML = calculationBody(projected, taste);
                     const open = ['motivation-info', 'club-fit-info'].filter(id => root.querySelector('#' + id)?.hidden === false);
                     root.querySelector('[data-forecast-reader]').innerHTML = readerPanels(snapshot);
