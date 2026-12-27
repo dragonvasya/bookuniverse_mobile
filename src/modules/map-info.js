@@ -23,15 +23,7 @@ export function initMapInfo(root) {
         const button = event.target.closest('[data-map-info]');
         if (!button) return;
         const id = button.getAttribute('aria-controls');
-        const fromChart = button.closest('[data-chart]');
-        const expanded = Boolean(fromChart) || button.getAttribute('aria-expanded') !== 'true';
-        setMapInfo(root, id, expanded);
-        if (fromChart) {
-            const summary = root.querySelector('#' + id).closest('details').querySelector('summary');
-            summary.closest('dialog').showModal();
-            summary.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            summary.focus({ preventScroll: true });
-        }
+        setMapInfo(root, id, button.getAttribute('aria-expanded') !== 'true');
     });
     root.addEventListener('toggle', event => {
         if (event.target.matches('details[data-constellation-group]:not([open])')) {

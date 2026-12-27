@@ -316,13 +316,10 @@
 .thinking-content .thinking-theme-hit {
     border: 0; border-radius: 5px; background: transparent; color: var(--star-color);
     font: 400 var(--label-size, 12px)/1.15 'DejaVu Sans', sans-serif;
-    text-transform: uppercase; letter-spacing: var(--atlas-spacing, .16em);
+    text-transform: uppercase; letter-spacing: var(--atlas-spacing, .30em);
     white-space: nowrap; min-height: 30px; padding: 0; text-shadow: 0 1px 4px #090e1d;
 }
 .thinking-theme-hit:hover { text-decoration: underline; text-underline-offset: 3px; }
-.thinking-sky-label .thinking-info { flex: 0 0 26px; width: 26px; height: 30px; color: var(--star-color); }
-.thinking-sky-label .thinking-info span { width: 15px; height: 15px; font-size: 11px; }
-.thinking-sky-label .thinking-info:hover span { background: #ffffff20; }
 .thinking-content .thinking-settings { padding: 0; }
 .thinking-club-step { max-width: 560px; }
 .thinking-club-step > select { margin-bottom: 12px; }

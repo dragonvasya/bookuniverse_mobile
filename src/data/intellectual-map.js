@@ -220,7 +220,6 @@ export function constellationGroups(books) {
         if (!entry) continue;
         entry.visible = true;
         if (!visible.includes(group)) {
-            group.infoIndex = groups.indexOf(group);
             visible.push(group);
         }
     }

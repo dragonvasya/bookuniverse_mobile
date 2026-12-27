@@ -1,11 +1,10 @@
 import { constellationPattern } from '../data/constellation-patterns.js';
 import { bookKey } from '../data/book-library.js';
 import { reactionWeight, constellationGroups, THEMES } from '../data/intellectual-map.js';
-import { infoButton } from './map-info.js';
 
 const WIDTH = 1000;
 const atlasFont = size => `400 ${size}px "DejaVu Sans", sans-serif`;
-const TRACKING = .16;
+const TRACKING = .30;
 const LABEL_COLOR = '#ffffff';
 // Use the current projected scale, including intermediate frames of a slider change.
 const labelOpacity = scale => Math.max(.56, Math.min(1, .56 + .44 * (scale - .52) / .48));
@@ -16,9 +15,9 @@ function measureLabel(context, name, size) {
     return context.measureText(name.toUpperCase()).width;
 }
 
-// Reduce tracking first on narrow screens, keeping the info button inside the cell.
+// Reduce tracking before shrinking the font for long atlas names.
 export function atlasLabelSize(preferred, width, emWidth, length) {
-    const spacing = Math.max(.04, Math.min(TRACKING, (width / preferred - emWidth) / length));
+    const spacing = Math.max(.09, Math.min(TRACKING, (width / preferred - emWidth) / length));
     return { spacing, size: Math.min(preferred, width / (emWidth + length * spacing)) };
 }
 
@@ -189,7 +188,7 @@ export function layout(books, { maxGroups = Infinity, viewport = 620, measure, a
         const font = Math.max(10 * unit, 22 * (.32 + .68 * scale));
         const textWidth = (measure?.(group.name, font) ?? group.name.length * font * .72)
             + group.name.length * font * TRACKING;
-        const labelWidth = Math.min(478, Math.ceil(textWidth + 29 * unit + 18));
+        const labelWidth = Math.min(478, Math.ceil(textWidth + 18));
         const width = Math.max(labelWidth, 2.15 * fieldRadius * scale + 44, 202);
         const gap = Math.max(34, 15 * unit);
         const field = Math.max(90 * scale, bottom - top);
@@ -504,7 +503,6 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
                 onTheme(name);
             });
             caption.appendChild(label);
-            caption.insertAdjacentHTML('beforeend', infoButton('theme-info-' + (groups[index].infoIndex ?? index), `О созвездии «${name}»`));
             groups[index].caption = caption;
             groups[index].emWidth = measureLabel(context, name, 100) / 100;
             groups[index].nodes.push(caption);
@@ -551,7 +549,7 @@ function mountSky(target, books, { onSelect, onTheme, stepBook, maxGroups }, vie
                 const nearFont = Math.max(11.5, Math.min(15, 23 / map.unit));
                 const farFont = Math.max(10, nearFont * .68);
                 const font = farFont + (nearFont - farFont) * (scale - .5) * 2;
-                const fit = atlasLabelSize(font, group.labelWidth / map.unit - 30, group.emWidth, group.name.length);
+                const fit = atlasLabelSize(font, group.labelWidth / map.unit, group.emWidth, group.name.length);
                 group.caption.style.setProperty('--label-size', fit.size.toFixed(3) + 'px');
                 group.caption.style.setProperty('--atlas-spacing', fit.spacing.toFixed(4) + 'em');
             }
@@ -637,7 +635,7 @@ function drawCloseup(context, map, group, x, y, width, height) {
     context.fillRect(0, height - 48, width, 48);
     context.fillStyle = LABEL_COLOR;
     context.font = atlasFont(17);
-    context.letterSpacing = '2.4px';
+    context.letterSpacing = 17 * TRACKING + 'px';
     context.textAlign = 'center';
     context.fillText(group.name.toUpperCase(), width / 2, height - 19, width - 28);
     context.strokeStyle = '#566484';

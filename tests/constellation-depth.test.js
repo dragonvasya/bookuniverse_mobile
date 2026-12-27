@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawConstellation, layout } from '../src/modules/constellation.js';
+import { atlasLabelSize, drawConstellation, layout } from '../src/modules/constellation.js';
 import { THEMES, exampleBooks, constellationGroups } from '../src/data/intellectual-map.js';
 
 test('forecast preserves cells and reverses at the last displayed frame', t => {
@@ -31,7 +31,7 @@ test('forecast preserves cells and reverses at the last displayed frame', t => {
         style: { setProperty(key, value) { this[key] = value; } },
         children: [], appendChild(node) { this.children.push(node); },
         replaceChildren(...nodes) { this.children = nodes; },
-        classList: { toggle() {} }, setAttribute() {}, insertAdjacentHTML() {},
+        classList: { toggle() {} }, setAttribute() {},
         addEventListener(type, fn) { this[type] = fn; }, removeEventListener() {},
         getContext: () => context,
     });
@@ -99,6 +99,13 @@ test('forecast preserves cells and reverses at the last displayed frame', t => {
     links.length = 0;
     controlsForBook.clear();
     assert.equal(links.length, 0);
+});
+
+test('atlas captions use wider tracking and fit a narrow column', () => {
+    assert.equal(atlasLabelSize(14, 230, 5, 7).spacing, .30);
+    const fit = atlasLabelSize(12, 126, 10.4, 14);
+    assert.ok(fit.size * (10.4 + 14 * fit.spacing) <= 126.001);
+    assert.ok(fit.size >= 10);
 });
 
 test('shared sky preserves different footprints and keeps the projected stars on screen', () => {
