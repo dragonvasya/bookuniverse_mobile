@@ -298,6 +298,8 @@
 }
 .reader-map-card:is(:hover, :focus-visible) { color: var(--thinking-gold); }
 .reader-map-card:is(:hover, :focus-visible) canvas { border-color: currentColor; }
+.reader-map-match { margin-top: -5px; color: var(--thinking-gold); font-size: 12px; font-variant-numeric: tabular-nums; }
+.reader-map-match:empty { display: none; }
 .thinking-calculation {
     margin: auto; padding: 0; width: min(640px, 94vw); max-height: 88vh; max-height: 88dvh;
     background: var(--thinking-bg); color: var(--thinking-text);

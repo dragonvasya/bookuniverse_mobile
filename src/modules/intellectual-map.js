@@ -446,6 +446,7 @@ function results(library, books, plans, context) {
                         <a href="${KEANU_HASH}" class="reader-map-card">
                             <canvas data-keanu-thumbnail aria-hidden="true"></canvas>
                             <span>Карта «Киану Ривз»</span>
+                            <strong class="reader-map-match" data-keanu-match aria-live="polite" aria-atomic="true">${keanuMatch(ready)}</strong>
                         </a>
                     </div>
                 </section>
@@ -461,6 +462,13 @@ function results(library, books, plans, context) {
 
 const KEANU_HASH = '#shelf=keanu';
 const keanuLink = `<a class="thinking-quiet keanu-link" href="${KEANU_HASH}">${icon('compass')} Карта Киану Ривза · сравнить со своей</a>`;
+
+function keanuMatch(books) {
+    const comparison = compareMaps(books, keanu.books);
+    if (!comparison) return '';
+    const label = books.some(book => book.planned) ? 'Прогноз' : 'Совпадение';
+    return label + ' ' + formatThemeShare(comparison.overlap);
+}
 
 function comparisonPanel(books) {
     const result = compareMaps(books, keanu.books);
@@ -814,6 +822,7 @@ export function initIntellectualMap(openClub) {
                     options.onSelect(null);
                     basics.textContent = count ? 'Голубое кольцо отмечает книги из планов, двойное — книгу текущего шага. Стрелки сравнивают прогноз с текущей картой.' : originalBasics;
                     updateSky(projected, snapshot.stepBook);
+                    root.querySelector('[data-keanu-match]').textContent = keanuMatch(projected);
                     calculation.querySelector('.thinking-calculation-body').innerHTML = calculationBody(projected, taste);
                     const open = ['motivation-info', 'club-fit-info'].filter(id => root.querySelector('#' + id)?.hidden === false);
                     root.querySelector('[data-forecast-reader]').innerHTML = readerPanels(snapshot);
