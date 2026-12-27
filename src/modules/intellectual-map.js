@@ -1,3 +1,4 @@
+import { eyeButton, mapVisibility } from './map-visibility.js';
 import { mapTour } from './map-tour.js';
 import { keanu } from '../data/keanu.js';
 import { compareMaps } from '../data/map-comparison.js';
@@ -238,7 +239,8 @@ function editForm(book) {
 }
 
 function queueContent(books, draft, inProgress, axesFor) {
-    const done = scoredBooks(books, axesFor).length;
+    const visibility = mapVisibility(localStorage, getAccountId());
+    const done = scoredBooks(visibility.visible(books), axesFor).length;
     const pending = books.filter(needsReaction).length;
     const hasUnconfirmedDiscussion = books.some(book => book.reaction === LEGACY_DISCUSSION);
     const planned = books.filter(book => reactionDetails(book.reaction)?.readingStatus === 'want').length;
@@ -265,13 +267,14 @@ function queueContent(books, draft, inProgress, axesFor) {
                         `<span>${!book.theme && !hasAxes ? 'Темы и оси пока не рассчитаны' : book.theme ? 'Оценки по осям пока нет' : 'Темы пока не определены'}</span>
                         <button type="button" class="thinking-reaction-chip" data-action="retry-analysis" data-index="${index}">Повторить анализ</button>` : ''}
                 </div>
+                ${reactionWeight(book) ? eyeButton(visibility.isHidden(book), index) : ''}
                 <button type="button" class="thinking-icon-btn" data-action="edit" data-index="${index}" aria-label="Изменить «${esc(book.title)}»">${icon('pencil-simple')}</button>
                 ${savedKeys.has(bookKey(book)) ? `<button type="button" class="thinking-icon-btn" data-action="remove" data-index="${index}" aria-label="Убрать «${esc(book.title)}»">${icon('x')}</button>` : ''}
             </li>`;
         }).join('')}</ol>` : '<p class="thinking-muted">Отметьте книгу как прочитанную или добавьте её по названию.</p>'}
         <div class="thinking-build-action">
             <button type="button" class="thinking-primary" data-action="finish"${disabled(done < MIN_BOOKS)}>${icon('asterisk')} Построить карту</button>
-            ${done < MIN_BOOKS ? '<p class="thinking-muted">Для карты нужна хотя бы одна проанализированная книга с реакцией.</p>' : ''}
+            ${done < MIN_BOOKS ? (scoredBooks(books, axesFor).length ? '<p class="thinking-muted">Все книги скрыты. Нажмите на перечёркнутый глаз, чтобы вернуть книгу на карту.</p>' : '<p class="thinking-muted">Для карты нужна хотя бы одна проанализированная книга с реакцией.</p>') : ''}
         </div>`;
 }
 
@@ -435,7 +438,7 @@ function results(library, books, plans, context) {
         <div class="thinking-result-grid">
             <div id="reading-order-slot"></div>
             <div class="thinking-result-aside">
-                ${ready.length || plans.length ? starChart(ready, scoredBooks(books, library.axesFor).length, plans) : ''}
+                ${ready.length || plans.length ? starChart(ready, scoredBooks(books, library.axesFor).length, plans) : '<p class="thinking-muted">На карте нет видимых книг. Откройте «Изменить книги», чтобы вернуть их.</p>'}
                 ${keanuLink}
                 ${calculationWindow(ready, taste)}
             </div>
@@ -494,6 +497,7 @@ export function initIntellectualMap(openClub) {
     initMapInfo(root);
     const library = openBookLibrary(localStorage);
     let owner = getAccountId();
+    const visibleBooks = () => mapVisibility(localStorage, owner).visible(books);
     let epoch = 0;
     let pending, savedBooks, broken, busy, retry, timer, synced, failed;
     function readLocal() {
@@ -689,6 +693,7 @@ export function initIntellectualMap(openClub) {
         shareUrl = '';
         shareVersion++;
         books = readQueue(draft, library);
+        const visible = visibleBooks();
         const plans = !publicShelf && mode === 'result' ? profilePlans(books) : [];
         refreshOrder = refreshAnnotation = null;
         forecastStep = Math.min(forecastStep, plans.length);
@@ -697,7 +702,7 @@ export function initIntellectualMap(openClub) {
             profiles: clubReadingProfiles(getDB().books, library.axesFor),
             pool: recommendationPool(library.list(), books.concat(plans)),
         } : null;
-        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(books)) : mode === 'result' ? results(library, books, plans, context) :
+        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(visible)) : mode === 'result' ? results(library, visible, plans, context) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
         const calculation = root.querySelector('.thinking-calculation');
@@ -736,7 +741,7 @@ export function initIntellectualMap(openClub) {
                     section.querySelector('summary')?.focus({ preventScroll: true });
                 },
             };
-            const current = publicShelf?.books ?? ratedBooks(books);
+            const current = publicShelf?.books ?? ratedBooks(visible);
             const polar = figure.querySelector('[data-polar]');
             let controls;
             function updateSky(entries, stepBook) {
@@ -789,7 +794,7 @@ export function initIntellectualMap(openClub) {
                     forecastStep = count;
                     editor?.highlight(count);
                     const added = plans.slice(0, count);
-                    const snapshot = forecastPanels(readingSnapshot(books, added, library.axesFor), context);
+                    const snapshot = forecastPanels(readingSnapshot(visible, added, library.axesFor), context);
                     const { projected, taste } = snapshot;
                     const message = count ? `В планах · Шаг ${count} из ${plans.length}` : stepHint();
                     output.textContent = message;
@@ -1103,7 +1108,23 @@ export function initIntellectualMap(openClub) {
         render({ focusTitle: true });
     });
 
+    window.addEventListener('mapVisibilityChanged', () => {
+        if (mode === 'edit' && !publicShelf) refreshQueue();
+        else if (mode === 'result' || publicShelf === keanu) render();
+        window.dispatchEvent(new Event('mapReactionUpdated'));
+    });
+
     root.addEventListener('click', async event => {
+        const eye = event.target.closest('[data-eye]');
+        if (eye && !publicShelf && mode === 'edit') {
+            const index = Number(eye.dataset.eye);
+            if (!books[index]) return;
+            try { mapVisibility(localStorage, owner).toggle(books[index]); }
+            catch { return notify('Не удалось сохранить видимость книги'); }
+            window.dispatchEvent(new Event('mapVisibilityChanged'));
+            root.querySelector('[data-eye="' + index + '"]')?.focus({ preventScroll: true });
+            return;
+        }
         const button = event.target.closest('[data-action]');
         if (!button || button.disabled) return;
         const index = Number(button.dataset.index);
@@ -1183,7 +1204,7 @@ export function initIntellectualMap(openClub) {
             break;
         }
         case 'finish':
-            if (scoredBooks(books, library.axesFor).length < MIN_BOOKS) return;
+            if (scoredBooks(visibleBooks(), library.axesFor).length < MIN_BOOKS) return;
             draft.finishedAt ||= new Date().toISOString();
             mode = 'result';
             if (location.hash === '#thinking-start') history.replaceState(null, '', '#thinking');
@@ -1193,7 +1214,7 @@ export function initIntellectualMap(openClub) {
         case 'poster':
             button.disabled = true;
             try {
-                if (!await downloadPoster(ratedBooks(books), root.querySelector('[data-chart]'))) notify('Постер не удалось скачать. Попробуйте снова.');
+                if (!await downloadPoster(ratedBooks(visibleBooks()), root.querySelector('[data-chart]'))) notify('Постер не удалось скачать. Попробуйте снова.');
             } catch {
                 notify('Постер не удалось скачать. Попробуйте снова.');
             } finally {
@@ -1310,6 +1331,6 @@ export function initIntellectualMap(openClub) {
         getReaction: book => books.find(item => bookKey(item) === bookKey(book))?.reaction ?? '',
         rateClubBook: book => showRating(book),
         axesFor: library.axesFor,
-        getReadingTaste: () => summarizeReadingAxes(books, library.axesFor, reactionWeight),
+        getReadingTaste: () => summarizeReadingAxes(visibleBooks(), library.axesFor, reactionWeight),
     };
 }

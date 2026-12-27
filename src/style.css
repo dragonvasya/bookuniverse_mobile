@@ -4035,3 +4035,31 @@ html, body {
   flex-wrap: wrap;
   gap: 8px;
 }
+.map-eye {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  background: transparent;
+  color: #c1cce3;
+}
+.map-eye[aria-pressed="true"] { color: #f1d29e; }
+.map-eye:is(:hover, :focus-visible) { background-color: #333f57; }
+.m-shelf-cover-wrap .map-eye {
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  width: 28px;
+  height: 28px;
+  background: #0b1020d9;
+  border-radius: 50%;
+}
+.m-shelf-cover-wrap .map-eye svg { width: 16px; }
+@media (max-width: 420px) {
+  .thinking-book-list[data-thinking-queue] li { gap: 4px; }
+}

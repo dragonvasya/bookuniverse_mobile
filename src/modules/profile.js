@@ -14,6 +14,7 @@ import { planShelfChanges, queueBook, reconcileShelf } from '../services/shelf-s
 import { readingQueue, moveReadingItem, sameOrder } from '../data/reading-order.js';
 import { CLUB_WAIT_MS, canChangeClub, chooseClub, clubFromCloud, clubTime, shouldSendClub } from '../services/club-membership.js';
 import { openAuthModal } from './authModal.js';
+import { eyeButton, mapVisibility } from './map-visibility.js';
 
 const STORAGE_KEY = 'bookuniverse_local_profile_v1';
 const CLUB_KEY = 'bookuniverse_my_club_v1';
@@ -895,7 +896,8 @@ export function renderProfile() {
                 </div>
             </div>`;
         } else {
-            const items = readBooks.map(book => {
+            const visibility = mapVisibility(localStorage, getAccountId());
+            const items = readBooks.map((book, index) => {
                 const coverHtml = book.coverUrl
                     ? `<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" class="m-shelf-cover" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('📖'))" />`
                     : `<div class="m-shelf-cover-fallback">📖</div>`;
@@ -906,6 +908,7 @@ export function renderProfile() {
                         <button type="button" class="m-shelf-status-btn is-read" title="Изменить статус">
                             <i class="ph-fill ph-check-circle"></i>
                         </button>
+                        ${eyeButton(visibility.isHidden(book), index)}
                     </div>
                     <div class="m-shelf-info">
                         <div class="m-shelf-title">${escapeHtml(book.title)}</div>
@@ -1068,7 +1071,19 @@ export function renderProfile() {
 
     // Shelf item clicking to change status
     container.querySelectorAll('.m-shelf-item').forEach(el => {
-        el.addEventListener('click', () => {
+        el.addEventListener('click', event => {
+            const eye = event.target.closest('[data-eye]');
+            if (eye) {
+                const index = Number(eye.dataset.eye);
+                const book = readBooks[index];
+                const visibility = mapVisibility(localStorage, getAccountId());
+                try { visibility.toggle(book); }
+                catch { return showToast('Не удалось сохранить видимость книги', 'ph-warning'); }
+                eye.outerHTML = eyeButton(visibility.isHidden(book), index);
+                el.querySelector('[data-eye]').focus({ preventScroll: true });
+                window.dispatchEvent(new Event('mapVisibilityChanged'));
+                return;
+            }
             const title = el.dataset.title;
             const author = el.dataset.author;
             const bookObj = Object.values(profile.books).find(b => b.title === title && b.author === author);
