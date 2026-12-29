@@ -1,6 +1,7 @@
 import { glukhovsky } from '../data/glukhovsky.js';
 import { cooper } from '../data/cooper.js';
 import { jackman } from '../data/jackman.js';
+import { vodianova } from '../data/vodianova.js';
 import { eyeButton, mapVisibility } from './map-visibility.js';
 import { mapTour } from './map-tour.js';
 import { keanu } from '../data/keanu.js';
@@ -169,12 +170,20 @@ function calculationWindow(books, taste) {
 function calculationBody(books, taste) {
     const groups = themeGroups(books);
     const forecast = books.some(book => book.planned);
+    const scored = books.filter(book => book.editorialScore);
     return `
+        ${scored.length ? `<section class="thinking-panel">
+            <h3>Значимость книг · ${scored.reduce((sum, book) => sum + reactionWeight(book), 0)} баллов</h3>
+            <p>Это веса для расчёта карты по шкале от 1 до 10. Для шести главных книг взяты оценки из подборки. Пяти дополнительным книгам без оценки присвоено по 4 балла.</p>
+            <ol class="thinking-editorial-scores">${scored.map(book =>
+                `<li><span>${esc(book.title)}</span><strong>${reactionWeight(book)} / 10</strong></li>`
+            ).join('')}</ol>
+        </section>` : ''}
         ${forecast ? '<p class="thinking-forecast-note">Прогноз. Для книг из планов взят вес «Читал». Их настоящие реакции появятся после чтения.</p>' : ''}
         ${personalReadingAxes(taste)}
         ${groups.length ? `<section class="thinking-panel">
         <h3>Вклад книг в темы</h3>
-        <p>Вес каждой реакции распределяется между темами книги. Мы складываем баллы по каждой теме и делим на сумму баллов всех тем. На карте видны созвездия с долей от 5%.${forecast ? ' Для книг из планов также показаны небольшие темы, если иначе у книги не было бы звезды.' : ''} Здесь можно раскрыть любую тему.</p>
+        <p>Вес каждой книги распределяется между её темами. Мы складываем баллы по каждой теме и делим на сумму баллов всех тем. На карте видны созвездия с долей от 5%.${forecast ? ' Для книг из планов также показаны небольшие темы, если иначе у книги не было бы звезды.' : ''} Здесь можно раскрыть любую тему.</p>
         <div class="thinking-theme-list" aria-label="Созвездия и связанные книги">
             ${groups.map((group, index) => `<div class="thinking-theme-row" data-info-scope style="--star-color:${group.color}">
               <details data-constellation-group="${esc(group.name)}">
@@ -330,6 +339,14 @@ function bindBookmark(button, book) {
 
 function constellationBookDetail(entry, group, axesFor) {
     const { book, key, contribution, themeShare } = entry;
+    if (book.story) {
+        return `<div class="thinking-story-heading">
+            <div><strong>${esc(book.title)}</strong><span>${esc(book.author)}</span></div>
+            <button type="button" class="sky-bookmark" data-star-mark></button>
+            <button type="button" class="thinking-icon-btn" data-clear-constellation aria-label="Снять выделение">${icon('x')}</button>
+        </div>
+        <p class="thinking-star-story">${esc(book.story)}</p>`;
+    }
     const reaction = REACTIONS[book.reaction];
     const tags = Object.keys(book.tags).length ? bookThemeScores(book.tags) : { [book.theme]: 1 };
     const cover = mapCover(key);
@@ -494,6 +511,10 @@ function results(library, books, plans, context) {
 
 const featuredReaders = [
     {
+        hash: '#shelf=vodianova', shelf: vodianova, shortName: 'Наталья', linkName: 'Натальи Водяновой',
+        storiesOnStars: true,
+    },
+    {
         hash: '#shelf=keanu', shelf: keanu, shortName: 'Киану', linkName: 'Киану Ривза',
         sources: "Реакции подобраны по ответам в <a href=\"https://amatranscripts.com/ama/keanu_reeves_2013-10-20.html\">Reddit AMA</a> и <a href=\"https://www.elle.com/culture/books/a61638208/keanu-reeves-china-mieville-book-recommendations-2024/\">ELLE</a>. Сам Ривз баллов не выставлял.",
     },
@@ -556,14 +577,14 @@ function visitorPage(shelf, axesFor, ownBooks) {
         ${featured ? comparisonPanel(ownBooks, featured) : ''}
         ${ratedBooks(shelf.books).length ? starChart(shelf.books) : ''}
         ${calculationWindow(shelf.books, summarizeReadingAxes(shelf.books, axesFor, reactionWeight))}
-        ${featured ? `<p class="thinking-muted">${featured.sources}</p>` : ''}
-        <section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
+        ${featured?.sources ? `<p class="thinking-muted">${featured.sources}</p>` : ''}
+        ${featured?.storiesOnStars ? '' : `<section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
             <ol>${shelf.books.map(book => `<li>
                 <span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
                 <div><strong>${esc(book.title)}</strong><span>${bookMeta(book)}</span>
                 ${book.note ? `<p>${esc(book.note)}</p>` : ''}</div>
             </li>`).join('')}</ol>
-        </section>
+        </section>`}
     </div>`;
 }
 

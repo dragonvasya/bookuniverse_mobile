@@ -18,7 +18,7 @@ export const reactionDetails = reaction => reaction === LEGACY_DISCUSSION
 export const needsReaction = book => !book.reaction || book.reaction === LEGACY_DISCUSSION;
 const LEGACY_REACTIONS = { ok: 'read', favorite: 'liked' };
 const LEGACY_IMPACTS = { 1: 'read', 2: 'liked', 3: 'changed' };
-export const reactionWeight = book => REACTIONS[book.reaction]?.weight ?? 0;
+export const reactionWeight = book => book.editorialScore ?? REACTIONS[book.reaction]?.weight ?? 0;
 export const ratedBooks = books => books.filter(book => book.theme && reactionWeight(book));
 
 // Apply shelf defaults only to the calculation. Never sync them as personal reactions.

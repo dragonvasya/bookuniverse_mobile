@@ -245,6 +245,12 @@
 .thinking-star-detail { display: grid; gap: 7px; padding: 12px 15px; min-height: 45px; border-bottom: 1px solid var(--thinking-line); color: var(--thinking-muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; background: #151b2d; }
 .thinking-star-detail.is-selected { position: sticky; top: 0; z-index: 5; max-height: min(44dvh, 310px); overflow-y: auto; box-shadow: 0 8px 18px #090b159c; }
 .thinking-star-detail strong { color: var(--thinking-text); }
+.thinking-story-heading { display: grid; grid-template-columns: minmax(0, 1fr) 34px 34px; gap: 6px; }
+.thinking-story-heading strong { display: block; font-size: 15px; margin-bottom: 3px; }
+.thinking-star-story { font-size: 14px; line-height: 1.5; color: var(--thinking-text); }
+.thinking-editorial-scores { list-style: none; padding: 0; margin-top: 12px; }
+.thinking-editorial-scores li { display: flex; gap: 12px; justify-content: space-between; border-top: 1px solid var(--thinking-line); padding: 8px 0; font-size: 13px; line-height: 1.4; }
+.thinking-editorial-scores strong { white-space: nowrap; color: var(--thinking-gold); font-variant-numeric: tabular-nums; }
 .thinking-star-heading { display: grid; grid-template-columns: 42px minmax(0, 1fr) repeat(3, 34px); gap: 4px; align-items: start; }
 .thinking-content .sky-bookmark {
     display: grid; place-items: center; flex: none; width: 34px; height: 36px;
