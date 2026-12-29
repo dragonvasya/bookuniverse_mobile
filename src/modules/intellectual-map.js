@@ -2,6 +2,7 @@ import { glukhovsky } from '../data/glukhovsky.js';
 import { cooper } from '../data/cooper.js';
 import { jackman } from '../data/jackman.js';
 import { vodianova } from '../data/vodianova.js';
+import { yarovitsyna } from '../data/yarovitsyna.js';
 import { eyeButton, mapVisibility } from './map-visibility.js';
 import { mapTour } from './map-tour.js';
 import { keanu } from '../data/keanu.js';
@@ -514,6 +515,9 @@ function results(library, books, plans, context) {
 }
 
 const featuredReaders = [
+    {
+        hash: '#shelf=yarovitsyna', shelf: yarovitsyna, shortName: 'Зоя', linkName: 'Зои Яровицыной',
+    },
     {
         hash: '#shelf=vodianova', shelf: vodianova, shortName: 'Наталья', linkName: 'Натальи Водяновой',
     },

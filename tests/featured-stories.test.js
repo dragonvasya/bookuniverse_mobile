@@ -5,11 +5,13 @@ import { glukhovsky } from '../src/data/glukhovsky.js';
 import { cooper } from '../src/data/cooper.js';
 import { jackman } from '../src/data/jackman.js';
 import { vodianova } from '../src/data/vodianova.js';
+import { yarovitsyna } from '../src/data/yarovitsyna.js';
 import { bookKey } from '../src/data/book-library.js';
 import { reactionWeight } from '../src/data/intellectual-map.js';
 import { layout } from '../src/modules/constellation.js';
 
 for (const [reader, count, total] of [
+    [yarovitsyna, 17, 37],
     [keanu, 16, 47], [glukhovsky, 9, 27], [cooper, 10, 29], [jackman, 9, 30], [vodianova, 11, 77],
 ]) {
     test(reader.person.name + ' has a reachable story for every book and unchanged scoring', () => {
