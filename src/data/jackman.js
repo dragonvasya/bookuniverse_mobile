@@ -15,11 +15,10 @@ const selections = [
 ];
 
 export const jackman = {
-    person: { name: 'Хью Джекман', role: 'Девять книг из подборки для журнала Опры Уинфри и беседы с Тимом Феррисом', company: '2007 и 2020' },
-    books: selections.map(([title, reaction, reason]) => {
+    person: { name: 'Хью Джекман' },
+    books: selections.map(([title, reaction, story]) => {
         const [, author, tags] = BOOK_ANNOTATIONS.find(([name]) => name === title);
         const theme = rankedThemes(bookThemeScores(tags))[0][0];
-        const note = (reaction === 'changed' ? '5 баллов. ' : '2 балла. ') + reason;
-        return { title, author, tags, theme, reaction, note };
+        return { title, author, tags, theme, reaction, story };
     }),
 };

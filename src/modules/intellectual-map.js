@@ -170,13 +170,17 @@ function calculationWindow(books, taste) {
 function calculationBody(books, taste) {
     const groups = themeGroups(books);
     const forecast = books.some(book => book.planned);
-    const scored = books.filter(book => book.editorialScore);
+    const scored = books.filter(book => book.story);
+    const tenPointScale = scored.some(book => book.editorialScore);
+    const maximum = tenPointScale ? 10 : 5;
     return `
         ${scored.length ? `<section class="thinking-panel">
             <h3>Значимость книг · ${scored.reduce((sum, book) => sum + reactionWeight(book), 0)} баллов</h3>
-            <p>Это веса для расчёта карты по шкале от 1 до 10. Для шести главных книг взяты оценки из подборки. Пяти дополнительным книгам без оценки присвоено по 4 балла.</p>
+            <p>Это редакционные веса для расчёта карты. ${tenPointScale
+                ? 'Для шести главных книг взяты оценки из подборки. Пяти дополнительным книгам без оценки присвоено по 4 балла.'
+                : 'Особо значимые книги получили по 5 баллов, остальные — по 2.'}</p>
             <ol class="thinking-editorial-scores">${scored.map(book =>
-                `<li><span>${esc(book.title)}</span><strong>${reactionWeight(book)} / 10</strong></li>`
+                `<li><span>${esc(book.title)}</span><strong>${reactionWeight(book)} / ${maximum}</strong></li>`
             ).join('')}</ol>
         </section>` : ''}
         ${forecast ? '<p class="thinking-forecast-note">Прогноз. Для книг из планов взят вес «Читал». Их настоящие реакции появятся после чтения.</p>' : ''}
@@ -512,23 +516,18 @@ function results(library, books, plans, context) {
 const featuredReaders = [
     {
         hash: '#shelf=vodianova', shelf: vodianova, shortName: 'Наталья', linkName: 'Натальи Водяновой',
-        storiesOnStars: true,
     },
     {
         hash: '#shelf=keanu', shelf: keanu, shortName: 'Киану', linkName: 'Киану Ривза',
-        sources: "Реакции подобраны по ответам в <a href=\"https://amatranscripts.com/ama/keanu_reeves_2013-10-20.html\">Reddit AMA</a> и <a href=\"https://www.elle.com/culture/books/a61638208/keanu-reeves-china-mieville-book-recommendations-2024/\">ELLE</a>. Сам Ривз баллов не выставлял.",
     },
     {
         hash: '#shelf=glukhovsky', shelf: glukhovsky, shortName: 'Дмитрий', linkName: 'Дмитрия Глуховского',
-        sources: 'Веса реакций подобраны редакцией по <a href="https://srsly.ru/article/show/4609/">интервью «вДудь»</a>, <a href="https://www.litres.ru/cms/10570/">интервью Литрес</a> и подборкам <a href="https://www.livelib.ru/selection/32100-knigi-moej-zhizni-dmitrij-gluhovskij">LiveLib</a> и <a href="https://readrate.com/rus/ratings/dmitriy-glukhovskiy-knigi-dlya-metro-i-ne-tolko">ReadRate</a>. Сам Глуховский баллов не выставлял.',
     },
     {
         hash: '#shelf=cooper', shelf: cooper, shortName: 'Брэдли', linkName: 'Брэдли Купера',
-        sources: 'Книги и комментарии взяты из <a href="https://www.thedailybeast.com/bradley-cooper-on-his-favorite-books-huckleberry-finn-lolita-ayn-rand">авторской подборки Купера в The Daily Beast</a>. Реакции и баллы — редакционная интерпретация.',
     },
     {
         hash: '#shelf=jackman', shelf: jackman, shortName: 'Хью', linkName: 'Хью Джекмана',
-        sources: 'В ноябре 2007 года для <a href="https://www.oprah.com/omagazine/hugh-jackmans-bookshelf">журнала Опры Уинфри</a> Джекман выбрал пять книг, которые повлияли на его жизнь. Об одной из них он <a href="https://www.oprah.com/omagazine/hugh-jackmans-books-that-made-a-difference">рассказал отдельно</a>. Ещё четыре книги прозвучали в <a href="https://tim.blog/2020/06/30/hugh-jackman-transcript/">беседе с Тимом Феррисом в 2020 году</a> о том, что он читает дома и дарит друзьям. Баллы для карты расставлены редакцией.',
     },
 ];
 const featuredReader = shelf => featuredReaders.find(reader => reader.shelf === shelf);
@@ -572,13 +571,12 @@ function visitorPage(shelf, axesFor, ownBooks) {
     return `<div class="thinking-flow thinking-result">
         <p class="thinking-brand">Авиарежим · Интеллектуальные биографии</p>
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
-            [role, company].filter(Boolean).map(esc).join(' · '),
+            featured ? 'Нажмите на звезду, чтобы прочитать историю книги.' : [role, company].filter(Boolean).map(esc).join(' · '),
             featured && ratedBooks(ownBooks).length ? '<button type="button" class="thinking-secondary" data-action="my-map">Моя карта</button>' : '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
         ${featured ? comparisonPanel(ownBooks, featured) : ''}
         ${ratedBooks(shelf.books).length ? starChart(shelf.books) : ''}
         ${calculationWindow(shelf.books, summarizeReadingAxes(shelf.books, axesFor, reactionWeight))}
-        ${featured?.sources ? `<p class="thinking-muted">${featured.sources}</p>` : ''}
-        ${featured?.storiesOnStars ? '' : `<section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
+        ${featured ? '' : `<section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
             <ol>${shelf.books.map(book => `<li>
                 <span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
                 <div><strong>${esc(book.title)}</strong><span>${bookMeta(book)}</span>

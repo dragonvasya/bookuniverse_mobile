@@ -212,9 +212,17 @@ export function constellationGroups(books) {
     const groups = themeGroups(books);
     const visible = groups.filter(group => group.share + Number.EPSILON >= .05);
     const shown = new Set(visible.flatMap(group => group.books.filter(b => b.visible).map(b => b.key)));
-    // A book in the forecast must have at least one star, even in a minor theme.
+    // Stories need a clickable star even when every contribution is below the display threshold.
     for (const book of books) {
-        if (!book.planned || shown.has(bookKey(book))) continue;
+        if ((!book.planned && !book.story) || shown.has(bookKey(book))) continue;
+        if (book.story) {
+            const strongest = visible.map(group => group.books.find(entry => entry.book === book))
+                .filter(Boolean).sort((a, b) => b.contribution - a.contribution)[0];
+            if (strongest) {
+                strongest.visible = true;
+                continue;
+            }
+        }
         const group = groups.find(group => group.name === book.theme);
         const entry = group?.books.find(entry => entry.book === book);
         if (!entry) continue;

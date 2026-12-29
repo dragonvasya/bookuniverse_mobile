@@ -16,7 +16,7 @@ const selections = [
 ];
 
 export const vodianova = {
-    person: { name: 'Наталья Водянова', role: 'Нажмите на звезду, чтобы прочитать историю книги.' },
+    person: { name: 'Наталья Водянова' },
     books: selections.map(([title, editorialScore, story]) => {
         const [, author, tags] = BOOK_ANNOTATIONS.find(([name]) => name === title);
         const theme = rankedThemes(bookThemeScores(tags))[0][0];
