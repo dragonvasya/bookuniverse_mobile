@@ -1,5 +1,6 @@
 import { glukhovsky } from '../data/glukhovsky.js';
 import { cooper } from '../data/cooper.js';
+import { jackman } from '../data/jackman.js';
 import { eyeButton, mapVisibility } from './map-visibility.js';
 import { mapTour } from './map-tour.js';
 import { keanu } from '../data/keanu.js';
@@ -92,6 +93,7 @@ function clubStep() {
             <button type="button" class="thinking-quiet" data-action="skip-club">${current || hasCustomClub ? 'Продолжить к книгам' : 'Пропустить'}</button>
             <p class="thinking-feedback" data-club-feedback role="status"></p>
         </section>
+        ${readerLinks}
     </div>`;
 }
 
@@ -502,6 +504,10 @@ const featuredReaders = [
     {
         hash: '#shelf=cooper', shelf: cooper, shortName: 'Брэдли', linkName: 'Брэдли Купера',
         sources: 'Книги и комментарии взяты из <a href="https://www.thedailybeast.com/bradley-cooper-on-his-favorite-books-huckleberry-finn-lolita-ayn-rand">авторской подборки Купера в The Daily Beast</a>. Реакции и баллы — редакционная интерпретация.',
+    },
+    {
+        hash: '#shelf=jackman', shelf: jackman, shortName: 'Хью', linkName: 'Хью Джекмана',
+        sources: 'В ноябре 2007 года для <a href="https://www.oprah.com/omagazine/hugh-jackmans-bookshelf">журнала Опры Уинфри</a> Джекман выбрал пять книг, которые повлияли на его жизнь. Об одной из них он <a href="https://www.oprah.com/omagazine/hugh-jackmans-books-that-made-a-difference">рассказал отдельно</a>. Ещё четыре книги прозвучали в <a href="https://tim.blog/2020/06/30/hugh-jackman-transcript/">беседе с Тимом Феррисом в 2020 году</a> о том, что он читает дома и дарит друзьям. Баллы для карты расставлены редакцией.',
     },
 ];
 const featuredReader = shelf => featuredReaders.find(reader => reader.shelf === shelf);
