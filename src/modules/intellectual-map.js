@@ -1,4 +1,5 @@
 import { professionals } from '../data/professionals.js';
+import { lebedev } from '../data/lebedev.js';
 import { glukhovsky } from '../data/glukhovsky.js';
 import { cooper } from '../data/cooper.js';
 import { jackman } from '../data/jackman.js';
@@ -348,6 +349,7 @@ function constellationBookDetail(entry, group, axesFor) {
             <button type="button" class="sky-bookmark" data-star-mark></button>
             <button type="button" class="thinking-icon-btn" data-clear-constellation aria-label="Снять выделение">${icon('x')}</button>
         </div>
+        ${book.contextLabel ? `<small class="thinking-muted">${esc(book.contextLabel)}</small>` : ''}
         <p class="thinking-star-story">${esc(book.story)}</p>`;
     }
     const reaction = REACTIONS[book.reaction];
@@ -514,6 +516,9 @@ function results(library, books, plans, context) {
 
 const biographies = [
     {
+        hash: '#shelf=lebedev', shelf: lebedev, shortName: 'Артемий', linkName: 'Артемия Лебедева',
+    },
+    {
         hash: '#shelf=yarovitsyna', shelf: yarovitsyna, shortName: 'Зоя', linkName: 'Зои Яровицыной',
     },
     {
@@ -590,7 +595,7 @@ function visitorPage(original, axesFor, ownBooks, year, shelf) {
     return `<div class="thinking-flow thinking-result">
         <p class="thinking-brand">Авиарежим · ${shelf.years ? 'Профессионалы' : 'Интеллектуальные биографии'}</p>
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
-            shelf.years ? 'Списки чтения за 2023–2025 годы. Нажмите на звезду, чтобы узнать о книге или курсе.' : featured ? 'Нажмите на звезду, чтобы прочитать историю книги.' : [role, company].filter(Boolean).map(esc).join(' · '),
+            shelf.years ? 'Списки чтения за 2023–2025 годы. Нажмите на звезду, чтобы узнать о книге или курсе.' : featured ? esc(shelf.introduction ?? 'Нажмите на звезду, чтобы прочитать историю книги.') : [role, company].filter(Boolean).map(esc).join(' · '),
             featured && ratedBooks(ownBooks).length ? '<button type="button" class="thinking-secondary" data-action="my-map">Моя карта</button>' : '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
         ${yearFilter(original, year)}
         ${featured ? comparisonPanel(ownBooks, { ...featured, shelf }) : ''}

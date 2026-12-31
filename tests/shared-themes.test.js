@@ -6,6 +6,7 @@ import { cleanDraft, decodeShelf, encodeShelf, mapReadingQueue, themeGroups } fr
 import { plannedBooks } from '../src/data/map-forecast.js';
 import { professionals } from '../src/data/professionals.js';
 import { keanu } from '../src/data/keanu.js';
+import { lebedev } from '../src/data/lebedev.js';
 import { cooper } from '../src/data/cooper.js';
 import { glukhovsky } from '../src/data/glukhovsky.js';
 import { jackman } from '../src/data/jackman.js';
@@ -14,7 +15,7 @@ import { yarovitsyna } from '../src/data/yarovitsyna.js';
 
 const library = openBookLibrary();
 const profile = professionals[0].shelf;
-for (const reader of [profile, keanu, cooper, glukhovsky, jackman, vodianova, yarovitsyna]) {
+for (const reader of [profile, lebedev, keanu, cooper, glukhovsky, jackman, vodianova, yarovitsyna]) {
     test(reader.person.name + ' uses the same theme distribution per book as personal shelves', () => {
         for (const book of reader.books) {
             const { title, author } = book;

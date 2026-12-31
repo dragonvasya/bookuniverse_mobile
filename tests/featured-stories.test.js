@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { keanu } from '../src/data/keanu.js';
+import { lebedev } from '../src/data/lebedev.js';
 import { glukhovsky } from '../src/data/glukhovsky.js';
 import { cooper } from '../src/data/cooper.js';
 import { jackman } from '../src/data/jackman.js';
@@ -11,7 +12,7 @@ import { reactionWeight } from '../src/data/intellectual-map.js';
 import { layout } from '../src/modules/constellation.js';
 
 for (const [reader, count, total] of [
-    [yarovitsyna, 17, 49],
+    [lebedev, 37, 101], [yarovitsyna, 17, 49],
     [keanu, 16, 47], [glukhovsky, 9, 27], [cooper, 10, 29], [jackman, 9, 30], [vodianova, 11, 77],
 ]) {
     test(reader.person.name + ' has a reachable story for every book and the expected total', () => {

@@ -1,4 +1,5 @@
 import { keanu } from './keanu.js';
+import { lebedev } from './lebedev.js';
 import { professionals, previousProfessionalTags } from './professionals.js';
 import { normalizeAuthorName, normalizeTitle } from './reading-rankings.js';
 import { BOOK_ANNOTATIONS, REVIEWED_BOOK_ANNOTATIONS, previousSeedTags } from './book-library-seed.js';
@@ -35,8 +36,8 @@ const reviewed = new Map(REVIEWED_BOOK_ANNOTATIONS.map(({ title, author, tags })
 }));
 
 // A bookmark can put these books in a personal forecast. Reuse themes only.
-const professionalBooks = professionals.flatMap(reader => reader.shelf.books);
-for (const { title, author, tags } of [...keanu.books, ...professionalBooks]) {
+const booksWithAxes = [...lebedev.books, ...professionals.flatMap(reader => reader.shelf.books)];
+for (const { title, author, tags } of [...keanu.books, ...booksWithAxes]) {
     const key = bookKey({ title, author });
     if (!seed.has(key)) seed.set(key, { title, author, tags });
 }
@@ -69,7 +70,7 @@ export function refreshCatalogTags(book, tags) {
 
 const axesIndex = entries => new Map(entries.map(([title, author, axes]) => [bookKey({ title, author }), axes]));
 const catalogAxes = axesIndex(CATALOG_READING_AXES);
-for (const book of professionalBooks) {
+for (const book of booksWithAxes) {
     if (!catalogAxes.has(bookKey(book))) catalogAxes.set(bookKey(book), book.axes);
 }
 const reviewedAxes = axesIndex(REVIEWED_READING_AXES);
