@@ -1,3 +1,4 @@
+import { professionals } from '../data/professionals.js';
 import { glukhovsky } from '../data/glukhovsky.js';
 import { cooper } from '../data/cooper.js';
 import { jackman } from '../data/jackman.js';
@@ -175,10 +176,10 @@ function calculationBody(books, taste, scoring) {
     const maximum = scoring?.maximum ?? 5;
     return `
         ${scored.length ? `<section class="thinking-panel">
-            <h3>Значимость книг · ${scored.reduce((sum, book) => sum + reactionWeight(book), 0)} баллов</h3>
+            <h3>${scoring?.equal ? 'Вес книг и курсов' : 'Значимость книг · ' + scored.reduce((sum, book) => sum + reactionWeight(book), 0) + ' баллов'}</h3>
             <p>Это редакционные веса для расчёта карты. ${esc(scoring?.explanation ?? 'Особо значимые книги получили по 5 баллов, остальные — по 2.')}</p>
             <ol class="thinking-editorial-scores">${scored.map(book =>
-                `<li><span>${esc(book.title)}</span><strong>${reactionWeight(book)} / ${maximum}</strong></li>`
+                `<li><span>${esc(book.title)}</span><strong>${scoring?.equal ? '1 балл' : reactionWeight(book) + ' / ' + maximum}</strong></li>`
             ).join('')}</ol>
         </section>` : ''}
         ${forecast ? '<p class="thinking-forecast-note">Прогноз. Для книг из планов взят вес «Читал». Их настоящие реакции появятся после чтения.</p>' : ''}
@@ -491,16 +492,16 @@ function results(library, books, plans, context) {
             <div class="thinking-result-aside">
                 ${ready.length || plans.length ? starChart(ready, scoredBooks(books, library.axesFor).length, plans) : '<p class="thinking-muted">На карте нет видимых книг. Откройте «Изменить книги», чтобы вернуть их.</p>'}
                 ${calculationWindow(ready, taste)}
-                <section class="reader-maps" aria-labelledby="reader-maps-title">
-                    <h3 id="reader-maps-title">Что читают другие</h3>
+                ${[biographies, professionals].map((readers, index) => `<section class="reader-maps">
+                    <h3>${index ? 'Профессионалы' : 'Что читают другие'}</h3>
                     <div class="reader-maps-strip">
-                        ${featuredReaders.map(reader => `<a href="${reader.hash}" class="reader-map-card">
+                        ${readers.map(reader => `<a href="${reader.hash}" class="reader-map-card">
                             <canvas data-reader-thumbnail aria-hidden="true"></canvas>
                             <span>Карта «${esc(reader.shelf.person.name)}»</span>
                             <strong class="reader-map-match" data-reader-match aria-live="polite" aria-atomic="true"></strong>
                         </a>`).join('')}
                     </div>
-                </section>
+                </section>`).join('')}
             </div>
             <aside class="thinking-result-aside">
                 <div data-forecast-reader>${readerPanels(snapshot)}</div>
@@ -511,7 +512,7 @@ function results(library, books, plans, context) {
     </div>`;
 }
 
-const featuredReaders = [
+const biographies = [
     {
         hash: '#shelf=yarovitsyna', shelf: yarovitsyna, shortName: 'Зоя', linkName: 'Зои Яровицыной',
     },
@@ -531,10 +532,13 @@ const featuredReaders = [
         hash: '#shelf=jackman', shelf: jackman, shortName: 'Хью', linkName: 'Хью Джекмана',
     },
 ];
+const featuredReaders = [...biographies, ...professionals];
 const featuredReader = shelf => featuredReaders.find(reader => reader.shelf === shelf);
-const readerLinks = featuredReaders.map(reader =>
+const linksFor = readers => readers.map(reader =>
     `<a class="thinking-quiet reader-link" href="${reader.hash}">${icon('compass')} Карта ${reader.linkName} · сравнить со своей</a>`
 ).join('');
+
+const readerLinks = linksFor(biographies) + '<h3 class="professional-heading">Профессионалы</h3>' + linksFor(professionals);
 
 function rankReaderMaps(cards, books) {
     const label = books.some(book => book.planned) ? 'Прогноз' : 'Совпадение';
@@ -545,7 +549,10 @@ function rankReaderMaps(cards, books) {
         if (match.textContent !== text) match.textContent = text;
         return { card, score: overlap ?? -1 };
     }).sort((a, b) => b.score - a.score);
-    for (const [index, { card }] of ranked.entries()) {
+    const positions = new Map();
+    for (const { card } of ranked) {
+        const index = positions.get(card.parentElement) ?? 0;
+        positions.set(card.parentElement, index + 1);
         const strip = card.parentElement;
         if (strip.children[index] !== card) strip.insertBefore(card, strip.children[index]);
     }
@@ -566,15 +573,26 @@ function comparisonPanel(books, reader) {
         </div></details>`;
 }
 
-function visitorPage(shelf, axesFor, ownBooks) {
-    const featured = featuredReader(shelf);
+function yearFilter({ years, books }, selected) {
+    if (!years) return '';
+    const options = ['', ...Object.keys(years).reverse()];
+    return `<div class="reading-years" role="group" aria-label="Год чтения">
+        ${options.map(year => `<button type="button" data-reading-year="${year}" aria-pressed="${year === selected}">
+            ${year || 'Все'} <small>${year ? books.filter(book => book.year === year).length : books.length}</small>
+        </button>`).join('')}
+    </div><p class="thinking-muted">${esc(years[selected] ?? 'Список за 2024 год неполный. В 2023 году часть книг осталась недочитанной.')}</p>`;
+}
+
+function visitorPage(original, axesFor, ownBooks, year, shelf) {
+    const featured = featuredReader(original);
     const { name, role, company } = shelf.person;
     return `<div class="thinking-flow thinking-result">
-        <p class="thinking-brand">Авиарежим · Интеллектуальные биографии</p>
+        <p class="thinking-brand">Авиарежим · ${shelf.years ? 'Профессионалы' : 'Интеллектуальные биографии'}</p>
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
-            featured ? 'Нажмите на звезду, чтобы прочитать историю книги.' : [role, company].filter(Boolean).map(esc).join(' · '),
+            shelf.years ? 'Списки чтения за 2023–2025 годы. Нажмите на звезду, чтобы узнать о книге или курсе.' : featured ? 'Нажмите на звезду, чтобы прочитать историю книги.' : [role, company].filter(Boolean).map(esc).join(' · '),
             featured && ratedBooks(ownBooks).length ? '<button type="button" class="thinking-secondary" data-action="my-map">Моя карта</button>' : '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
-        ${featured ? comparisonPanel(ownBooks, featured) : ''}
+        ${yearFilter(original, year)}
+        ${featured ? comparisonPanel(ownBooks, { ...featured, shelf }) : ''}
         ${ratedBooks(shelf.books).length ? starChart(shelf.books) : ''}
         ${calculationWindow(shelf.books, summarizeReadingAxes(shelf.books, axesFor, reactionWeight), shelf.scoring)}
         ${featured ? '' : `<section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
@@ -624,6 +642,7 @@ export function initIntellectualMap(openClub) {
     initMapInfo(dialog);
     dialog.setAttribute('aria-labelledby', 'thinking-rating-title');
     document.body.appendChild(dialog);
+    let readingYear = '';
     let publicShelf, disposeTour, refreshBookmarks, selectedStar;
     let routeVersion = 0;
     let shareVersion = 0;
@@ -800,9 +819,19 @@ export function initIntellectualMap(openClub) {
             profiles: clubReadingProfiles(getDB().books, library.axesFor),
             pool: recommendationPool(library.list(), books.concat(Object.values(getProfile().books))),
         } : null;
-        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(visible)) : mode === 'result' ? results(library, visible, plans, context) :
+        const shownShelf = publicShelf?.years && readingYear
+            ? { ...publicShelf, books: publicShelf.books.filter(book => book.year === readingYear) }
+            : publicShelf;
+        root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(visible), readingYear, shownShelf) : mode === 'result' ? results(library, visible, plans, context) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
+        root.querySelectorAll('[data-reading-year]').forEach(button => button.addEventListener('click', () => {
+            if (readingYear === button.dataset.readingYear) return;
+            readingYear = button.dataset.readingYear;
+            selectedStar = null;
+            render();
+            root.querySelector('[data-reading-year][aria-pressed="true"]')?.focus({ preventScroll: true });
+        }));
         const cards = [...root.querySelectorAll('.reader-map-card')].map(card => {
             const { shelf } = featuredReaders.find(reader => reader.hash === card.hash);
             drawMapThumbnail(card.querySelector('[data-reader-thumbnail]'), shelf.books);
@@ -849,7 +878,7 @@ export function initIntellectualMap(openClub) {
                     section.querySelector('summary')?.focus({ preventScroll: true });
                 },
             };
-            const current = publicShelf?.books ?? ratedBooks(visible);
+            const current = shownShelf?.books ?? ratedBooks(visible);
             const polar = figure.querySelector('[data-polar]');
             let controls;
             refreshBookmarks = () => {
@@ -973,6 +1002,7 @@ export function initIntellectualMap(openClub) {
 
     async function route() {
         const current = ++routeVersion;
+        readingYear = '';
         publicShelf = featuredReaders.find(reader => reader.hash === location.hash)?.shelf ?? null;
         if (!publicShelf && location.hash.startsWith(PUBLIC_PREFIX)) {
             render();

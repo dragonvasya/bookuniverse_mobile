@@ -300,6 +300,16 @@
 .thinking-calculation-link:hover { text-decoration-color: currentColor; }
 .reader-maps { min-width: 0; padding-top: 12px; border-top: 1px solid var(--thinking-line); }
 .reader-maps h3 { margin: 0 0 10px; font-size: 16px; }
+.professional-heading { margin: 14px 0 0; font-size: 16px; }
+.reading-years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.reading-years button {
+    min-height: 44px; padding: 4px 0; border: 1px solid var(--thinking-line);
+    border-radius: 12px; background: transparent; color: var(--thinking-text); font: inherit;
+    font-size: 14px; cursor: pointer;
+}
+.reading-years button[aria-pressed="true"] { background: var(--thinking-gold); color: #10152a; }
+.reading-years small { opacity: .8; }
+.reading-years + p { margin: 0; }
 .reader-maps-strip {
     display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
 }
