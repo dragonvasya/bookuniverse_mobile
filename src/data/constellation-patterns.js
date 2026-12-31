@@ -112,6 +112,14 @@ const figures = {
     'Взросление': ['Пентаграмма', star(5, 2, true)],
     'Психология': ['Мандала', wheel(10, 3)],
     'Цивилизации': ['Двенадцатиконечная звезда', star(12, 5, true)],
+    'ИИ и технологии': ['Двойное кольцо', g => {
+        const outer = g.ring(12), inner = g.ring(12, .56);
+        g.polygon(outer);
+        g.polygon(inner);
+        outer.forEach((id, i) => g.join(id, inner[i]));
+    }],
+    'Бизнес и экономика': ['Восьмиугольник со спицами', wheel(8)],
+    'Образование': ['Десятиконечная звезда', star(10, 3, true)],
 };
 
 export const figureName = theme => figures[theme]?.[0];

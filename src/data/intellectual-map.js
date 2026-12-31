@@ -1,3 +1,4 @@
+import { professionalScores, professionalThemes } from './professionals.js';
 import { bookKey } from './book-library.js';
 import { BOOK_ANNOTATIONS } from './book-library-seed.js';
 import { bookThemeScores, cleanTags, rankedThemes, THEMES } from './book-themes.js';
@@ -164,6 +165,7 @@ export async function decodeShelf(token) {
 }
 
 function scoresForBook(book) {
+    if (professionalScores.has(book)) return professionalScores.get(book);
     return Object.keys(book.tags).length ? bookThemeScores(book.tags) : book.theme ? { [book.theme]: 1 } : {};
 }
 
@@ -185,7 +187,7 @@ export function themeGroups(books) {
         for (const [theme, bookShare] of Object.entries(scoresForBook(book))) {
             if (bookShare <= 0) continue;
             if (!groups.has(theme)) {
-                groups.set(theme, { id: theme, score: 0, books: [], ...THEMES[theme] });
+                groups.set(theme, { id: theme, score: 0, books: [], ...(THEMES[theme] ?? professionalThemes[theme]) });
             }
             const group = groups.get(theme);
             const contribution = bookShare * weight;
