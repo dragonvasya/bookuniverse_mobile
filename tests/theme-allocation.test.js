@@ -15,7 +15,7 @@ test('each topic has a matching tag and aliases never double the weight', () => 
     assert.deepEqual(cleanTags({ потеря: 5, утрата: 3, поколение: 2, поколения: 4 }),
         { утрата: 5, поколения: 4 });
     assert.deepEqual(bookThemeScores({ потеря: 4, поколение: 5 }), bookThemeScores({ утрата: 4, поколения: 5 }));
-    assert.deepEqual(topics({ мастерство: 3 }), ['Самореализация', 'Творчество']);
+    assert.deepEqual(topics({ мастерство: 3 }), ['Самореализация', 'Творчество и дизайн']);
     assert.deepEqual(topics({ эксперимент: 5 }), ['Наука', 'Психология и взросление']);
     assert.deepEqual(topics({ рациональность: 5 }), ['Психология и взросление']);
     assert.ok(bookThemeScores({ рациональность: 5, стратегия: 4 }).Лидерство);
@@ -37,10 +37,10 @@ test('risk strengthens only supported topics and never implies the future', () =
 });
 
 test('old links and personal maps use merged themes even without original tags', async () => {
-    const old = ['История', 'Цивилизации', 'Взросление', 'Психология'].map(theme =>
+    const old = ['История', 'Цивилизации', 'Взросление', 'Психология', 'Творчество', 'art'].map(theme =>
         ({ title: theme, theme, reaction: 'liked' }));
     const expected = ['История и цивилизации', 'История и цивилизации',
-        'Психология и взросление', 'Психология и взросление'];
+        'Психология и взросление', 'Психология и взросление', 'Творчество и дизайн', 'Творчество и дизайн'];
     const personal = cleanDraft({ books: old });
     const link = await decodeShelf(await encodeShelf({ books: old }));
     assert.deepEqual(personal.books.map(b => b.theme), expected);
@@ -50,4 +50,31 @@ test('old links and personal maps use merged themes even without original tags',
     const [updated] = cleanDraft({ books: [island] }).books;
     assert.ok(updated.tags.приключения);
     assert.equal(updated.reaction, 'liked');
+});
+
+test('design keeps the appropriate secondary themes and resolves ambiguous tags', () => {
+    const design = 'Творчество и дизайн';
+    assert.deepEqual(topics({ 'промышленный дизайн': 4, технология: 3, ответственность: 5 }), ['Мораль', design]);
+    assert.deepEqual(topics({ 'проектирование интерфейсов': 5, 'пользовательский опыт': 4,
+        ошибки: 3, эффективность: 2, коммуникация: 1 }), ['ИИ и технологии', 'Психология и взросление', design]);
+    assert.deepEqual(topics({ реклама: 5 }), ['Бизнес и экономика', design]);
+    assert.deepEqual(topics({ коммуникация: 4 }), ['Отношения']);
+    assert.deepEqual(topics({ ответственность: 4, стратегия: 5 }), ['Лидерство', 'Мораль']);
+    assert.deepEqual(suggestBookTags('Graphic design'), { 'графический дизайн': 3 });
+    assert.deepEqual(suggestBookTags('Пользовательский опыт'), { 'пользовательский опыт': 3 });
+    assert.deepEqual(suggestBookTags('Визуальная коммуникация'), { 'визуальная коммуникация': 3 });
+    assert.ok(!suggestBookTags('Computer architecture').архитектура);
+});
+
+test('personal shelves refresh original design tags and keep manual edits', async () => {
+    const { lebedev, previousLebedevTags } = await import('../src/data/lebedev.js');
+    assert.equal(previousLebedevTags.size, 10);
+    for (const book of lebedev.books.filter(b => previousLebedevTags.has(b.title))) {
+        const old = { title: book.title, author: book.author, tags: previousLebedevTags.get(book.title), reaction: 'liked' };
+        const [updated] = cleanDraft({ books: [old] }).books;
+        assert.deepEqual(updated.tags, book.tags);
+        assert.equal(updated.reaction, 'liked');
+        const tags = { ...old.tags, любовь: 2 };
+        assert.deepEqual(cleanDraft({ books: [{ ...old, tags }] }).books[0].tags, tags);
+    }
 });

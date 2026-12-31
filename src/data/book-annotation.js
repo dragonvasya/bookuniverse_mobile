@@ -2,6 +2,18 @@ import { normalizeTitle } from './reading-rankings.js';
 import { TAG_NAMES } from './book-themes.js';
 
 const SIGNALS = {
+    дизайн: 'дизайн(?:а|у|ом|е)?(?!\\p{L})',
+    'визуальная коммуникация': 'визуальн\\S* коммуникаци',
+    'информационный дизайн': 'информационн\\S* дизайн',
+    'графический дизайн': 'графическ\\S* дизайн',
+    'промышленный дизайн': '(?:промышленн|предметн)\\S* дизайн',
+    'проектирование интерфейсов': 'интерфейс|ui\\b',
+    'пользовательский опыт': 'пользовательск\\S* опыт|юзабилити|ux\\b',
+    'визуализация данных': 'визуализаци\\S* данных',
+    архитектура: '(?<!компьютерной )архитектур[аыеу](?! (?:компьютер|систем|по\\b|процессор|программ))',
+    эстетика: 'эстетик',
+    типографика: 'типографик',
+    реклама: 'реклам',
     утрата: 'утрат[аыоуе]|потер[яиюе](?![\\p{L}])',
     поколения: 'поколени',
     история: 'истори[яиюе]\\s+(?:страны|войны|империи|цивилизаци|россии)',
@@ -61,6 +73,18 @@ const SIGNALS = {
 };
 
 const ENGLISH_SIGNALS = {
+    дизайн: '(?<!software )(?<!system )(?<!algorithm )design\\b',
+    'визуальная коммуникация': 'visual communication',
+    'информационный дизайн': 'information design',
+    'графический дизайн': 'graphic design',
+    'промышленный дизайн': '(?:industrial|product) design',
+    'проектирование интерфейсов': '(?:user interface|interface design)',
+    'пользовательский опыт': 'user experience|usability',
+    'визуализация данных': 'data visuali[sz]ation',
+    архитектура: '(?<!computer )(?<!software )(?<!system )(?<!network )(?<!processor )architecture\\b',
+    эстетика: 'aesthetic',
+    типографика: 'typography',
+    реклама: 'advertising|advertisement',
     'экзистенциальный поиск': 'meaning of life|existential',
     'поиск себя': 'self[- ]discovery|search for identity|find themselves|character development',
     одиночество: 'loneliness|isolation',
@@ -131,7 +155,11 @@ export function suggestBookTags(description) {
         const hits = [...source.matchAll(pattern)].length;
         if (hits) tags.push([tag, Math.min(5, hits + 2)]);
     }
-    return Object.fromEntries(tags.sort((a, b) => b[1] - a[1]).slice(0, 8));
+    const specificDesign = tags.some(([tag]) => tag.endsWith(' дизайн') || tag === 'проектирование интерфейсов');
+    const filtered = tags.filter(([tag]) => !(specificDesign && tag === 'дизайн') &&
+        !(tag === 'опыт' && tags.some(([key]) => key === 'пользовательский опыт')) &&
+        !(tag === 'коммуникация' && tags.some(([key]) => key === 'визуальная коммуникация')));
+    return Object.fromEntries(filtered.sort((a, b) => b[1] - a[1]).slice(0, 8));
 }
 
 export async function findBookSynopsis({ title, author }, signal) {

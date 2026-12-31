@@ -16,7 +16,8 @@ test('all nine Glukhovsky selections have catalogue annotations and visible star
         assert.ok(library.axesFor(book));
     }
     const map = layout(books, { viewport: 390, rose: true });
-    assert.equal(map.polar.book.title, 'Осень патриарха');
+    // Moral responsibility no longer contributes to leadership.
+    assert.equal(map.polar.book.title, 'Благоволительницы');
     const visible = new Set(map.groups.flatMap(group => group.points.map(point => point.key)));
     assert.deepEqual(visible, new Set(books.map(bookKey)));
 });

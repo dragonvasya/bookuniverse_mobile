@@ -1,5 +1,5 @@
 import { keanu } from './keanu.js';
-import { lebedev } from './lebedev.js';
+import { lebedev, previousLebedevTags } from './lebedev.js';
 import { professionals, previousProfessionalTags } from './professionals.js';
 import { normalizeAuthorName, normalizeTitle } from './reading-rankings.js';
 import { BOOK_ANNOTATIONS, REVIEWED_BOOK_ANNOTATIONS, previousSeedTags } from './book-library-seed.js';
@@ -52,8 +52,12 @@ const contextualBooks = new Set([
     'Антихрупкость', 'Космополис',
 ]);
 for (const [key, book] of [...seed, ...reviewed]) {
-    const old = previousSeedTags.get(book.title) ?? previousProfessionalTags.get(book.title);
+    const old = previousSeedTags.get(book.title) ?? previousProfessionalTags.get(book.title) ?? previousLebedevTags.get(book.title);
     const versions = old ? [old] : [];
+    if (book.title === 'Картье') {
+        const { эстетика, ...beforeDesign } = book.tags;
+        versions.push(beforeDesign);
+    }
     if (contextualBooks.has(book.title)) {
         const { приключения, путешествие, экспедиция, финансы, ...beforeContext } = book.tags;
         versions.push(beforeContext);
