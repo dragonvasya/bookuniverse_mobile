@@ -2124,6 +2124,13 @@ const SEED = {
             genreRibbon: NONFICTION_GENRE,
             registerUrl: 'https://my.sok.works/uu/#/booking/coworking-events',
         },
+        {
+            id: 'b_sok_ekb_bovary_2027_01_27', title: 'Госпожа Бовари', author: 'Гюстав Флобер',
+            clubId: 'cl7', color: '#7a3a6e', year: 2027, coverUrl: '/cover-bovary.jpg',
+            meetingDate: '2027-01-27', meetingUtcOffset: '+05:00',
+            location: 'SOK X, Екатеринбург, ул. Декабристов, 69, 1-й этаж, переговорная 111',
+            registerUrl: 'https://my.sok.works/uu/#/booking/coworking-events',
+        },
         // ── Лама (cl24, Москва) ───────────────────────────────────
         {
             id: 'b_lama_east_of_eden', title: 'К востоку от Эдема', author: 'Джон Стейнбек',
