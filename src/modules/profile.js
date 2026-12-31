@@ -301,7 +301,7 @@ export function showToast(message, icon = 'ph-check-circle') {
 
 // ── Quick Book Status Picker (Action Sheet) ───────────────────────────
 
-export function openBookStatusPicker(book) {
+export function openBookStatusPicker(book, clubReview = '') {
     const currentStatus = getBookStatus(book);
     const existing = document.getElementById('m-book-action-sheet');
     if (existing) existing.remove();
@@ -325,6 +325,7 @@ export function openBookStatusPicker(book) {
             </div>
             <button type="button" class="m-action-sheet-close"><i class="ph ph-x"></i></button>
         </div>
+        ${clubReview ? `<p class="m-action-sheet-review">${escapeHtml(clubReview)}</p>` : ''}
         <div class="m-action-sheet-actions">
             <button type="button" class="m-action-btn ${currentStatus === 'read' ? 'active' : ''}" data-status="read">
                 <i class="ph-fill ph-check-circle"></i>

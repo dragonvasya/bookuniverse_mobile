@@ -488,7 +488,7 @@ function buildClubDetail(club, db, readingTools) {
 
             markBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                openBookStatusPicker(book);
+                openBookStatusPicker(book, book.review);
             });
             coverWrap.appendChild(markBtn);
 
@@ -514,7 +514,7 @@ function buildClubDetail(club, db, readingTools) {
             item.appendChild(titleEl);
 
             item.addEventListener('click', () => {
-                openBookStatusPicker(book);
+                openBookStatusPicker(book, book.review);
             });
 
             booksGrid.appendChild(item);

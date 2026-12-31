@@ -2644,6 +2644,16 @@ html, body {
   margin-top: 3px;
 }
 
+.m-action-sheet-review {
+  margin: 0 20px 12px;
+  color: var(--text2);
+  font-size: 14px;
+  line-height: 1.45;
+  max-height: 24dvh;
+  overflow: auto;
+  white-space: pre-line;
+}
+
 .m-action-sheet-close {
   width: 30px;
   height: 30px;

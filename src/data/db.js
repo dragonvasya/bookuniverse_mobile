@@ -2042,16 +2042,51 @@ const SEED = {
             location: 'Гастролофт Penta, ул. Новый Арбат, 15',
         },
         {
+            id: 'b_waiting_for_kafka_machines', title: 'Воспитание машин: Новая история разума', author: 'Сергей Шумский',
+            clubId: 'cl36', color: '#56758f', year: 2026,
+            genreRibbon: NONFICTION_GENRE,
+            review: 'Пугающая и провидческая книга о том, почему эволюция разума неизбежно ведёт к появлению ИИ.',
+        },
+        {
+            id: 'b_waiting_for_kafka_magic_mountain', title: 'Волшебная гора', author: 'Томас Манн',
+            clubId: 'cl36', color: '#56758f', year: 2026,
+            review: 'Роман идей и портрет целого поколения, добровольно «запертого» в санатории в Альпах.',
+        },
+        {
+            id: 'b_waiting_for_kafka_don_quixote', title: 'Хитроумный идальго Дон Кихот Ламанчский', author: 'Мигель де Сервантес',
+            clubId: 'cl36', color: '#56758f', year: 2026,
+            review: 'Таинственный роман о столкновении благородных идеалов с суровой реальностью и мужестве оставаться верным своей мечте.',
+        },
+        {
+            id: 'b_waiting_for_kafka_resurrection', title: 'Воскресение', author: 'Лев Толстой',
+            clubId: 'cl36', color: '#56758f', year: 2026,
+            coverUrl: '/cover-voskresenie.jpg',
+            review: 'Судебный роман о нравственном перерождении человека.',
+        },
+        {
+            id: 'b_waiting_for_kafka_human_bondage', title: 'Бремя страстей человеческих', author: 'Уильям Сомерсет Моэм',
+            clubId: 'cl36', color: '#56758f', year: 2026,
+            review: 'Роман о разрушительной силе страстей и поиске себя с неоднозначным финалом.',
+        },
+        {
             id: 'b_waiting_for_kafka_anna_karenina', title: 'Анна Каренина', author: 'Лев Толстой',
             clubId: 'cl36', color: '#56758f', year: 2026,
             coverUrl: 'https://www.troykaonline.com/files/product/large/RU1498153_539908.jpg',
             meetingDate: '2026-10-05',
+            review: 'Великий роман Толстого о природе семейного счастья, который с каждым прожитым десятилетием воспринимается по-иному.',
         },
         {
             id: 'b_waiting_for_kafka_beetle', title: 'Жук в муравейнике', author: 'Аркадий и Борис Стругацкие',
             clubId: 'cl36', color: '#56758f', year: 2026,
             coverUrl: 'https://cdn.litres.ru/pub/c/cover/123492.jpg',
             meetingDate: '2026-11-30',
+            review: 'Роман о праве человека распоряжаться собственной судьбой и цене безопасности цивилизации.',
+        },
+        {
+            id: 'b_waiting_for_kafka_radicals', title: 'Методика семи радикалов', author: 'Виктор Пономаренко',
+            clubId: 'cl36', color: '#56758f', year: 2026,
+            genreRibbon: NONFICTION_GENRE,
+            review: 'Практическое руководство по распознаванию характеров людей в повседневной жизни.',
         },
         {
             id: 'b_pod_oblozhkoy_the_known_world_2026_12_13', title: 'Знакомый нам мир', author: 'Эдвард П. Джоунз',
