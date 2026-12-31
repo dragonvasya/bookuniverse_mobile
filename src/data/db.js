@@ -1273,7 +1273,7 @@ const SEED = {
             clubId: 'cl1', color: '#bb44ff', year: 2027, genreRibbon: NONFICTION_GENRE,
             coverUrl: '/cover-repin-dalekoe-blizkoe.jpg',
             meetingDate: '2027-01-28', meetingTime: '19:00', meetingUtcOffset: '+03:00',
-            location: 'SOK Рыбаков Тауэр, 103 переговорная',
+            location: 'SOK Рыбаков Тауэр, конференц-зал',
             registerUrl: 'https://my.sok.works/uu/#/booking/coworking-events',
         },
         {
