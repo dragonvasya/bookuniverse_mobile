@@ -566,6 +566,7 @@ function comparisonPanel(books, reader) {
     return `<details class="thinking-panel thinking-settings reader-compare">
         <summary>Сравнить со своей картой · сходство ${formatThemeShare(overlap)}</summary>
         <div class="thinking-settings-body">
+            <p>На обеих картах книги распределяются по одним и тем же ${Object.keys(THEMES).length} темам. Вес книги зависит от оценки, поэтому даже при одинаковых списках доли тем могут отличаться.</p>
             <p>Для каждой темы берём меньшую из двух долей и складываем их. Учитываем все темы прочитанного, включая те, что меньше 5%. Планы в расчёт не входят.</p>
             <p>${common.length ? 'Общие книги — ' + common.map(book => '«'+esc(book.title)+'»').join(', ') : 'Общих книг пока нет.'}</p>
             <table><thead><tr><th>Тема</th><th>Вы</th><th>${reader.shortName}</th></tr></thead>

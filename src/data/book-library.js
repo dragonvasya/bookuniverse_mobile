@@ -1,7 +1,7 @@
 import { keanu } from './keanu.js';
-import { professionals } from './professionals.js';
+import { professionals, previousProfessionalTags } from './professionals.js';
 import { normalizeAuthorName, normalizeTitle } from './reading-rankings.js';
-import { BOOK_ANNOTATIONS, REVIEWED_BOOK_ANNOTATIONS } from './book-library-seed.js';
+import { BOOK_ANNOTATIONS, REVIEWED_BOOK_ANNOTATIONS, previousSeedTags } from './book-library-seed.js';
 import { cleanTags } from './book-themes.js';
 import { cleanReadingAxes } from './reading-axes.js';
 import { CATALOG_READING_AXES } from './catalog-reading-axes.js';
@@ -41,6 +41,22 @@ for (const { title, author, tags } of [...keanu.books, ...professionalBooks]) {
     if (!seed.has(key)) seed.set(key, { title, author, tags });
 }
 
+// Older links and saved drafts contain copies of the original tags. Upgrade
+// only a full match for the same title and author. Keep personal edits intact.
+const previousTags = new Map();
+for (const [key, book] of seed) {
+    const old = previousSeedTags.get(book.title) ?? previousProfessionalTags.get(book.title);
+    if (old) previousTags.set(key, old);
+}
+
+export function refreshCatalogTags(book, tags) {
+    const key = bookKey(book);
+    const old = previousTags.get(key);
+    if (!old || Object.keys(tags).length !== Object.keys(old).length ||
+        !Object.entries(old).every(([tag, weight]) => tags[tag] === weight)) return tags;
+    return { ...seed.get(key).tags };
+}
+
 const axesIndex = entries => new Map(entries.map(([title, author, axes]) => [bookKey({ title, author }), axes]));
 const catalogAxes = axesIndex(CATALOG_READING_AXES);
 for (const book of professionalBooks) {
@@ -53,7 +69,7 @@ export function openBookLibrary(storage) {
         try {
             const item = JSON.parse(storage.getItem(STORAGE_PREFIX + key));
             if (typeof item?.title !== 'string' || typeof item.author !== 'string' || bookKey(item) !== key) return;
-            const tags = cleanTags(item.tags);
+            const tags = refreshCatalogTags(item, cleanTags(item.tags));
             const axes = cleanReadingAxes(item.axes);
             if (Object.keys(tags).length || axes) return { title: item.title, author: item.author, tags, axes };
         } catch {}

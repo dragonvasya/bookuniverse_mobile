@@ -4,6 +4,7 @@ import { professionals } from '../src/data/professionals.js';
 import { bookKey, openBookLibrary } from '../src/data/book-library.js';
 import { cleanTags } from '../src/data/book-themes.js';
 import { reactionWeight, themeGroups } from '../src/data/intellectual-map.js';
+import { suggestBookTags } from '../src/data/book-annotation.js';
 import { layout } from '../src/modules/constellation.js';
 
 const { shelf } = professionals[0];
@@ -23,13 +24,10 @@ test('technical reading shares a theme without inflating science or self-realiza
     assert.ok(titles('Образование').includes('Active Learning Online'));
 });
 
-test('professional themes stay local to the featured map', () => {
-    const books = shelf.books.map(book => ({ ...book, reaction: 'read' }));
-    const personal = themeGroups(books);
-    assert.ok(!personal.some(group => ['ИИ и технологии', 'Бизнес и экономика', 'Образование'].includes(group.name)));
-    const groups = themeGroups(shelf.books);
-    assert.ok(Math.abs(groups.reduce((sum, group) => sum + group.score, 0) - 78) < 1e-8);
-    assert.ok(groups.every(group => group.name && group.color));
+test('technical descriptions suggest computing tags, without confusing AI with art', () => {
+    const tags = suggestBookTags('Искусственный интеллект, алгоритмы и линейная алгебра');
+    assert.ok(tags.ии && tags.алгоритмы && tags['математика вычислений']);
+    assert.ok(!tags.искусство);
 });
 
 test('professional profile uses only a role and a neutral reading list', () => {

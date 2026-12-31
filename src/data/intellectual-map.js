@@ -1,5 +1,4 @@
-import { professionalScores, professionalThemes } from './professionals.js';
-import { bookKey } from './book-library.js';
+import { bookKey, refreshCatalogTags } from './book-library.js';
 import { BOOK_ANNOTATIONS } from './book-library-seed.js';
 import { bookThemeScores, cleanTags, rankedThemes, THEMES } from './book-themes.js';
 
@@ -71,12 +70,13 @@ function cleanBooks(books) {
     const unique = new Map();
     for (const item of Array.isArray(books) ? books : []) {
         if (!item || typeof item !== 'object') continue;
-        const tags = cleanTags(item.tags);
+        const title = text(item.title, 120);
+        const author = text(item.author, 90);
+        const tags = refreshCatalogTags({ title, author }, cleanTags(item.tags));
         const legacyTheme = Object.hasOwn(LEGACY_THEMES, item.theme) ? LEGACY_THEMES[item.theme] : '';
         const savedTheme = Object.hasOwn(THEMES, item.theme) ? item.theme : legacyTheme;
         const book = {
-            title: text(item.title, 120),
-            author: text(item.author, 90),
+            title, author,
             tags,
             theme: rankedThemes(bookThemeScores(tags))[0]?.[0] ?? savedTheme,
             reaction: cleanReaction(item),
@@ -165,7 +165,6 @@ export async function decodeShelf(token) {
 }
 
 function scoresForBook(book) {
-    if (professionalScores.has(book)) return professionalScores.get(book);
     return Object.keys(book.tags).length ? bookThemeScores(book.tags) : book.theme ? { [book.theme]: 1 } : {};
 }
 
@@ -187,7 +186,7 @@ export function themeGroups(books) {
         for (const [theme, bookShare] of Object.entries(scoresForBook(book))) {
             if (bookShare <= 0) continue;
             if (!groups.has(theme)) {
-                groups.set(theme, { id: theme, score: 0, books: [], ...(THEMES[theme] ?? professionalThemes[theme]) });
+                groups.set(theme, { id: theme, score: 0, books: [], ...THEMES[theme] });
             }
             const group = groups.get(theme);
             const contribution = bookShare * weight;
@@ -213,6 +212,8 @@ export function themeGroups(books) {
 export function constellationGroups(books) {
     const groups = themeGroups(books);
     const visible = groups.filter(group => group.share + Number.EPSILON >= .05);
+    // With more than 20 themes, even the largest share can be below 5%.
+    if (!visible.length) visible.push(...groups);
     const shown = new Set(visible.flatMap(group => group.books.filter(b => b.visible).map(b => b.key)));
     // Stories need a clickable star even when every contribution is below the display threshold.
     for (const book of books) {
