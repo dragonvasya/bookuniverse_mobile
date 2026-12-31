@@ -33,7 +33,7 @@ test('equal weights on the same 78 titles give full overlap', () => {
     const match = compareMaps(personal, profile.books);
     assert.equal(match.common.length, 78);
     assert.ok(Math.abs(match.overlap - 1) < 1e-10);
-    for (const name of ['ИИ и технологии', 'Бизнес и экономика', 'Образование']) {
+    for (const name of ['Технологии', 'Бизнес', 'Образование']) {
         const row = match.themes.find(row => row.name === name);
         assert.ok(row.mine > 0 && row.mine === row.theirs);
     }
@@ -44,15 +44,15 @@ test('legacy defaults update on drafts, stored annotations, plans and public lin
         tags: { мастерство: 3, 'научный метод': 4, рациональность: 5 },
         theme: 'Наука', reaction: 'liked', note: 'my note', showBook: true };
     const { books } = cleanDraft({ books: [old] });
-    assert.equal(books[0].theme, 'ИИ и технологии');
+    assert.equal(books[0].theme, 'Технологии');
     assert.equal(books[0].reaction, old.reaction);
     assert.equal(books[0].note, old.note);
     assert.equal(books[0].showBook, true);
     const decoded = await decodeShelf(await encodeShelf({ books: [old] }));
-    assert.deepEqual(themeGroups(decoded.books).map(group => group.name), ['ИИ и технологии']);
+    assert.deepEqual(themeGroups(decoded.books).map(group => group.name), ['Технологии']);
     const storage = { getItem: () => JSON.stringify(old) };
     const plans = plannedBooks([], [{ ...old, status: 'want' }], openBookLibrary(storage));
-    assert.equal(plans[0].theme, 'ИИ и технологии');
+    assert.equal(plans[0].theme, 'Технологии');
     const custom = { ...old, tags: { ...old.tags, мастерство: 5 } };
     assert.deepEqual(cleanDraft({ books: [custom] }).books[0].tags, custom.tags);
     assert.deepEqual(cleanDraft({ books: [{ ...old, author: 'Другой автор' }] }).books[0].tags, old.tags);

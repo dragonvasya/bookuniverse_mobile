@@ -15,6 +15,15 @@ const SIGNALS = {
     типографика: 'типографик',
     реклама: 'реклам',
     утрата: 'утрат[аыоуе]|потер[яиюе](?![\\p{L}])',
+    'профессиональный опыт': 'истори[яиюе] (?:метода|профессии|дисциплины|остеопатии)',
+    'космические цивилизации': '(?:космическ|внеземн|межзвездн)\\S* цивилизаци',
+    'долгосрочное будущее': '(?:далек|долгосрочн)\\S* будущ',
+    'развитие обществ': 'развити\\S* обществ[ао]',
+    традиции: 'традици[ияею]',
+    память: 'памят[ьи]|воспоминани',
+    религия: 'религи',
+    духовность: 'духовност',
+    семья: 'семь[яиюе]|семейн',
     поколения: 'поколени',
     история: 'истори[яиюе]\\s+(?:страны|войны|империи|цивилизаци|россии)',
     приключения: 'приключени|приключенческ',
@@ -35,6 +44,7 @@ const SIGNALS = {
     родители: 'родител|отец|отца|мать|матери',
     'семейная травма': 'семейн\\S*\\s+(насили|травм)|травм\\S*\\s+детств',
     эпоха: 'эпох|историческ\\S*\\s+(проз|роман|событи)',
+    'вымышленная война': '(?:вымышленн|межзвездн|космическ)\\S* войн',
     война: 'войн|военн\\S*\\s+конфликт',
     политика: 'политик|политическ|политиз',
     революция: 'революци|революцион',
@@ -92,6 +102,12 @@ const ENGLISH_SIGNALS = {
     товарищество: 'friendship|close friend',
     травма: 'trauma',
     утрата: 'bereavement|grief|loss of (?:a loved one|a friend|a parent)',
+    'профессиональный опыт': 'history of (?:the )?(?:profession|method|discipline|osteopathy)',
+    'космические цивилизации': '(?:alien|extraterrestrial|interstellar) civili[sz]ation',
+    'долгосрочное будущее': 'distant future|long term future',
+    традиции: 'traditions?',
+    духовность: 'spirituality',
+    религия: 'religion|religious',
     поколения: 'generations?',
     приключения: 'adventure',
     путешествие: 'journey|voyage',
@@ -112,6 +128,7 @@ const ENGLISH_SIGNALS = {
     неравенство: 'inequality|discrimination',
     классы: 'class struggle|social class',
     эпоха: 'historical fiction|historical era',
+    'вымышленная война': '(?:fictional|interstellar|space) war',
     война: 'war(?:s)?(?![\\p{L}])|armed conflict',
     'технологический прогресс': 'technological advancement|technological progress',
     ии: 'ai(?![\\p{L}])|artificial intelligence|machine learning|deep learning|neural networks?|large language models?',
@@ -156,9 +173,16 @@ export function suggestBookTags(description) {
         if (hits) tags.push([tag, Math.min(5, hits + 2)]);
     }
     const specificDesign = tags.some(([tag]) => tag.endsWith(' дизайн') || tag === 'проектирование интерфейсов');
-    const filtered = tags.filter(([tag]) => !(specificDesign && tag === 'дизайн') &&
-        !(tag === 'опыт' && tags.some(([key]) => key === 'пользовательский опыт')) &&
-        !(tag === 'коммуникация' && tags.some(([key]) => key === 'визуальная коммуникация')));
+    const found = new Set(tags.map(([tag]) => tag));
+    const redundant = new Set();
+    if (found.has('вымышленная война')) redundant.add('война');
+    if (found.has('космические цивилизации')) redundant.add('цивилизации');
+    if (found.has('долгосрочное будущее')) redundant.add('будущее');
+    if (found.has('технология')) redundant.add('технологии');
+    if (found.has('профессиональный опыт') || found.has('пользовательский опыт')) redundant.add('опыт');
+    if (found.has('визуальная коммуникация')) redundant.add('коммуникация');
+    if (specificDesign) redundant.add('дизайн');
+    const filtered = tags.filter(([tag]) => !redundant.has(tag));
     return Object.fromEntries(filtered.sort((a, b) => b[1] - a[1]).slice(0, 8));
 }
 

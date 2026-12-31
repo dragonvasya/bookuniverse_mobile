@@ -14,13 +14,13 @@ test('technical reading shares a theme without inflating science or self-realiza
     assert.deepEqual(titles('Наука').sort(), [
         'Краткая история почти всего на свете', 'Политика у шимпанзе. Власть и секс у приматов',
     ]);
-    const tech = titles('ИИ и технологии');
+    const tech = titles('Технологии');
     for (const title of ['The C Programming Language', 'Introduction to Linear Algebra',
         'Algorithms Illuminated. Part 1: The Basics', 'ROS Core in 5 Days', 'AI Engineering']) {
         assert.ok(tech.includes(title));
         assert.ok(!titles('Самореализация').includes(title));
     }
-    assert.ok(titles('Бизнес и экономика').includes('Четыре шага к озарению'));
+    assert.ok(titles('Бизнес').includes('Четыре шага к озарению'));
     assert.ok(titles('Образование').includes('Active Learning Online'));
 });
 

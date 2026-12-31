@@ -15,32 +15,34 @@ test('each topic has a matching tag and aliases never double the weight', () => 
     assert.deepEqual(cleanTags({ потеря: 5, утрата: 3, поколение: 2, поколения: 4 }),
         { утрата: 5, поколения: 4 });
     assert.deepEqual(bookThemeScores({ потеря: 4, поколение: 5 }), bookThemeScores({ утрата: 4, поколения: 5 }));
-    assert.deepEqual(topics({ мастерство: 3 }), ['Самореализация', 'Творчество и дизайн']);
-    assert.deepEqual(topics({ эксперимент: 5 }), ['Наука', 'Психология и взросление']);
-    assert.deepEqual(topics({ рациональность: 5 }), ['Психология и взросление']);
+    assert.deepEqual(topics({ мастерство: 3 }), ['Самореализация', 'Творчество']);
+    assert.deepEqual(topics({ эксперимент: 5 }), ['Наука', 'Психология']);
+    assert.deepEqual(topics({ рациональность: 5 }), ['Психология']);
     assert.ok(bookThemeScores({ рациональность: 5, стратегия: 4 }).Лидерство);
     const tags = suggestBookTags('Потеря близкого человека и конфликт поколений');
     assert.ok(tags.утрата && tags.поколения);
 });
 
 test('risk strengthens only supported topics and never implies the future', () => {
-    for (const [tag, theme] of [['война', 'История и цивилизации'], ['инвестиции', 'Бизнес и экономика'],
+    for (const [tag, theme] of [['война', 'История'], ['инвестиции', 'Бизнес'],
         ['экспедиция', 'Приключения']]) {
         const base = { [tag]: 4, совесть: 5 };
         const scores = bookThemeScores({ ...base, риск: 5 });
         assert.ok(scores[theme] > bookThemeScores(base)[theme]);
         assert.deepEqual(Object.keys(scores).sort(), [theme, 'Мораль'].sort());
     }
-    assert.deepEqual(topics({ эпоха: 5, риск: 5, личность: 4 }), ['История и цивилизации', 'Психология и взросление']);
+    assert.deepEqual(topics({ эпоха: 5, риск: 5, личность: 4 }), ['История', 'Психология']);
     assert.deepEqual(bookThemeScores({ риск: 5, эпоха: 5, личность: 4 }), bookThemeScores({ эпоха: 5, личность: 4 }));
     assert.deepEqual(bookThemeScores({ риск: 5 }), {});
 });
 
 test('old links and personal maps use merged themes even without original tags', async () => {
-    const old = ['История', 'Цивилизации', 'Взросление', 'Психология', 'Творчество', 'art'].map(theme =>
+    const old = ['История', 'Цивилизации', 'Взросление', 'Психология', 'Творчество', 'art',
+        'История и цивилизации', 'Психология и взросление', 'Творчество и дизайн', 'ИИ и технологии', 'Бизнес и экономика'].map(theme =>
         ({ title: theme, theme, reaction: 'liked' }));
-    const expected = ['История и цивилизации', 'История и цивилизации',
-        'Психология и взросление', 'Психология и взросление', 'Творчество и дизайн', 'Творчество и дизайн'];
+    const expected = ['История', 'История',
+        'Психология', 'Психология', 'Творчество', 'Творчество',
+        'История', 'Психология', 'Творчество', 'Технологии', 'Бизнес'];
     const personal = cleanDraft({ books: old });
     const link = await decodeShelf(await encodeShelf({ books: old }));
     assert.deepEqual(personal.books.map(b => b.theme), expected);
@@ -53,11 +55,11 @@ test('old links and personal maps use merged themes even without original tags',
 });
 
 test('design keeps the appropriate secondary themes and resolves ambiguous tags', () => {
-    const design = 'Творчество и дизайн';
+    const design = 'Творчество';
     assert.deepEqual(topics({ 'промышленный дизайн': 4, технология: 3, ответственность: 5 }), ['Мораль', design]);
     assert.deepEqual(topics({ 'проектирование интерфейсов': 5, 'пользовательский опыт': 4,
-        ошибки: 3, эффективность: 2, коммуникация: 1 }), ['ИИ и технологии', 'Психология и взросление', design]);
-    assert.deepEqual(topics({ реклама: 5 }), ['Бизнес и экономика', design]);
+        ошибки: 3, эффективность: 2, коммуникация: 1 }), ['Психология', design, 'Технологии']);
+    assert.deepEqual(topics({ реклама: 5 }), ['Бизнес', design]);
     assert.deepEqual(topics({ коммуникация: 4 }), ['Отношения']);
     assert.deepEqual(topics({ ответственность: 4, стратегия: 5 }), ['Лидерство', 'Мораль']);
     assert.deepEqual(suggestBookTags('Graphic design'), { 'графический дизайн': 3 });
@@ -76,5 +78,36 @@ test('personal shelves refresh original design tags and keep manual edits', asyn
         assert.equal(updated.reaction, 'liked');
         const tags = { ...old.tags, любовь: 2 };
         assert.deepEqual(cleanDraft({ books: [{ ...old, tags }] }).books[0].tags, tags);
+    }
+});
+
+test('historical context must be independent of memories, traditions and generations', () => {
+    assert.deepEqual(topics({ память: 4 }), ['Психология']);
+    assert.deepEqual(topics({ память: 4, поколения: 5, 'семейная травма': 4 }), ['Семья']);
+    assert.deepEqual(topics({ поколения: 5, культура: 4 }), ['Общество']);
+    assert.deepEqual(topics({ традиции: 4, религия: 4 }), ['Вера']);
+    assert.deepEqual(topics({ традиции: 4, родители: 4 }), ['Семья']);
+    assert.deepEqual(topics({ традиции: 4, культура: 4 }), ['Общество']);
+    assert.deepEqual(topics({ память: 4, война: 4 }), ['История']);
+    assert.deepEqual(topics({ поколения: 4, эпоха: 5 }), ['История']);
+    assert.deepEqual(topics({ 'долгосрочное будущее': 5 }), ['Будущее']);
+    assert.deepEqual(topics({ 'космические цивилизации': 4 }), ['Будущее', 'Приключения']);
+    assert.deepEqual(topics(suggestBookTags('История метода остеопатии')), ['Самореализация']);
+    for (const text of ['Космические цивилизации', 'Вымышленная война', 'Семейная память', 'Религиозные традиции']) {
+        const themes = topics(suggestBookTags(text));
+        assert.ok(themes.length && !themes.includes('История'), text);
+    }
+});
+
+test('old catalogue annotations on private maps match revised professional profiles while edits survive', async () => {
+    const { dashkiev, previousDashkievTags } = await import('../src/data/dashkiev.js');
+    for (const [title, tags] of previousDashkievTags) {
+        const book = dashkiev.shelf.books.find(b => b.title === title);
+        const old = { title, author: book.author, tags, reaction: 'liked' };
+        const [updated] = cleanDraft({ books: [old] }).books;
+        assert.deepEqual(updated.tags, book.tags);
+        assert.equal(updated.reaction, 'liked');
+        const manual = { ...tags, любовь: 2 };
+        assert.deepEqual(cleanDraft({ books: [{ ...old, tags: manual }] }).books[0].tags, manual);
     }
 });

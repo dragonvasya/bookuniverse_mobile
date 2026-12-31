@@ -1,4 +1,4 @@
-import { dashkiev } from './dashkiev.js';
+import { dashkiev, previousDashkievTags } from './dashkiev.js';
 import { BOOK_ANNOTATIONS } from './book-library-seed.js';
 import { bookThemeScores, rankedThemes } from './book-themes.js';
 
@@ -90,7 +90,7 @@ const reading = {
     ],
 };
 
-export const previousProfessionalTags = new Map();
+export const previousProfessionalTags = new Map(previousDashkievTags);
 
 const books = Object.keys(reading).reverse().flatMap(year =>
     reading[year].map(([title, author, labels, axes, note, previous]) => {
@@ -110,6 +110,6 @@ export const professionals = [{
             2024: 'Список неполный. Два коллажа недоступны. «Дневник писателя» исключён, поскольку название требует подтверждения.',
             2023: 'Часть книг осталась недочитанной.',
         },
-        scoring: { equal: true, maximum: 1, explanation: 'Программирование, алгоритмы, робототехника и математика вычислений входят в «ИИ и технологии». Каждая книга или курс учитывается один раз. Личных оценок нет, поэтому у всех позиций одинаковый вес. Полярную звезду карта выбирает по суммарному размеру видимых звёзд каждой книги.' },
+        scoring: { equal: true, maximum: 1, explanation: 'Программирование, алгоритмы, робототехника и математика вычислений входят в «Технологии». Каждая книга или курс учитывается один раз. Личных оценок нет, поэтому у всех позиций одинаковый вес. Полярную звезду карта выбирает по суммарному размеру видимых звёзд каждой книги.' },
     },
 }, dashkiev];
