@@ -17,6 +17,10 @@ const selections = [
 
 export const vodianova = {
     person: { name: 'Наталья Водянова' },
+    scoring: {
+        maximum: 10,
+        explanation: 'Для шести главных книг взяты оценки из подборки. Пяти дополнительным книгам без оценки присвоено по 4 балла.',
+    },
     books: selections.map(([title, editorialScore, story]) => {
         const [, author, tags] = BOOK_ANNOTATIONS.find(([name]) => name === title);
         const theme = rankedThemes(bookThemeScores(tags))[0][0];

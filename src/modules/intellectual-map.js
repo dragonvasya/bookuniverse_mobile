@@ -156,30 +156,27 @@ function starChart(books, count = books.length, plans = null) {
     </figure>`;
 }
 
-function calculationWindow(books, taste) {
+function calculationWindow(books, taste, scoring) {
     return `<button type="button" class="thinking-calculation-link" aria-haspopup="dialog" data-open-calculation>Как мы считали</button>
     <dialog class="thinking-calculation" aria-labelledby="calculation-title">
       <header><h2 id="calculation-title">Как мы считали</h2>
         <button type="button" class="thinking-icon-btn" aria-label="Закрыть" data-close-calculation autofocus>${icon('x')}</button>
       </header>
       <div class="thinking-calculation-body">
-        ${calculationBody(books, taste)}
+        ${calculationBody(books, taste, scoring)}
       </div>
     </dialog>`;
 }
 
-function calculationBody(books, taste) {
+function calculationBody(books, taste, scoring) {
     const groups = themeGroups(books);
     const forecast = books.some(book => book.planned);
     const scored = books.filter(book => book.story);
-    const tenPointScale = scored.some(book => book.editorialScore);
-    const maximum = tenPointScale ? 10 : 5;
+    const maximum = scoring?.maximum ?? 5;
     return `
         ${scored.length ? `<section class="thinking-panel">
             <h3>Значимость книг · ${scored.reduce((sum, book) => sum + reactionWeight(book), 0)} баллов</h3>
-            <p>Это редакционные веса для расчёта карты. ${tenPointScale
-                ? 'Для шести главных книг взяты оценки из подборки. Пяти дополнительным книгам без оценки присвоено по 4 балла.'
-                : 'Особо значимые книги получили по 5 баллов, остальные — по 2.'}</p>
+            <p>Это редакционные веса для расчёта карты. ${esc(scoring?.explanation ?? 'Особо значимые книги получили по 5 баллов, остальные — по 2.')}</p>
             <ol class="thinking-editorial-scores">${scored.map(book =>
                 `<li><span>${esc(book.title)}</span><strong>${reactionWeight(book)} / ${maximum}</strong></li>`
             ).join('')}</ol>
@@ -579,7 +576,7 @@ function visitorPage(shelf, axesFor, ownBooks) {
             featured && ratedBooks(ownBooks).length ? '<button type="button" class="thinking-secondary" data-action="my-map">Моя карта</button>' : '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
         ${featured ? comparisonPanel(ownBooks, featured) : ''}
         ${ratedBooks(shelf.books).length ? starChart(shelf.books) : ''}
-        ${calculationWindow(shelf.books, summarizeReadingAxes(shelf.books, axesFor, reactionWeight))}
+        ${calculationWindow(shelf.books, summarizeReadingAxes(shelf.books, axesFor, reactionWeight), shelf.scoring)}
         ${featured ? '' : `<section class="thinking-panel thinking-book-list"><h3>Книжная полка</h3>
             <ol>${shelf.books.map(book => `<li>
                 <span class="thinking-dot" style="--star-color:${THEMES[book.theme].color}"></span>
