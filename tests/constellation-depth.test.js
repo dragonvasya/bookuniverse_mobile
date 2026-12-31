@@ -106,13 +106,13 @@ test('forecast preserves cells and reverses at the last displayed frame', t => {
     const chart = element();
     const controlsForBook = drawConstellation(chart, [shared], { onSelect() {}, onTheme() {} });
     const stars = chart.children.filter(node => node.className === 'thinking-star-hit');
-    assert.equal(stars.length, 3);
+    assert.equal(stars.length, 4);
     const height = Number(chart.style.aspectRatio.split('/')[1]);
     const xy = node => [parseFloat(node.style.left) * 10, parseFloat(node.style.top) * height / 100];
     links.length = 0;
     stars[1].click({ detail: 0 });
-    assert.equal(links.length, 4);
-    [stars[1], stars[0], stars[1], stars[2]].forEach((star, i) => {
+    assert.equal(links.length, 6);
+    [stars[1], stars[0], stars[1], stars[2], stars[1], stars[3]].forEach((star, i) => {
         const [x, y] = xy(star);
         assert.ok(Math.hypot(x - links[i][0], y - links[i][1]) < 1e-6);
     });

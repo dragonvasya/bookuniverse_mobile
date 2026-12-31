@@ -40,6 +40,8 @@ export function mapReadingQueue(entries, shelf, library) {
 }
 
 const LEGACY_THEMES = {
+    Взросление: 'Психология и взросление', Психология: 'Психология и взросление',
+    История: 'История и цивилизации', Цивилизации: 'История и цивилизации',
     self: 'Смысл жизни', people: 'Отношения', work: 'Самореализация',
     society: 'Общество', ideas: 'Наука', art: 'Творчество',
 };
@@ -78,7 +80,7 @@ function cleanBooks(books) {
         const book = {
             title, author,
             tags,
-            theme: rankedThemes(bookThemeScores(tags))[0]?.[0] ?? savedTheme,
+            theme: rankedThemes(bookThemeScores(tags))[0]?.[0] ?? (Object.keys(tags).length ? '' : savedTheme),
             reaction: cleanReaction(item),
             note: text(item.note, 220),
             showBook: item.showBook === true,

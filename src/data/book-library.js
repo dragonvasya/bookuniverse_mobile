@@ -44,17 +44,27 @@ for (const { title, author, tags } of [...keanu.books, ...professionalBooks]) {
 // Older links and saved drafts contain copies of the original tags. Upgrade
 // only a full match for the same title and author. Keep personal edits intact.
 const previousTags = new Map();
-for (const [key, book] of seed) {
+const contextualBooks = new Set([
+    'Приключения Гекльберри Финна', 'Пикник на обочине', 'Шантарам',
+    'Остров сокровищ', 'Дерсу Узала', 'Капитан Крузенштерн',
+    'Граф Монте-Кристо', 'Граф Монте-Кристо. Том 1', 'Властелин колец',
+    'Антихрупкость', 'Космополис',
+]);
+for (const [key, book] of [...seed, ...reviewed]) {
     const old = previousSeedTags.get(book.title) ?? previousProfessionalTags.get(book.title);
-    if (old) previousTags.set(key, old);
+    const versions = old ? [old] : [];
+    if (contextualBooks.has(book.title)) {
+        const { приключения, путешествие, экспедиция, финансы, ...beforeContext } = book.tags;
+        versions.push(beforeContext);
+    }
+    if (versions.length) previousTags.set(key, versions);
 }
 
 export function refreshCatalogTags(book, tags) {
     const key = bookKey(book);
-    const old = previousTags.get(key);
-    if (!old || Object.keys(tags).length !== Object.keys(old).length ||
-        !Object.entries(old).every(([tag, weight]) => tags[tag] === weight)) return tags;
-    return { ...seed.get(key).tags };
+    const matched = previousTags.get(key)?.some(old => Object.keys(tags).length === Object.keys(old).length &&
+        Object.entries(old).every(([tag, weight]) => tags[tag] === weight));
+    return matched ? { ...(reviewed.get(key) ?? seed.get(key)).tags } : tags;
 }
 
 const axesIndex = entries => new Map(entries.map(([title, author, axes]) => [bookKey({ title, author }), axes]));

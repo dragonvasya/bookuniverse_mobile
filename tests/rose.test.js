@@ -14,7 +14,7 @@ test('editorial shelf is read-only and comparison includes small themes', () => 
     const subset = keanu.books.slice(0, 5);
     const result = compareMaps(subset, keanu.books);
     assert.equal(result.common.length, 5);
-    assert.equal(result.overlap.toFixed(3), '0.819');
+    assert.equal(result.overlap.toFixed(3), '0.812');
     assert.equal(JSON.stringify(keanu), original);
 });
 
