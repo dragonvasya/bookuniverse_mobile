@@ -1,3 +1,4 @@
+import { catalogueTags } from './catalogue-revisions.js';
 import { dashkiev, previousDashkievTags } from './dashkiev.js';
 import { BOOK_ANNOTATIONS } from './book-library-seed.js';
 import { bookThemeScores, rankedThemes } from './book-themes.js';
@@ -95,7 +96,7 @@ export const previousProfessionalTags = new Map(previousDashkievTags);
 const books = Object.keys(reading).reverse().flatMap(year =>
     reading[year].map(([title, author, labels, axes, note, previous]) => {
         if (previous) previousProfessionalTags.set(title, previous);
-        const tags = BOOK_ANNOTATIONS.find(([t, a]) => title === t && author === a)?.[2] ?? labels;
+        const tags = BOOK_ANNOTATIONS.find(([t, a]) => title === t && author === a)?.[2] ?? catalogueTags(title, author, labels);
         return { title, author, year, tags, axes, editorialScore: 1,
             theme: rankedThemes(bookThemeScores(tags))[0][0], story: year + ' · ' + note };
     })

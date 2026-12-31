@@ -1,3 +1,4 @@
+import { catalogueTags } from './catalogue-revisions.js';
 import { bookThemeScores, rankedThemes } from './book-themes.js';
 
 // Selection order: https://www.livelib.ru/selection/599-lebedev-posovetoval (both pages).
@@ -142,7 +143,8 @@ export const lebedev = {
         maximum: 5,
         explanation: 'Лебедев сам не выставлял оценки. 5 баллов получили книги, которые повлияли на его поступки или которые он особенно настойчиво рекомендовал. 4 — книги с ярким личным откликом. 3 — конкретный комментарий или личный опыт, в том числе неоднозначный. 2 — рекомендации без отдельной оценки книги. 1 — позиция из подборки, для которой не удалось подтвердить личную рекомендацию именно этого издания.',
     },
-    books: selections.map(([title, author, editorialScore, tags, axes, story, previous]) => {
+    books: selections.map(([title, author, editorialScore, original, axes, story, previous]) => {
+        const tags = catalogueTags(title, author, original);
         if (previous) previousLebedevTags.set(title, previous);
         return {
             title, author, editorialScore, tags, axes, story,

@@ -1,3 +1,4 @@
+import { catalogueTags } from './catalogue-revisions.js';
 // Existing book annotations, kept only for tags in the current matrix.
 // The fourth field extends earlier catalogue entries without losing their original
 // tag sets, so existing personal maps can distinguish defaults from manual edits.
@@ -113,7 +114,7 @@ export const BOOK_ANNOTATIONS = [
     ["Шантарам","Грегори Дэвид Робертс",{приключения: 5, путешествие: 4, "поиск себя":5,"товарищество":5,"добро и зло":5,"романтические отношения":4,"социальное устройство":4,"ответственность":4,"независимость":4,"утрата":3}],
 ].map(([title, author, tags, additions]) => {
     if (additions) previousSeedTags.set(title, tags);
-    return [title, author, additions ? { ...tags, ...additions } : tags];
+    return [title, author, catalogueTags(title, author, additions ? { ...tags, ...additions } : tags)];
 });
 
 export const REVIEWED_BOOK_ANNOTATIONS = [
@@ -277,4 +278,4 @@ export const REVIEWED_BOOK_ANNOTATIONS = [
             'романтические отношения': 4,
         },
     },
-];
+].map(book => ({ ...book, tags: catalogueTags(book.title, book.author, book.tags) }));

@@ -1,3 +1,4 @@
+import { originalCatalogueTags } from './catalogue-revisions.js';
 import { keanu } from './keanu.js';
 import { lebedev, previousLebedevTags } from './lebedev.js';
 import { professionals, previousProfessionalTags } from './professionals.js';
@@ -17,6 +18,15 @@ const authorAliases = new Map(REVIEWED_BOOK_ANNOTATIONS.flatMap(book => {
     const author = normalizeTitle(book.author);
     return [book.author, ...book.authorAliases].map(alias => [authorAliasKey(title, normalizeTitle(alias)), author]);
 }));
+
+// Use the existing storage keys for corrected author credits, scoped to the exact book.
+for (const [title, previous, current] of [
+    ['Выбор сильнейших', 'Эгон Зендер', 'Клаудио Фернандес-Араос'],
+    ['Путешествие сознания', 'Шри Ауробиндо', 'Сатпрем'],
+    ['Из ничего', 'Эрик Рубин', 'Рик Рубин'],
+]) {
+    authorAliases.set(authorAliasKey(normalizeTitle(title), normalizeTitle(current)), normalizeTitle(previous));
+}
 
 export function bookKey({ title, author }) {
     const normalizedTitle = normalizeTitle(title);
@@ -54,12 +64,15 @@ const contextualBooks = new Set([
 for (const [key, book] of [...seed, ...reviewed]) {
     const old = previousSeedTags.get(book.title) ?? previousProfessionalTags.get(book.title) ?? previousLebedevTags.get(book.title);
     const versions = old ? [old] : [];
+    const original = originalCatalogueTags(book);
+    if (original) versions.push(original);
+    const baseline = original ?? book.tags;
     if (book.title === 'Картье') {
-        const { эстетика, ...beforeDesign } = book.tags;
+        const { эстетика, ...beforeDesign } = baseline;
         versions.push(beforeDesign);
     }
     if (contextualBooks.has(book.title)) {
-        const { приключения, путешествие, экспедиция, финансы, ...beforeContext } = book.tags;
+        const { приключения, путешествие, экспедиция, финансы, ...beforeContext } = baseline;
         versions.push(beforeContext);
     }
     if (versions.length) previousTags.set(key, versions);

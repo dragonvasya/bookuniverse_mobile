@@ -1,3 +1,4 @@
+import { catalogueTags } from './catalogue-revisions.js';
 import { bookThemeScores, rankedThemes } from './book-themes.js';
 // Editorial interpretation of the 2013 AMA and 2024 ELLE interview.
 export const keanu = {
@@ -257,6 +258,9 @@ export const keanu = {
             reaction: 'liked',
             story: 'У Джона Апдайка Ривз выделил весь цикл о Гарри Энгстроме по прозвищу Кролик. От романа к роману читатель встречает того же героя на новом этапе жизни.',
         },
-    ].map(book => ({ ...book, theme: rankedThemes(bookThemeScores(book.tags))[0][0] })),
+    ].map(book => {
+        const tags = catalogueTags(book.title, book.author, book.tags);
+        return { ...book, tags, theme: rankedThemes(bookThemeScores(tags))[0][0] };
+    }),
     person: { name: 'Киану Ривз' },
 };
