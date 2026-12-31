@@ -79,6 +79,7 @@ export function makeGoogleCalendarUrl(book, club, city) {
     const loc = encodeURIComponent(book.location || (city?.name === 'Онлайн' ? 'Онлайн' : city?.name || ''));
     const description = cinema
         ? `Кинопоказ «${formatCinemaTitle(book)}»\n${book.director ? `Режиссёр: ${book.director}\n` : ''}`
+        : book.eventOnly ? `${book.title}\n${book.eventDetails || ''}\n`
         : `Обсуждение книги "${book.title}"\nАвтор: ${book.author}\n`;
     const details = encodeURIComponent(
         description + (book.host ? `Ведёт ${book.host}\n` : '') + `Клуб: ${club.name}\n\n` +
@@ -189,10 +190,10 @@ function buildCard(book, club, city, isTrending) {
     const meta = document.createElement('div');
     meta.className = 'm-ev-meta';
 
-    if (book.eventSeries || book.host) {
+    if (book.eventSeries || book.host || book.eventDetails) {
         const program = document.createElement('div');
         program.className = 'm-ev-program';
-        program.textContent = [book.eventSeries, book.host && `Ведёт ${book.host}`].filter(Boolean).join(' · ');
+        program.textContent = [book.eventSeries, book.host && `Ведёт ${book.host}`, book.eventDetails].filter(Boolean).join(' · ');
         info.appendChild(program);
     }
 
@@ -234,7 +235,7 @@ function buildCard(book, club, city, isTrending) {
     info.appendChild(meta);
     card.appendChild(info);
 
-    if (cinema) return card;
+    if (cinema || book.eventOnly) return card;
 
     // ── Bookmark Action ──
     const bookmarkBtn = document.createElement('button');
@@ -257,6 +258,7 @@ function buildCard(book, club, city, isTrending) {
 function buildBookCover(book) {
     const coverWrap = document.createElement('div');
     coverWrap.className = 'm-ev-cover';
+    if (book.isAnniversary && book.eventOnly) coverWrap.classList.add('is-anniversary');
     if (book.coverUrl && !book.coverUrl.startsWith('data:image/svg')) {
         const img = document.createElement('img');
         img.src = book.coverUrl;

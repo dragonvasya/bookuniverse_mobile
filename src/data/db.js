@@ -1954,6 +1954,35 @@ const SEED = {
             meetingDate: '2026-10-29', meetingTime: '19:30',
             registerUrl: 'https://t.me/chityli',
         },
+        // События 2027
+        {
+            id: 'ev_chityli_anniversary_2027_01_28', title: '8-летие клуба',
+            clubId: 'cl22', color: '#ff8c69', year: 2027,
+            coverUrl: '/chityli-logo.png', eventOnly: true, isAnniversary: true,
+            meetingDate: '2027-01-28', meetingTime: '19:30', meetingUtcOffset: '+03:00',
+            eventDetails: 'Сбор гостей в 19:00, начало праздника в 19:30. Программу вечера объявят позже.',
+        },
+        {
+            id: 'b_chityli_popovich_2027_02_09', title: 'Попович', author: 'Сергей Шаргунов',
+            clubId: 'cl22', color: '#ff8c69', year: 2027,
+            coverUrl: '/cover-popovich-shargunov.jpg',
+            meetingDate: '2027-02-09', meetingTime: '19:30', meetingUtcOffset: '+03:00',
+            host: 'Анна',
+        },
+        {
+            id: 'b_chityli_swan_song_2027_02_18', title: 'Лебединая песнь', author: 'Ирина Головкина',
+            clubId: 'cl22', color: '#ff8c69', year: 2027,
+            coverUrl: '/cover-swan-song-golovkina.jpg',
+            meetingDate: '2027-02-18', meetingTime: '19:30', meetingUtcOffset: '+03:00',
+            host: 'Рузана',
+        },
+        {
+            id: 'b_chityli_vanity_fair_2027_03_11', title: 'Ярмарка тщеславия', author: 'Уильям Мейкпис Теккерей',
+            clubId: 'cl22', color: '#ff8c69', year: 2027,
+            coverUrl: '/cover-vanity-fair-thackeray.jpg',
+            meetingDate: '2027-03-11', meetingTime: '19:30', meetingUtcOffset: '+03:00',
+            host: 'Елена',
+        },
         {
             id: 'ev_vsmysle_christmas_again_2026_12_19', title: 'Рождество, снова…',
             eventType: 'cinema', eventOnly: true, filmYear: 2014, director: 'Чарльз Покел',
@@ -3583,6 +3612,8 @@ function applyMigrations(db) {
             if (seedBook.venueId) existing.venueId = seedBook.venueId;
             if (seedBook.host) existing.host = seedBook.host;
             if (seedBook.eventSeries) existing.eventSeries = seedBook.eventSeries;
+            if (seedBook.eventDetails) existing.eventDetails = seedBook.eventDetails;
+            if (seedBook.isAnniversary !== undefined) existing.isAnniversary = seedBook.isAnniversary;
             if (seedBook.selectedDate) existing.selectedDate = seedBook.selectedDate;
             if (seedBook.genreRibbon !== undefined) existing.genreRibbon = seedBook.genreRibbon;
             if (seedBook.eventOnly !== undefined) existing.eventOnly = seedBook.eventOnly;

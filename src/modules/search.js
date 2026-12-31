@@ -48,7 +48,7 @@ function searchBooks(query) {
 
     const found = {};
     db.books.forEach(book => {
-        if (isCinemaEvent(book)) return;
+        if (book.eventOnly || isCinemaEvent(book)) return;
         if (
             (book.title  && book.title.toLowerCase().includes(q)) ||
             (book.author && book.author.toLowerCase().includes(q))

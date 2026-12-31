@@ -791,6 +791,10 @@ html, body {
   object-fit: cover;
   display: block;
 }
+.m-ev-cover.is-anniversary img {
+  object-fit: contain;
+  background: #fff;
+}
 .m-ev-cover-ph {
   position: absolute;
   inset: 0;

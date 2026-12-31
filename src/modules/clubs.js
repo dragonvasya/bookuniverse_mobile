@@ -197,6 +197,12 @@ function buildClubMeetings(books, allowRegistration) {
         } else {
             info.appendChild(title);
         }
+        if (book.eventDetails || book.host) {
+            const details = document.createElement('div');
+            details.className = 'm-mini-event-location';
+            details.textContent = [book.host && `Ведёт ${book.host}`, book.eventDetails].filter(Boolean).join(' · ');
+            info.appendChild(details);
+        }
         if (book.location) {
             const location = document.createElement('div');
             location.className = 'm-mini-event-location';
@@ -224,7 +230,7 @@ function buildClubDetail(club, db, readingTools) {
     const city = db.cities.find(c => c.id === club.cityId);
     const clubEntries = db.books.filter(b => b.clubId === club.id);
     const bookTools = getSelectedClub()?.clubId === club.id ? readingTools : null;
-    const books = clubEntries.filter(book => !isCinemaEvent(book));
+    const books = clubEntries.filter(book => !book.eventOnly && !isCinemaEvent(book));
     const upcomingBooks = clubEntries.filter(isUpcomingEvent)
         .sort((a, b) => eventStartDate(a).localeCompare(eventStartDate(b)));
     const pastBooks = clubEntries.filter(b => b.meetingDate && !b.statsOnly && !isUpcomingEvent(b))
