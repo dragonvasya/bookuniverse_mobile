@@ -1,3 +1,4 @@
+import { dashkiev } from './dashkiev.js';
 import { BOOK_ANNOTATIONS } from './book-library-seed.js';
 import { bookThemeScores, rankedThemes } from './book-themes.js';
 
@@ -111,4 +112,4 @@ export const professionals = [{
         },
         scoring: { equal: true, maximum: 1, explanation: 'Программирование, алгоритмы, робототехника и математика вычислений входят в «ИИ и технологии». Каждая книга или курс учитывается один раз. Личных оценок нет, поэтому у всех позиций одинаковый вес. Полярную звезду карта выбирает по суммарному размеру видимых звёзд каждой книги.' },
     },
-}];
+}, dashkiev];

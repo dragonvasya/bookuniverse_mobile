@@ -177,7 +177,7 @@ function calculationBody(books, taste, scoring) {
     const maximum = scoring?.maximum ?? 5;
     return `
         ${scored.length ? `<section class="thinking-panel">
-            <h3>${scoring?.equal ? 'Вес книг и курсов' : 'Значимость книг · ' + scored.reduce((sum, book) => sum + reactionWeight(book), 0) + ' баллов'}</h3>
+            <h3>${scoring?.equal ? 'Вес материалов' : 'Значимость книг · ' + scored.reduce((sum, book) => sum + reactionWeight(book), 0) + ' баллов'}</h3>
             <p>Это редакционные веса для расчёта карты. ${esc(scoring?.explanation ?? 'Особо значимые книги получили по 5 баллов, остальные — по 2.')}</p>
             <ol class="thinking-editorial-scores">${scored.map(book =>
                 `<li><span>${esc(book.title)}</span><strong>${scoring?.equal ? '1 балл' : reactionWeight(book) + ' / ' + maximum}</strong></li>`
@@ -593,7 +593,7 @@ function visitorPage(original, axesFor, ownBooks, year, shelf) {
     const featured = featuredReader(original);
     const { name, role, company } = shelf.person;
     return `<div class="thinking-flow thinking-result">
-        <p class="thinking-brand">Авиарежим · ${shelf.years ? 'Профессионалы' : 'Интеллектуальные биографии'}</p>
+        <p class="thinking-brand">Авиарежим · ${professionals.includes(featured) ? 'Профессионалы' : 'Интеллектуальные биографии'}</p>
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
             shelf.years ? 'Списки чтения за 2023–2025 годы. Нажмите на звезду, чтобы узнать о книге или курсе.' : featured ? esc(shelf.introduction ?? 'Нажмите на звезду, чтобы прочитать историю книги.') : [role, company].filter(Boolean).map(esc).join(' · '),
             featured && ratedBooks(ownBooks).length ? '<button type="button" class="thinking-secondary" data-action="my-map">Моя карта</button>' : '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}

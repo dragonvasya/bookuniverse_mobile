@@ -52,3 +52,24 @@ for (const [year, count] of [['', 78], ['2025', 41], ['2024', 14], ['2023', 23]]
         }
     });
 }
+
+test('Dashkiev has one entry per material, with shared tags and no personal ratings', () => {
+    const { shelf } = professionals.find(reader => reader.hash === '#shelf=dashkiev');
+    const library = openBookLibrary();
+    assert.equal(shelf.person.name, 'Михаил Дашкиев');
+    assert.equal(shelf.books.length, 126);
+    assert.equal(shelf.books.filter(book => book.title === 'Жизнь 3.0').length, 1);
+    for (const book of shelf.books) {
+        assert.ok(book.story && book.contextLabel);
+        assert.equal(reactionWeight(book), 1);
+        assert.deepEqual(cleanTags(book.tags), book.tags, book.title);
+        assert.deepEqual(library.lookup(book).tags, book.tags, book.title);
+        assert.ok(library.axesFor(book), book.title);
+    }
+    const keys = new Set(shelf.books.map(bookKey));
+    assert.equal(keys.size, 126);
+    for (const viewport of [320, 390, 768]) {
+        const sky = layout(shelf.books, { viewport, rose: true });
+        assert.deepEqual(new Set(sky.groups.flatMap(group => group.points.map(point => point.key))), keys);
+    }
+});
