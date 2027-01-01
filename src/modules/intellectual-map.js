@@ -18,10 +18,9 @@ import {
 } from '../data/intellectual-map.js';
 import { bookKey, openBookLibrary } from '../data/book-library.js';
 import { bookThemeScores, rankedThemes } from '../data/book-themes.js';
-import { findBookSynopsis, suggestBookTags } from '../data/book-annotation.js';
+import { sharedAnnotation } from '../services/book-annotations.js';
 import { clubReadingProfiles, rankClubProfiles } from '../data/club-matching.js';
 import { summarizeReadingAxes } from '../data/reading-axes.js';
-import { estimateReadingAxes } from '../data/reading-axis-annotation.js';
 import { bookReadingAxes, personalReadingAxes } from './reading-axes-panel.js';
 import { drawConstellation, drawMapThumbnail, downloadBlob, downloadPoster } from './constellation.js';
 import { figureName } from '../data/constellation-patterns.js';
@@ -825,9 +824,13 @@ export function initIntellectualMap(openClub) {
             profiles: clubReadingProfiles(getDB().books, library.axesFor),
             pool: recommendationPool(library.list(), books.concat(Object.values(getProfile().books))),
         } : null;
-        const shownShelf = publicShelf?.years && readingYear
-            ? { ...publicShelf, books: publicShelf.books.filter(book => book.year === readingYear) }
-            : publicShelf;
+        const shownShelf = publicShelf && { ...publicShelf, books: publicShelf.books
+            .filter(book => !publicShelf.years || !readingYear || book.year === readingYear)
+            .map(book => {
+                if (Object.keys(book.tags ?? {}).length) return book;
+                const tags = library.lookup(book)?.tags;
+                return tags ? { ...book, tags, theme: rankedThemes(bookThemeScores(tags))[0]?.[0] || book.theme } : book;
+            }) };
         root.innerHTML = publicShelf ? visitorPage(publicShelf, library.axesFor, ratedBooks(visible), readingYear, shownShelf) : mode === 'result' ? results(library, visible, plans, context) :
             mode === 'edit' ? editPage(draft, editing, books, annotationRequests, library.axesFor) : mode === 'club' ? clubStep() : landing(books, draft.clubStepDone);
         if (root.querySelector('[data-preview]')) drawConstellation(root.querySelector('[data-preview]'), exampleBooks, { maxGroups: PREVIEW_THEMES });
@@ -1020,6 +1023,17 @@ export function initIntellectualMap(openClub) {
             mode = draft.clubStepDone || getSelectedClub() ? 'edit' : 'club';
         }
         render({ top: true });
+        if (publicShelf) {
+            const shelf = publicShelf;
+            let changed = false;
+            for (const book of shelf.books) {
+                if (current !== routeVersion || shelf !== publicShelf) return;
+                if (library.axesFor(book) && book.theme) continue;
+                const shared = await sharedAnnotation(book, AbortSignal.timeout(45000)).catch(() => null);
+                if (shared && library.save({ title: book.title, author: book.author, ...shared })) changed = true;
+            }
+            if (changed && current === routeVersion && shelf === publicShelf) render({ restoreStar: selectedStar });
+        }
     }
 
     function updateSharing() {
@@ -1089,14 +1103,14 @@ export function initIntellectualMap(openClub) {
         annotationRequests.add(key);
         refreshQueue();
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 6500);
+        const timeout = setTimeout(() => controller.abort(), 45000);
         let changed = false;
         try {
             const cached = library.lookup(book);
             const knownTags = Object.keys(book.tags ?? {}).length ? book.tags : cached?.tags ?? {};
-            const synopsis = !hasAxes || !Object.keys(knownTags).length ? await findBookSynopsis(book, controller.signal) : '';
-            const tags = Object.keys(knownTags).length ? knownTags : suggestBookTags(synopsis);
-            const axes = hasAxes ? null : estimateReadingAxes(synopsis, book.genreRibbon);
+            const shared = !hasAxes || !Object.keys(knownTags).length ? await sharedAnnotation(book, controller.signal) : null;
+            const tags = Object.keys(knownTags).length ? knownTags : shared?.tags ?? {};
+            const axes = hasAxes ? null : shared?.axes;
             const theme = rankedThemes(bookThemeScores(tags))[0]?.[0];
             if (version !== epoch) return;
             const current = draft.books.find(item => bookKey(item) === key);

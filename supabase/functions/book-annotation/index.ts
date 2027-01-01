@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3'
-import { normalizeTitle, normalizeAuthorName } from './reading-rankings.js'
-import { cleanTags } from './book-themes.js'
-import { cleanReadingAxes } from './reading-axes.js'
+import { normalizeTitle, normalizeAuthorName } from '../../../src/data/reading-rankings.js'
+import { cleanTags } from '../../../src/data/book-themes.js'
+import { cleanReadingAxes } from '../../../src/data/reading-axes.js'
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false }
@@ -33,7 +33,7 @@ Deno.serve(async req => {
     const {data:token} = await db.rpc('reserve_book_annotation',{p_key:key}).throwOnError()
     if (!token) return reply(await lookup() ?? {pending:true},202)
     const result = await fetch('https://bookuniverse-mobile.vercel.app/api/book-annotation',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,title}),
       redirect:'error',signal:AbortSignal.timeout(40000)
     })
     if (!result.ok) return reply({unavailable:result.status},503)

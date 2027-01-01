@@ -201,7 +201,7 @@ export function suggestBookTags(description) {
 }
 
 export async function findBookSynopsis({ title, author }, signal, full = false) {
-    const safeTitle = title.charAt(0).toUpperCase() + title.slice(1).replace(/["\\]/g, ' ').trim();
+    const safeTitle = title.replace(/["\\]/g, ' ').trim();
     const authorWords = normalizeTitle(author).match(/\p{L}{3,}/gu) ?? [];
     const surname = authorWords.at(-1) ?? '';
     const authorStem = surname.length >= 5 ? surname.slice(0, -2) : surname;
