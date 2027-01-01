@@ -37,15 +37,20 @@ export default async function handler(req, res) {
     const [title,author] = await claim.json();
     const synopsis = await description({title,author});
     if (!synopsis) return res.json({missing:true});
-    const key = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
-    if (!key) return res.status(401).end();
+    const key = process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
+    if (!key) return res.status(424).end();
     const response = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
         method:'POST', headers:{ Authorization:'Bearer '+key, 'Content-Type':'application/json' },
         body:JSON.stringify({model, temperature:0, max_tokens:400, response_format:{type:'json_object'},
             messages:[{role:'system',content:instructions},{role:'user',content:JSON.stringify({title,author,synopsis})}]}),
         signal:AbortSignal.timeout(18000)
     });
-    if (!response.ok) return res.status(response.status).end();
+    if (!response.ok) {
+        const message = (await response.json().catch(() => null))?.error?.message || '';
+        if (/payment|credit|billing/i.test(message)) return res.status(402).end();
+        if (/enable|activate|dashboard|onboard/i.test(message)) return res.status(428).end();
+        return res.status(response.status).end();
+    }
     const {choices} = await response.json();
     const {tags, axes} = JSON.parse(choices[0].message.content);
     return res.json({tags, axes, model});
