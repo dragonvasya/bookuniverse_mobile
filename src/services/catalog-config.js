@@ -1,0 +1,2 @@
+export const DEFAULT_SUPABASE_URL = 'https://gnltkipbfsaecfmavpwp.supabase.co';
+export const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdubHRraXBiZnNhZWNmbWF2cHdwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2MzIzMzQsImV4cCI6MjEwNzIwODMzNH0.5dRi2v2Ko_cTTcTwGezISO2Upl1lD1xiFSHUxSOK8cU';

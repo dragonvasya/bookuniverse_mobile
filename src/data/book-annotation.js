@@ -200,8 +200,8 @@ export function suggestBookTags(description) {
     return Object.fromEntries(filtered.sort((a, b) => b[1] - a[1]).slice(0, 8));
 }
 
-export async function findBookSynopsis({ title, author }, signal) {
-    const safeTitle = title.replace(/["\\]/g, ' ').trim();
+export async function findBookSynopsis({ title, author }, signal, full = false) {
+    const safeTitle = title.charAt(0).toUpperCase() + title.slice(1).replace(/["\\]/g, ' ').trim();
     const authorWords = normalizeTitle(author).match(/\p{L}{3,}/gu) ?? [];
     const surname = authorWords.at(-1) ?? '';
     const authorStem = surname.length >= 5 ? surname.slice(0, -2) : surname;
@@ -209,7 +209,7 @@ export async function findBookSynopsis({ title, author }, signal) {
     const language = /\p{Script=Cyrillic}/u.test(title) ? 'ru' : 'en';
     const base = {
         action: 'query', prop: 'extracts|pageprops', ppprop: 'disambiguation',
-        exintro: '1', explaintext: '1', exchars: '1200',
+        ...(full ? {} : { exintro: '1' }), explaintext: '1', exchars: full ? '6000' : '1200',
         format: 'json', formatversion: '2', origin: '*',
     };
     const matchesBook = page => {
@@ -222,7 +222,7 @@ export async function findBookSynopsis({ title, author }, signal) {
     };
     async function queryWiki(options) {
         const params = new URLSearchParams({ ...base, ...options });
-        const response = await fetch('https://' + language + '.wikipedia.org/w/api.php?' + params, { signal, credentials: 'omit' });
+        const response = await fetch('https://' + language + '.wikipedia.org/w/api.php?' + params, { signal, ...(full ? { headers: { 'User-Agent': 'BookUniverse/1.0 (https://bookuniverse-mobile.vercel.app)' } } : {}), credentials: 'omit' });
         if (!response.ok) return '';
         const { query } = await response.json();
         const matches = (query?.pages ?? []).filter(matchesBook);
