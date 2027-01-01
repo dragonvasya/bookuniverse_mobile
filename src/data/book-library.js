@@ -1,3 +1,4 @@
+import { beforeContextReview } from './tag-context.js';
 import { originalCatalogueTags, priorCatalogueTags } from './catalogue-revisions.js';
 import { keanu } from './keanu.js';
 import { lebedev, previousLebedevTags } from './lebedev.js';
@@ -68,7 +69,9 @@ for (const [key, book] of [...seed, ...reviewed]) {
     if (original) versions.push(original);
     const prior = priorCatalogueTags(book);
     if (prior) versions.push(prior);
-    const baseline = original ?? book.tags;
+    const priorContext = beforeContextReview(book);
+    if (priorContext) versions.push(priorContext);
+    const baseline = original ?? priorContext ?? book.tags;
     if (book.title === 'Картье') {
         const { эстетика, ...beforeDesign } = baseline;
         versions.push(beforeDesign);

@@ -1,3 +1,4 @@
+import { meanings } from './tag-context.js';
 import { normalizeTitle } from './reading-rankings.js';
 import { TAG_NAMES } from './book-themes.js';
 
@@ -54,7 +55,7 @@ const SIGNALS = {
     культура: 'культур',
     контроль: 'контрол|тоталитар|цензур|слежк',
     неравенство: 'неравенств|дискриминаци|угнетени',
-    выбор: 'выбор|дилемм',
+    выбор: 'выбор(?!ы|ов|ах)|дилемм',
     'добро и зло': 'добра и зла|добром и злом|нравственн\\S*\\s+выбор|моральн\\S*\\s+дилемм',
     ответственность: 'ответственност',
     прощение: 'прощени|простить',
@@ -162,15 +163,25 @@ const ENGLISH_SIGNALS = {
     'столкновение культур': 'culture clash|cultural conflict',
 };
 
-const tagPatterns = TAG_NAMES.map(tag => {
+// Recognize the whole phrase first, so 'принятие себя' does not also score 'принятие'.
+const specificPatterns = meanings.map(([tag, , , , pattern]) => [
+    tag, new RegExp('(?<![\\p{L}\\p{N}])(?:' + pattern.source + '|' + tag + '(?![\\p{L}\\p{N}]))', 'gu'),
+]);
+const specificTags = new Set(specificPatterns.map(([tag]) => tag));
+const tagPatterns = TAG_NAMES.filter(tag => !specificTags.has(tag)).map(tag => {
     const signal = SIGNALS[tag] ?? (tag + '(?![\\p{L}\\p{N}])');
     return [tag, new RegExp('(?<![\\p{L}\\p{N}])(?:' + [signal, ENGLISH_SIGNALS[tag]].filter(Boolean).join('|') + ')', 'gu')];
 });
 
 // Suggestions use vocabulary found in a synopsis. The reader can adjust each weight.
 export function suggestBookTags(description) {
-    const source = normalizeTitle(description);
+    let source = normalizeTitle(description);
     const tags = [];
+    for (const [tag, pattern] of specificPatterns) {
+        let hits = 0;
+        source = source.replace(pattern, () => { hits++; return ' '; });
+        if (hits) tags.push([tag, Math.min(5, hits + 2)]);
+    }
     for (const [tag, pattern] of tagPatterns) {
         const hits = [...source.matchAll(pattern)].length;
         if (hits) tags.push([tag, Math.min(5, hits + 2)]);

@@ -1,3 +1,4 @@
+import { refineCatalogueTags } from './tag-context.js';
 // Keep the original catalogue rows as the migration baseline for saved personal maps.
 // Each revision is scoped to both title and author. Never match by title alone.
 const revisions = [
@@ -292,9 +293,9 @@ const previous = new Map();
 export function catalogueTags(title, author, original) {
     const id = key(title, author);
     const tags = current.get(id);
-    if (!tags) return original;
+    if (!tags) return refineCatalogueTags(title, author, original);
     if (!previous.has(id)) previous.set(id, original);
-    return tags;
+    return refineCatalogueTags(title, author, tags);
 }
 
 export function originalCatalogueTags({ title, author }) {

@@ -14,7 +14,7 @@ test('editorial shelf is read-only and comparison includes small themes', () => 
     const subset = keanu.books.slice(0, 5);
     const result = compareMaps(subset, keanu.books);
     assert.equal(result.common.length, 5);
-    assert.equal(result.overlap.toFixed(3), '0.820');
+    assert.equal(result.overlap.toFixed(3), '0.822');
     assert.equal(JSON.stringify(keanu), original);
 });
 
@@ -23,7 +23,7 @@ test('wind rose keeps bearings during forecasts and projects paths onto the same
         const options = { viewport, anchors: new Map(), rose: true };
         const before = layout(keanu.books.slice(0, 5), options);
         const after = layout(keanu.books, options);
-        assert.equal(after.polar.book.title, '1984');
+        assert.equal(after.polar.book.title, 'Сонеты к Орфею');
         assert.equal(new Set(after.groups.map(g => g.wind)).size, after.groups.length);
         for (const g of after.groups) {
             const prev = before.groups.find(h => h.name === g.name);

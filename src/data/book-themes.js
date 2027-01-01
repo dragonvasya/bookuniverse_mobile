@@ -1,3 +1,4 @@
+import { meanings } from './tag-context.js';
 const THEME_MATRIX = {
     'Смысл жизни': { 'экзистенциальный поиск': 1, предназначение: .9, смерть: .8, одиночество: .7, выбор: .7, кризис: .7, 'духовный путь': .6, счастье: .4 },
     'Самореализация': { 'профессиональный опыт': .8, призвание: 1, амбиции: .9, признание: .8, независимость: .7, мастерство: .7, труд: .6 },
@@ -44,6 +45,9 @@ for (const [theme, tags] of Object.entries(THEME_MATRIX)) {
         TAG_TO_THEMES.get(tag)[theme] = weight;
     }
 }
+for (const [specific, topic, base, source] of meanings) {
+    TAG_TO_THEMES.set(specific, { [topic]: TAG_TO_THEMES.get(base)[source] });
+}
 export const TAG_NAMES = [...TAG_TO_THEMES.keys()].sort((a, b) => a.localeCompare(b, 'ru'));
 export const tagLabel = tag => ({ бог: 'Бог', ии: 'ИИ' })[tag] ?? tag;
 
@@ -66,6 +70,18 @@ export function cleanTags(tags) {
 
 // Interpret ambiguous tags in the context of the whole book.
 function contextualTag(tag, tags) {
+    if (tag === 'принятие' && (tags['поиск себя'] || tags.самоанализ) && !tags.дети && !tags.доверие) return 'принятие себя';
+    if (tag === 'доверие' && tags.институты && !tags.дети && !tags.товарищество) return 'доверие к институтам';
+    if (tag === 'доверие' && (tags.бизнес || tags.финансы) && !tags.товарищество) return 'деловое доверие';
+    if (tag === 'конфликт' && tags.коллектив && (tags.труд || tags.карьера || tags.бизнес)) return 'рабочий конфликт';
+    if (tag === 'конфликт' && (tags.государство || tags.политика) && !tags.родители) return 'борьба за власть';
+    if (tag === 'труд' && tags.коллектив && !tags.призвание && !tags.творчество && !tags.мастерство) return 'рабочие будни';
+    if (tag === 'труд' && (tags.неравенство || tags['профессиональное выгорание'])) return 'условия труда';
+    if (tag === 'кризис' && tags.бизнес && !tags.самоанализ) return 'экономический кризис';
+    if (tag === 'влияние' && tags.психология && !tags.лидерство) return 'внушение';
+    if (tag === 'коммуникация' && tags.коллектив && (tags.труд || tags.карьера)) return 'профессиональное общение';
+    if (tag === 'опыт' && (tags.духовность || tags['духовный путь']) && !tags.психология) return 'духовный опыт';
+    if (tag === 'коммуникация' && tags.бизнес && tags.стратегия && !tags.реклама) return 'деловые переговоры';
     const usability = tags['пользовательский опыт'] || tags['проектирование интерфейсов'];
     if (tag === 'коммуникация' && (tags['визуальная коммуникация'] || tags['графический дизайн'] ||
         tags['информационный дизайн'] || tags['визуализация данных'] || tags.реклама || usability)) {
@@ -109,6 +125,28 @@ function applies(tag, theme, tags) {
     if (theme === 'Творчество' && (tag === 'мастерство' || tag === 'самовыражение')) {
         return creativeSubjects.some(subject => tags[subject]);
     }
+    const friends = tags.дружба || tags.товарищество;
+    const romantic = tags.любовь || tags['романтические отношения'];
+    if (tag === 'независимость' && theme === 'Самореализация') {
+        return Boolean(tags.призвание || tags.карьера || tags.предпринимательство || tags.мастерство);
+    }
+    if (tag === 'выбор' && theme === 'Смысл жизни') {
+        return Boolean(tags['экзистенциальный поиск'] || tags.предназначение || tags.смерть || tags['духовный путь']);
+    }
+    if (tag === 'доверие' && theme === 'Дружба') return Boolean(friends || tags.взаимопомощь);
+    if (tag === 'близость' && theme === 'Любовь') return Boolean(romantic || tags.привязанность || tags.страсть);
+    if (tag === 'утрата' || tag === 'верность') {
+        if (theme === 'Дружба') return Boolean(friends || !romantic && tags.привязанность);
+        if (theme === 'Любовь') return Boolean(romantic || !friends && !tags.привязанность);
+    }
+    if (tag === 'кризис' && theme === 'Смысл жизни') {
+        return Boolean(tags['экзистенциальный поиск'] || tags.предназначение || tags['поиск себя'] || tags.одиночество);
+    }
+    if (tag === 'космос') {
+        const science = tags.наука || tags['научный метод'] || tags.открытие;
+        const future = tags.будущее || tags['долгосрочное будущее'] || tags['космические цивилизации'];
+        return theme === 'Наука' ? Boolean(science || !future) : Boolean(future);
+    }
     const contextual = contextTheme(tag, tags);
     if (contextual) return theme === contextual;
     if (tag === 'риск') {
@@ -125,7 +163,7 @@ function applies(tag, theme, tags) {
     return true;
 }
 
-export function bookThemeScores(tags) {
+export function themeEvidence(tags) {
     const evidence = {};
     const raw = cleanTags(tags);
     const cleaned = {};
@@ -139,6 +177,11 @@ export function bookThemeScores(tags) {
             (evidence[theme] ??= []).push(weight * coefficient);
         }
     }
+    return evidence;
+}
+
+export function bookThemeScores(tags) {
+    const evidence = themeEvidence(tags);
     // Additional tags reinforce a theme with diminishing weight: 1, 1/2, 1/4, ...
     const entries = Object.entries(evidence).map(([theme, scores]) => [
         theme,
