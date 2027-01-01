@@ -99,7 +99,16 @@ function contextTheme(tag, tags) {
     if (tag === 'наследие') return historical && !family ? 'История' : 'Семья';
 }
 
+// Skill and self-expression can support a creative subject, but cannot establish it.
+const creativeSubjects = [
+    'творчество', 'искусство', 'вдохновение', 'дизайн', 'промышленный дизайн',
+    'графический дизайн', 'информационный дизайн', 'проектирование интерфейсов',
+    'визуальная коммуникация', 'визуализация данных', 'архитектура', 'типографика', 'эстетика',
+];
 function applies(tag, theme, tags) {
+    if (theme === 'Творчество' && (tag === 'мастерство' || tag === 'самовыражение')) {
+        return creativeSubjects.some(subject => tags[subject]);
+    }
     const contextual = contextTheme(tag, tags);
     if (contextual) return theme === contextual;
     if (tag === 'риск') {

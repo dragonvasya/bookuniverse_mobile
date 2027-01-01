@@ -1,4 +1,4 @@
-import { originalCatalogueTags } from './catalogue-revisions.js';
+import { originalCatalogueTags, priorCatalogueTags } from './catalogue-revisions.js';
 import { keanu } from './keanu.js';
 import { lebedev, previousLebedevTags } from './lebedev.js';
 import { professionals, previousProfessionalTags } from './professionals.js';
@@ -66,6 +66,8 @@ for (const [key, book] of [...seed, ...reviewed]) {
     const versions = old ? [old] : [];
     const original = originalCatalogueTags(book);
     if (original) versions.push(original);
+    const prior = priorCatalogueTags(book);
+    if (prior) versions.push(prior);
     const baseline = original ?? book.tags;
     if (book.title === 'Картье') {
         const { эстетика, ...beforeDesign } = baseline;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { originalCatalogueTags } from '../src/data/catalogue-revisions.js';
+import { originalCatalogueTags, priorCatalogueTags } from '../src/data/catalogue-revisions.js';
 import { cleanTags, bookThemeScores } from '../src/data/book-themes.js';
 import { openBookLibrary } from '../src/data/book-library.js';
 import { compareMaps } from '../src/data/map-comparison.js';
@@ -104,4 +104,24 @@ test('updated author credits retain the previous personal book identity', () => 
         assert.deepEqual(cleanDraft({ books: [{ title, author, tags }] }).books[0].tags, book.tags);
         assert.equal(library.lookup({ title, author: 'Другой автор' }), undefined);
     }
+});
+
+test('creative context updates the previous defaults on personal maps without changing reader weights', async () => {
+    for (const book of library.list().filter(priorCatalogueTags)) {
+        const tags = priorCatalogueTags(book);
+        const saved = { title: book.title, author: book.author, tags, reaction: 'liked', note: 'Моя заметка' };
+        const [updated] = cleanDraft({ books: [saved] }).books;
+        assert.deepEqual(updated.tags, book.tags);
+        assert.equal(updated.note, saved.note);
+        assert.equal(updated.reaction, saved.reaction);
+        assert.deepEqual(openBookLibrary({ getItem: () => JSON.stringify(saved) }).lookup(book).tags, book.tags);
+        const manual = { ...tags, любовь: 2 };
+        assert.deepEqual(cleanDraft({ books: [{ ...saved, tags: manual }] }).books[0].tags, manual);
+        const link = await decodeShelf(await encodeShelf({ books: [saved] }));
+        assert.deepEqual(link.books[0].tags, book.tags);
+    }
+    const titles = yarovitsyna.books.filter(b => bookThemeScores(b.tags).Творчество).map(b => b.title);
+    assert.deepEqual(titles, ['Мастер и Маргарита', 'История на миллион долларов',
+        'Школа литературного и сценарного мастерства', 'Картье']);
+    assert.equal(yarovitsyna.books.reduce((sum,b) => sum + b.editorialScore, 0), 49);
 });

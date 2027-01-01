@@ -15,7 +15,7 @@ test('each topic has a matching tag and aliases never double the weight', () => 
     assert.deepEqual(cleanTags({ потеря: 5, утрата: 3, поколение: 2, поколения: 4 }),
         { утрата: 5, поколения: 4 });
     assert.deepEqual(bookThemeScores({ потеря: 4, поколение: 5 }), bookThemeScores({ утрата: 4, поколения: 5 }));
-    assert.deepEqual(topics({ мастерство: 3 }), ['Самореализация', 'Творчество']);
+    assert.deepEqual(topics({ мастерство: 3 }), ['Самореализация']);
     assert.deepEqual(topics({ эксперимент: 5 }), ['Наука', 'Психология']);
     assert.deepEqual(topics({ рациональность: 5 }), ['Психология']);
     assert.ok(bookThemeScores({ рациональность: 5, стратегия: 4 }).Лидерство);
@@ -109,5 +109,18 @@ test('old catalogue annotations on private maps match revised professional profi
         assert.equal(updated.reaction, 'liked');
         const manual = { ...tags, любовь: 2 };
         assert.deepEqual(cleanDraft({ books: [{ ...old, tags: manual }] }).books[0].tags, manual);
+    }
+});
+
+test('professional skill and personal expression need a creative subject to count toward creativity', () => {
+    assert.deepEqual(topics({ мастерство: 5, самовыражение: 4 }), ['Самореализация', 'Свобода']);
+    assert.deepEqual(topics({ мастерство: 5, дизайн: 4 }), ['Самореализация', 'Творчество']);
+    assert.deepEqual(topics({ самовыражение: 4, искусство: 5 }), ['Свобода', 'Творчество']);
+    for (const description of ['Творческий коллектив. Работа режиссёра и дружба на съёмках.',
+        'Создание компании и искусство переговоров', 'Мастерство пилота и ответственность за пассажиров']) {
+        assert.ok(!topics(suggestBookTags(description)).includes('Творчество'), description);
+    }
+    for (const description of ['Сценарное мастерство', 'Творческий процесс и создание фильма', 'Creative writing']) {
+        assert.ok(topics(suggestBookTags(description)).includes('Творчество'), description);
     }
 });
