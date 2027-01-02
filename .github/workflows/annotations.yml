@@ -1,0 +1,42 @@
+name: Book annotations
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/annotations.yml','server/**','scripts/annotate.mjs']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: book-annotations
+  cancel-in-progress: false
+jobs:
+  annotate:
+    if: github.repository_id == '1313026407' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: queue
+        run: node scripts/annotate.mjs check
+      - if: steps.queue.outputs.ready == 'true'
+        name: Analyze queued books with Qwen
+        run: |
+          set -eu
+          work=$(mktemp -d)
+          curl -fsSL --retry 3 https://github.com/ggml-org/llama.cpp/releases/download/b6500/llama-b6500-bin-ubuntu-x64.zip -o "$work/runtime.zip"
+          echo "716803084e565fe779bc2d01ea576c418be141f8fabac97509bc6d7c3cd786b2  $work/runtime.zip" | sha256sum -c -
+          unzip -q "$work/runtime.zip" -d "$work/bin"
+          curl -fsSL --retry 3 https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf -o "$work/model.gguf"
+          echo "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597  $work/model.gguf" | sha256sum -c -
+          server=$(find "$work/bin" -name llama-server -type f | head -1)
+          chmod +x "$server"
+          env -i PATH="$PATH" LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "$work/model.gguf" -c 12288 -t 4 --host 127.0.0.1 --port 8081 >"$work/model.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl -fsS --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:8081/health
+          node scripts/annotate.mjs run
