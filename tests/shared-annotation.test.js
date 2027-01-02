@@ -41,9 +41,9 @@ test('queue status is distinct from missing content',async t=>{
     t.mock.method(globalThis,'fetch',async ()=>Response.json({pending:true},{status:202}));
     assert.deepEqual(await sharedAnnotation(book,new AbortController().signal),{pending:true});
 });
-test('model output needs grounded unique tags and integer weights',()=>{
-    const item={tag:'смерть',weight:4,reason:'Герои сталкиваются со смертью'};
+test('model output needs unique tags and integer weights',()=>{
+    const item={tag:'смерть',weight:4};
     assert.deepEqual(parseAnalysis({items:[item]}),{смерть:4});
-    for (const items of [[item,item],[{...item,weight:7}],[{...item,reason:''}],[{...item,tag:'что-то'}]])
+    for (const items of [[item,item],[{...item,weight:7}],[{...item,tag:'что-то'}]])
         assert.equal(parseAnalysis({items}),null);
 });

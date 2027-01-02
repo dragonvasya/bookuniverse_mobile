@@ -11,7 +11,7 @@ permissions:
   id-token: write
 concurrency:
   group: book-annotations
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   annotate:
     if: github.repository_id == '1313026407' && github.ref == 'refs/heads/main'
@@ -35,7 +35,7 @@ jobs:
           echo "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597  $work/model.gguf" | sha256sum -c -
           server=$(find "$work/bin" -name llama-server -type f | head -1)
           chmod +x "$server"
-          env -i PATH="$PATH" LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "$work/model.gguf" -c 12288 -t 4 --host 127.0.0.1 --port 8081 >"$work/model.log" 2>&1 &
+          env -i PATH="$PATH" LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "$work/model.gguf" -c 6144 -t 4 -tb 4 --host 127.0.0.1 --port 8081 >"$work/model.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           curl -fsS --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:8081/health
