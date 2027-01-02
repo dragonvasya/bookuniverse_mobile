@@ -1153,6 +1153,11 @@ html, body {
 .m-tag.accent { border-color: rgba(167,139,250,0.4); color: var(--accent3); }
 
 /* Archetype */
+.msu-results { padding: 16px; font-size: 14px; line-height: 1.55; }
+.msu-results h3 { margin: 0; font-size: 16px; }
+.msu-results p { margin: 12px 0 2px; font-size: 12px; color: #e9c887; font-weight: 600; }
+.msu-results a { display: flex; align-items: center; gap: 8px; margin: 14px 0 -6px; min-height: 44px; color: inherit; border-top: 1px solid var(--border2); font-weight: 600; text-decoration: none; }
+.msu-results a i:last-child { margin-left: auto; }
 .m-archetype-block {
   margin: 16px 16px 0;
   background: var(--surface);

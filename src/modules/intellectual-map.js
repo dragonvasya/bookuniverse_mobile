@@ -1,3 +1,4 @@
+import { msuMap } from '../data/msu-map.js';
 import { professionals } from '../data/professionals.js';
 import { lebedev } from '../data/lebedev.js';
 import { glukhovsky } from '../data/glukhovsky.js';
@@ -493,8 +494,8 @@ function results(library, books, plans, context) {
             <div class="thinking-result-aside">
                 ${ready.length || plans.length ? starChart(ready, scoredBooks(books, library.axesFor).length, plans) : '<p class="thinking-muted">На карте нет видимых книг. Откройте «Изменить книги», чтобы вернуть их.</p>'}
                 ${calculationWindow(ready, taste)}
-                ${[biographies, professionals].map((readers, index) => `<section class="reader-maps">
-                    <h3>${index ? 'Профессионалы' : 'Что читают другие'}</h3>
+                ${[biographies, professionals, [msuMap]].map((readers, index) => `<section class="reader-maps">
+                    <h3>${['Что читают другие','Профессионалы','Книжные клубы'][index]}</h3>
                     <div class="reader-maps-strip">
                         ${readers.map(reader => `<a href="${reader.hash}" class="reader-map-card">
                             <canvas data-reader-thumbnail aria-hidden="true"></canvas>
@@ -536,13 +537,13 @@ const biographies = [
         hash: '#shelf=jackman', shelf: jackman, shortName: 'Хью', linkName: 'Хью Джекмана',
     },
 ];
-const featuredReaders = [...biographies, ...professionals];
+const featuredReaders = [...biographies, ...professionals, msuMap];
 const featuredReader = shelf => featuredReaders.find(reader => reader.shelf === shelf);
 const linksFor = readers => readers.map(reader =>
     `<a class="thinking-quiet reader-link" href="${reader.hash}">${icon('compass')} Карта ${reader.linkName} · сравнить со своей</a>`
 ).join('');
 
-const readerLinks = linksFor(biographies) + '<h3 class="professional-heading">Профессионалы</h3>' + linksFor(professionals);
+const readerLinks = linksFor(biographies) + '<h3 class="professional-heading">Профессионалы</h3>' + linksFor(professionals) + '<h3 class="professional-heading">Книжные клубы</h3>' + linksFor([msuMap]);
 
 function rankReaderMaps(cards, books) {
     const label = books.some(book => book.planned) ? 'Прогноз' : 'Совпадение';
@@ -592,7 +593,7 @@ function visitorPage(original, axesFor, ownBooks, year, shelf) {
     const featured = featuredReader(original);
     const { name, role, company } = shelf.person;
     return `<div class="thinking-flow thinking-result">
-        <p class="thinking-brand">Авиарежим · ${professionals.includes(featured) ? 'Профессионалы' : 'Интеллектуальные биографии'}</p>
+        <p class="thinking-brand">Авиарежим · ${featured === msuMap ? 'Книжные клубы' : professionals.includes(featured) ? 'Профессионалы' : 'Интеллектуальные биографии'}</p>
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
             shelf.years ? 'Списки чтения за 2023–2025 годы. Нажмите на звезду, чтобы узнать о книге или курсе.' : featured ? esc(shelf.introduction ?? 'Нажмите на звезду, чтобы прочитать историю книги.') : [role, company].filter(Boolean).map(esc).join(' · '),
             featured && ratedBooks(ownBooks).length ? '<button type="button" class="thinking-secondary" data-action="my-map">Моя карта</button>' : '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}

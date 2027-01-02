@@ -313,6 +313,19 @@ function buildClubDetail(club, db, readingTools) {
     hero.appendChild(heroInfo);
     container.appendChild(hero);
 
+    if (club.id === 'cl17') {
+        const results = document.createElement('section');
+        results.className = 'm-archetype-block msu-results';
+        results.innerHTML = `<h3><i class="ph ph-trophy"></i> Выбор читателей · 2026</h3>
+            <p>Лучшие книги года</p>
+            <div>«Воскресение» · Лев Толстой</div>
+            <div>«Убить дракона» · Евгений Шварц</div>
+            <p>Лучшая встреча</p>
+            <div>«На маяк» · Вирджиния Вулф</div>
+            <a href="#shelf=msu-2026"><i class="ph ph-star-four"></i> Карта клуба за 2026 год <i class="ph ph-arrow-right"></i></a>`;
+        container.appendChild(results);
+    }
+
     // Archetype (collapsible)
     if (club.archetype) {
         const block = document.createElement('div');
@@ -469,10 +482,12 @@ function buildClubDetail(club, db, readingTools) {
             } else {
                 coverWrap.appendChild(buildFallback(book));
             }
-            if (book.genreRibbon && book.genreRibbon !== NONFICTION_GENRE) {
+            const award = book.bestYear === 2026 && book.clubId === 'cl17' &&
+                (book.isBestMeeting ? 'Лучшая встреча' : book.isBestOfClub ? 'Книга года' : '');
+            if (award || (book.genreRibbon && book.genreRibbon !== NONFICTION_GENRE)) {
                 const ribbon = document.createElement('div');
                 ribbon.className = 'm-book-ribbon';
-                ribbon.textContent = book.genreRibbon;
+                ribbon.textContent = award || book.genreRibbon;
                 coverWrap.appendChild(ribbon);
             }
 

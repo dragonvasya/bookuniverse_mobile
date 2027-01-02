@@ -1,5 +1,7 @@
 import { beforeContextReview } from './tag-context.js';
 import { annotationUpgrades } from './annotation-upgrades.js';
+import { msuSeason } from './db.js';
+import { msuReadings } from './msu-reading.js';
 import { originalCatalogueTags, priorCatalogueTags } from './catalogue-revisions.js';
 import { keanu } from './keanu.js';
 import { lebedev, previousLebedevTags } from './lebedev.js';
@@ -97,6 +99,12 @@ for (const book of booksWithAxes) {
     if (!catalogAxes.has(bookKey(book))) catalogAxes.set(bookKey(book), book.axes);
 }
 const reviewedAxes = axesIndex(REVIEWED_READING_AXES);
+for (const {title,author,id} of msuSeason) {
+    const tags = msuReadings[id]?.[1];
+    const key = bookKey({title,author});
+    if (tags && !seed.has(key) && !reviewed.has(key)) seed.set(key,{title,author,tags});
+    if (id === 'b_msu_dragon_2026') catalogAxes.set(key, [4,0,1,1,4]);
+}
 for (const {previous, title, author, tags, axes} of annotationUpgrades) {
     const key = bookKey({title, author});
     if (reviewed.has(key) || seed.has(key)) continue;

@@ -223,6 +223,7 @@ const SEED = {
         
         
         {
+            isBestMeeting: true, bestYear: 2026,
             id: 'b_mgu_2', title: 'На маяк', author: 'Вирджиния Вулф',
             clubId: 'cl17', color: '#aa33ff', year: 2026,
             coverUrl: '/cover-lighthouse.jpg',
@@ -1081,6 +1082,12 @@ const SEED = {
             coverUrl: '/cover-brideshead.jpg',
         },
         {
+            id: 'b_msu_dragon_2026', title: 'Убить дракона', author: 'Евгений Шварц',
+            clubId: 'cl17', color: '#993b4d', year: 2026,
+            isBestOfClub: true, bestYear: 2026,
+        },
+        {
+            isBestOfClub: true, bestYear: 2026,
             id: 'b64', title: 'Воскресение', author: 'Л.Н. Толстой', clubId: 'cl17', color: '#1a4a1a', year: 2026,
             coverUrl: '/cover-voskresenie.jpg',
         },
@@ -3462,6 +3469,9 @@ const SEED = {
 
 };
 
+export const msuSeason = SEED.books.filter(b => b.clubId === 'cl17' && !b.eventOnly &&
+    b.genreRibbon !== 'Спецформат' && (b.meetingDate ? b.meetingDate.startsWith('2026-') : b.year === 2026));
+
 let _db = null;
 
 function applyMigrations(db) {
@@ -3632,6 +3642,7 @@ function applyMigrations(db) {
             if (seedBook.coverUrl) existing.coverUrl = seedBook.coverUrl;
             if (seedBook.isNobel !== undefined) existing.isNobel = seedBook.isNobel;
             if (seedBook.isBestOfClub !== undefined) existing.isBestOfClub = seedBook.isBestOfClub;
+            if (seedBook.isBestMeeting !== undefined) existing.isBestMeeting = seedBook.isBestMeeting;
             if (seedBook.bestYear !== undefined) existing.bestYear = seedBook.bestYear;
             if (seedBook.isClubTop !== undefined) existing.isClubTop = seedBook.isClubTop;
             if (seedBook.meetingDate) existing.meetingDate = seedBook.meetingDate;
