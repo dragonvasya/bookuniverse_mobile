@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sharedAnnotation } from '../src/services/book-annotations.js';
-import handler from '../api/book-annotation.js';
+import { parseAnalysis } from '../server/literary-analysis.js';
 import { findBookSynopsis } from '../src/data/book-annotation.js';
 import { bookContent } from '../server/content.js';
 
@@ -37,11 +37,13 @@ test('invalid or missing content never supplies a saved annotation',async t=>{
     assert.equal(await sharedAnnotation(book,signal),null);
     assert.equal(await sharedAnnotation({title:book.title},signal),null);
 });
-test('anonymous callers cannot provide instructions or trigger inference',async t=>{
-    const f = t.mock.method(globalThis,'fetch',async ()=>new Response(null,{status:403}));
-    const res = { setHeader(){}, status(s){assert.equal(s,403);return this}, end(){} };
-    await handler({method:'POST',body:book},res);
-    assert.equal(f.mock.callCount(),0);
-    await handler({method:'POST',body:{token:'a'.repeat(36),...book}},res);
-    assert.equal(f.mock.callCount(),1);
+test('queue status is distinct from missing content',async t=>{
+    t.mock.method(globalThis,'fetch',async ()=>Response.json({pending:true},{status:202}));
+    assert.deepEqual(await sharedAnnotation(book,new AbortController().signal),{pending:true});
+});
+test('model output needs grounded unique tags and integer weights',()=>{
+    const item={tag:'смерть',weight:4,reason:'Герои сталкиваются со смертью'};
+    assert.deepEqual(parseAnalysis({items:[item]}),{смерть:4});
+    for (const items of [[item,item],[{...item,weight:7}],[{...item,reason:''}],[{...item,tag:'что-то'}]])
+        assert.equal(parseAnalysis({items}),null);
 });

@@ -242,7 +242,7 @@ function editForm(book) {
                 <input id="thinking-book-title" name="title" placeholder="Найдите книгу или введите название" autocomplete="off" maxlength="120" value="${esc(book?.title)}" required>
                 <div id="thinking-suggestions" class="thinking-suggestions" hidden></div>
             </div>
-            <div><label for="thinking-book-author">Автор <span>По желанию</span></label><input id="thinking-book-author" name="author" placeholder="Имя автора" maxlength="90" value="${esc(book?.author)}"></div>
+            <div><label for="thinking-book-author">Автор <span>Нужен для авторазметки</span></label><input id="thinking-book-author" name="author" placeholder="Имя автора" maxlength="90" value="${esc(book?.author)}"></div>
             <div><label for="thinking-book-reaction">Реакция</label><select id="thinking-book-reaction" name="reaction">${reactionOptions(book?.reaction)}</select></div>
         </div>
         <label for="thinking-book-note">Что изменила эта книга? <span>По желанию</span></label>
@@ -280,7 +280,7 @@ function queueContent(books, draft, inProgress, axesFor) {
                 <div><strong>${esc(book.title)}</strong>${book.author ? `<span>${esc(book.author)}</span>` : ''}
                     <button type="button" class="thinking-reaction-chip${needsReaction(book) ? ' is-pending' : ''}" data-action="rate" data-index="${index}" aria-label="${label} — ${esc(book.title)}">${label}</button>
                     ${needsAnalysis ? inProgress.has(bookKey(book)) ?
-                        '<span>Анализируем описание…</span>' :
+                        inProgress.get(bookKey(book)) === 'queued' ? '<span>В очереди на разметку. Карта обновится автоматически.</span>' : '<span>Проверяем описание…</span>' :
                         `<span>${!book.theme && !hasAxes ? 'Темы и оси пока не рассчитаны' : book.theme ? 'Оценки по осям пока нет' : 'Темы пока не определены'}</span>
                         <button type="button" class="thinking-reaction-chip" data-action="retry-analysis" data-index="${index}">Повторить анализ</button>` : ''}
                 </div>
@@ -638,7 +638,8 @@ export function initIntellectualMap(openClub) {
     let suggestions = [];
     let mode = draft.finishedAt ? (scoredBooks(books, library.axesFor).length >= MIN_BOOKS ? 'result' : 'edit') : 'landing';
     let editing = null;
-    const annotationRequests = new Set();
+    const annotationRequests = new Map();
+    let poll;
     const attempted = new Set();
     let rating;
     const dialog = document.createElement('dialog');
@@ -1030,6 +1031,7 @@ export function initIntellectualMap(openClub) {
                 if (current !== routeVersion || shelf !== publicShelf) return;
                 if (library.axesFor(book) && book.theme) continue;
                 const shared = await sharedAnnotation(book, AbortSignal.timeout(45000)).catch(() => null);
+                if (shared?.pending) { scheduleCheck(); continue; }
                 if (shared && library.save({ title: book.title, author: book.author, ...shared })) changed = true;
             }
             if (changed && current === routeVersion && shelf === publicShelf) render({ restoreStar: selectedStar });
@@ -1094,13 +1096,27 @@ export function initIntellectualMap(openClub) {
         setBookStatus({ ...book, ...saved, coverUrl }, status);
     }
 
+    function scheduleCheck() {
+        if (poll) return;
+        poll = setTimeout(() => {
+            poll = null;
+            if (publicShelf) {
+                route();
+                return;
+            }
+            for (const item of [...readQueue(draft, library), ...profilePlans(books)]) {
+                if (annotationRequests.get(bookKey(item)) === 'queued') annotateBook(item, true);
+            }
+        }, 120000);
+    }
+
     async function annotateBook(book, retry = false) {
         const version = epoch;
         const key = bookKey(book);
         const hasAxes = library.axesFor(book);
-        if ((book.theme && hasAxes) || annotationRequests.has(key) || (!retry && attempted.has(key))) return;
+        if ((book.theme && hasAxes) || annotationRequests.get(key) === 'fetching' || (!retry && attempted.has(key))) return;
         attempted.add(key);
-        annotationRequests.add(key);
+        annotationRequests.set(key, 'fetching');
         refreshQueue();
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 45000);
@@ -1109,6 +1125,12 @@ export function initIntellectualMap(openClub) {
             const cached = library.lookup(book);
             const knownTags = Object.keys(book.tags ?? {}).length ? book.tags : cached?.tags ?? {};
             const shared = !hasAxes || !Object.keys(knownTags).length ? await sharedAnnotation(book, controller.signal) : null;
+            if (version !== epoch) return;
+            if (shared?.pending) {
+                annotationRequests.set(key, 'queued');
+                scheduleCheck();
+                return;
+            }
             const tags = Object.keys(knownTags).length ? knownTags : shared?.tags ?? {};
             const axes = hasAxes ? null : shared?.axes;
             const theme = rankedThemes(bookThemeScores(tags))[0]?.[0];
@@ -1128,7 +1150,7 @@ export function initIntellectualMap(openClub) {
         } finally {
             clearTimeout(timeout);
             if (version !== epoch) return;
-            annotationRequests.delete(key);
+            if (annotationRequests.get(key) !== 'queued') annotationRequests.delete(key);
             if (changed && book.planned) refreshAnnotation?.(book);
             else if (changed && reactionWeight(book) && mode === 'result' && !publicShelf) render();
             else refreshQueue();
@@ -1453,6 +1475,8 @@ export function initIntellectualMap(openClub) {
         busy = retry = failed = synced = false;
         editing = rating = null;
         dialog.close();
+        clearTimeout(poll);
+        poll = null;
         annotationRequests.clear();
         attempted.clear();
         draft = readLocal();
