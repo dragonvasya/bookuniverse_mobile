@@ -209,7 +209,7 @@ export async function findBookSynopsis({ title, author }, signal, full = false) 
     const language = /\p{Script=Cyrillic}/u.test(title) ? 'ru' : 'en';
     const base = {
         action: 'query', prop: 'extracts|pageprops', ppprop: 'disambiguation',
-        ...(full ? {} : { exintro: '1' }), explaintext: '1', exchars: full ? '6000' : '1200',
+        exintro: '1', exlimit: '10', explaintext: '1', exchars: '1200',
         format: 'json', formatversion: '2', origin: '*',
     };
     const matchesBook = page => {
@@ -217,16 +217,23 @@ export async function findBookSynopsis({ title, author }, signal, full = false) 
         if (normalizeTitle(pageTitle) !== normalizeTitle(title) || Object.hasOwn(page.pageprops ?? {}, 'disambiguation')) return false;
         if (/\((?:фильм|телесериал|сериал|мультфильм|спектакль|опер[аы]|игра|песня|альбом|(?:\d{4} )?film|TV|television|musical|video game|song|album)/iu.test(page.title)) return false;
         const extract = normalizeTitle(page.extract).slice(0, 450);
+        if (/персонаж|антагонист|герой романа|экранизаци|fictional character|film adaptation/u.test(extract.split(/[.!?] /u)[0])) return false;
         return /роман|книг[аиуеы]|повесть|рассказ|произведени|сборник|пьеса|\b(?:novel|book|memoir|anthology|short story|play)\b/u.test(extract)
             && (!authorPattern || authorPattern.test(extract));
     };
     async function queryWiki(options) {
         const params = new URLSearchParams({ ...base, ...options });
+        if (options.pageids) { params.delete('exintro'); params.delete('exchars'); }
         const response = await fetch('https://' + language + '.wikipedia.org/w/api.php?' + params, { signal, ...(full ? { headers: { 'User-Agent': 'BookUniverse/1.0 (https://bookuniverse-mobile.vercel.app)' } } : {}), credentials: 'omit' });
         if (!response.ok) return '';
         const { query } = await response.json();
         const matches = (query?.pages ?? []).filter(matchesBook);
-        return matches.length === 1 ? matches[0].extract : '';
+        const books = matches.filter(p => /\((?:роман|книга|повесть|novel|book|short story)\)$/iu.test(p.title));
+        const selected = books.length === 1 ? books[0] : matches.length === 1 ? matches[0] : null;
+        if (!selected) return '';
+        if (!full || options.pageids || !selected.pageid) return selected.extract.slice(0, 30000);
+        // MediaWiki returns the full extract for just one page per query.
+        return await queryWiki({pageids:String(selected.pageid), exlimit:'1'}) || selected.extract;
     }
     const suffixes = language === 'ru' ? ['роман', 'книга', 'повесть'] : ['novel', 'book', 'short story'];
     const titles = [safeTitle, ...suffixes.map(suffix => safeTitle + ' (' + suffix + ')')].join('|');

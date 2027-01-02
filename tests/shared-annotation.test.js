@@ -2,6 +2,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sharedAnnotation } from '../src/services/book-annotations.js';
 import handler from '../api/book-annotation.js';
+import { findBookSynopsis } from '../src/data/book-annotation.js';
+import { bookContent } from '../server/content.js';
+
+test('select a single book, isolate the plot from biographies and film adaptations',async t=>{
+    const intro = 'Дракула — роман Брэма Стокера.';
+    const novel = {title:'Дракула (роман)',pageid:42,extract:intro};
+    t.mock.method(globalThis,'fetch',async url=>{
+        const params = new URL(url).searchParams;
+        if (!params.has('pageids')) return Response.json({query:{pages:[
+            {title:'Дракула',extract:'Дракула — персонаж романа Брэма Стокера.'},novel
+        ]}});
+        assert.equal(params.get('pageids'),'42');
+        assert.equal(params.has('exintro'),false);
+        return Response.json({query:{pages:[{...novel,extract:intro+'\n== Сюжет ==\nГерои объединяются.\n== Экранизации ==\nДругой сюжет.'}]}});
+    });
+    assert.equal(bookContent(await findBookSynopsis(book,undefined,true)).content,'Герои объединяются.');
+});
 
 const book = {title:'Дракула', author:'Брэм Стокер'};
 const data = {tags:{смерть:4, страх:3},axes:[2,-3,3,1,5]};
