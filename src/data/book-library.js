@@ -1,4 +1,5 @@
 import { beforeContextReview } from './tag-context.js';
+import { annotationUpgrades } from './annotation-upgrades.js';
 import { originalCatalogueTags, priorCatalogueTags } from './catalogue-revisions.js';
 import { keanu } from './keanu.js';
 import { lebedev, previousLebedevTags } from './lebedev.js';
@@ -96,6 +97,13 @@ for (const book of booksWithAxes) {
     if (!catalogAxes.has(bookKey(book))) catalogAxes.set(bookKey(book), book.axes);
 }
 const reviewedAxes = axesIndex(REVIEWED_READING_AXES);
+for (const {previous, title, author, tags, axes} of annotationUpgrades) {
+    const key = bookKey({title, author});
+    if (reviewed.has(key) || seed.has(key)) continue;
+    seed.set(key, {title, author, tags});
+    previousTags.set(key, previous);
+    catalogAxes.set(key, axes);
+}
 
 export function openBookLibrary(storage) {
     function fromStorage(key) {
