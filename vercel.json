@@ -1,9 +1,8 @@
 {
   "installCommand": "ONNXRUNTIME_NODE_INSTALL=skip npm ci --no-audit --no-fund",
-  "buildCommand": "node scripts/encode-tags.mjs && npm run build",
+  "buildCommand": "npm run build",
   "functions": {
     "api/book-annotation.js": {
-      "includeFiles": "server/tag-vectors.json",
       "excludeFiles": "node_modules/{onnxruntime-node/bin/napi-v3/{darwin,win32,linux/arm64},onnxruntime-web/dist,sharp/vendor}/**",
       "maxDuration": 45
     }
