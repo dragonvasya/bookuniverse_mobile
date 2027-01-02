@@ -2,6 +2,7 @@ import { beforeContextReview } from './tag-context.js';
 import { annotationUpgrades } from './annotation-upgrades.js';
 import { msuSeason, msuArchive } from './db.js';
 import { msuReadings } from './msu-reading.js';
+import { msuAxes, previousMsuTags } from './msu-revisions.js';
 import { originalCatalogueTags, priorCatalogueTags } from './catalogue-revisions.js';
 import { keanu } from './keanu.js';
 import { lebedev, previousLebedevTags } from './lebedev.js';
@@ -90,7 +91,7 @@ export function refreshCatalogTags(book, tags) {
     const key = bookKey(book);
     const matched = previousTags.get(key)?.some(old => Object.keys(tags).length === Object.keys(old).length &&
         Object.entries(old).every(([tag, weight]) => tags[tag] === weight));
-    return matched ? { ...(reviewed.get(key) ?? seed.get(key)).tags } : tags;
+    return matched ? { ...(reviewed.get(key) ?? seed.get(key) ?? archiveAliases.get(key)).tags } : tags;
 }
 
 const axesIndex = entries => new Map(entries.map(([title, author, axes]) => [bookKey({ title, author }), axes]));
@@ -126,6 +127,18 @@ for (const book of msuArchive) {
     if (key !== original && source.id !== 'b880') {
         if (!seed.has(original) && !reviewed.has(original)) archiveAliases.set(original,{title,author,tags});
         if (!catalogAxes.has(original)) catalogAxes.set(original,axes);
+    }
+}
+
+for (const book of [...msuSeason, ...msuArchive]) {
+    const previous = previousMsuTags[book.id];
+    const axes = msuAxes[book.id];
+    if (!previous && !axes) continue;
+    const keys = new Set([bookKey(book)]);
+    if (book.source && book.source.id !== 'b880') keys.add(bookKey(book.source));
+    for (const key of keys) {
+        if (previous) previousTags.set(key, [...(previousTags.get(key) ?? []), previous]);
+        if (axes) reviewedAxes.set(key, axes);
     }
 }
 
