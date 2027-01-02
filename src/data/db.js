@@ -1,3 +1,4 @@
+import { archivedReadings } from './msu-archive.js';
 /**
  * db.js — In-memory data store persisted to localStorage.
  * Schema: { cities[], clubs[], books[] }
@@ -3469,6 +3470,7 @@ const SEED = {
 
 };
 
+export const msuArchive = archivedReadings(SEED.books);
 export const msuSeason = SEED.books.filter(b => b.clubId === 'cl17' && !b.eventOnly &&
     b.genreRibbon !== 'Спецформат' && (b.meetingDate ? b.meetingDate.startsWith('2026-') : b.year === 2026));
 

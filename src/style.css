@@ -4082,3 +4082,5 @@ html, body {
 @media (max-width: 420px) {
   .thinking-book-list[data-thinking-queue] li { gap: 4px; }
 }
+
+.reading-years:has(> button:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }

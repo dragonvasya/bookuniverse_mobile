@@ -322,7 +322,7 @@ function buildClubDetail(club, db, readingTools) {
             <div>«Убить дракона» · Евгений Шварц</div>
             <p>Лучшая встреча</p>
             <div>«На маяк» · Вирджиния Вулф</div>
-            <a href="#shelf=msu-2026"><i class="ph ph-star-four"></i> Карта клуба за 2026 год <i class="ph ph-arrow-right"></i></a>`;
+            <a href="#shelf=msu"><i class="ph ph-star-four"></i> Карта клуба за все годы <i class="ph ph-arrow-right"></i></a>`;
         container.appendChild(results);
     }
 

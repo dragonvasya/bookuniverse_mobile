@@ -579,14 +579,14 @@ function comparisonPanel(books, reader) {
         </div></details>`;
 }
 
-function yearFilter({ years, books }, selected) {
+function yearFilter({ years, books, allYearsLabel }, selected) {
     if (!years) return '';
     const options = ['', ...Object.keys(years).reverse()];
     return `<div class="reading-years" role="group" aria-label="Год чтения">
         ${options.map(year => `<button type="button" data-reading-year="${year}" aria-pressed="${year === selected}">
             ${year || 'Все'} <small>${year ? books.filter(book => book.year === year).length : books.length}</small>
         </button>`).join('')}
-    </div><p class="thinking-muted">${esc(years[selected] ?? 'Список за 2024 год неполный. В 2023 году часть книг осталась недочитанной.')}</p>`;
+    </div><p class="thinking-muted">${esc(years[selected] ?? allYearsLabel ?? 'Список за 2024 год неполный. В 2023 году часть книг осталась недочитанной.')}</p>`;
 }
 
 function visitorPage(original, axesFor, ownBooks, year, shelf) {
@@ -595,7 +595,7 @@ function visitorPage(original, axesFor, ownBooks, year, shelf) {
     return `<div class="thinking-flow thinking-result">
         <p class="thinking-brand">Авиарежим · ${featured === msuMap ? 'Книжные клубы' : professionals.includes(featured) ? 'Профессионалы' : 'Интеллектуальные биографии'}</p>
         ${topHeading(name ? `Интеллектуальная карта · ${esc(name)}` : 'Интеллектуальная карта',
-            shelf.years ? 'Списки чтения за 2023–2025 годы. Нажмите на звезду, чтобы узнать о книге или курсе.' : featured ? esc(shelf.introduction ?? 'Нажмите на звезду, чтобы прочитать историю книги.') : [role, company].filter(Boolean).map(esc).join(' · '),
+            featured === msuMap ? esc(shelf.introduction) : shelf.years ? 'Списки чтения за 2023–2025 годы. Нажмите на звезду, чтобы узнать о книге или курсе.' : featured ? esc(shelf.introduction ?? 'Нажмите на звезду, чтобы прочитать историю книги.') : [role, company].filter(Boolean).map(esc).join(' · '),
             featured && ratedBooks(ownBooks).length ? '<button type="button" class="thinking-secondary" data-action="my-map">Моя карта</button>' : '<button type="button" class="thinking-primary" data-action="own">Собрать свою карту</button>')}
         ${yearFilter(original, year)}
         ${featured ? comparisonPanel(ownBooks, { ...featured, shelf }) : ''}
@@ -1014,7 +1014,7 @@ export function initIntellectualMap(openClub) {
     async function route() {
         const current = ++routeVersion;
         readingYear = '';
-        publicShelf = featuredReaders.find(reader => reader.hash === location.hash)?.shelf ?? null;
+        publicShelf = featuredReaders.find(reader => reader.hash === (location.hash === '#shelf=msu-2026' ? msuMap.hash : location.hash))?.shelf ?? null;
         if (!publicShelf && location.hash.startsWith(PUBLIC_PREFIX)) {
             render();
             const result = await decodeShelf(location.hash.slice(PUBLIC_PREFIX.length));

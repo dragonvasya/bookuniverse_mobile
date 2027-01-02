@@ -1,6 +1,6 @@
 import { beforeContextReview } from './tag-context.js';
 import { annotationUpgrades } from './annotation-upgrades.js';
-import { msuSeason } from './db.js';
+import { msuSeason, msuArchive } from './db.js';
 import { msuReadings } from './msu-reading.js';
 import { originalCatalogueTags, priorCatalogueTags } from './catalogue-revisions.js';
 import { keanu } from './keanu.js';
@@ -113,6 +113,22 @@ for (const {previous, title, author, tags, axes} of annotationUpgrades) {
     catalogAxes.set(key, axes);
 }
 
+const archiveAliases = new Map();
+// Keep abbreviations from the historical archive usable on personal maps.
+for (const book of msuArchive) {
+    const {title,author,source}=book;
+    const key=bookKey(book);
+    const original=bookKey(source);
+    const tags=(reviewed.get(key) ?? seed.get(key) ?? reviewed.get(original) ?? seed.get(original))?.tags ?? book.tags;
+    const axes=reviewedAxes.get(key) ?? catalogAxes.get(key) ?? reviewedAxes.get(original) ?? catalogAxes.get(original) ?? book.axes;
+    if (!seed.has(key) && !reviewed.has(key)) seed.set(key,{title,author,tags});
+    if (!catalogAxes.has(key)) catalogAxes.set(key,axes);
+    if (key !== original && source.id !== 'b880') {
+        if (!seed.has(original) && !reviewed.has(original)) archiveAliases.set(original,{title,author,tags});
+        if (!catalogAxes.has(original)) catalogAxes.set(original,axes);
+    }
+}
+
 export function openBookLibrary(storage) {
     function fromStorage(key) {
         try {
@@ -128,7 +144,7 @@ export function openBookLibrary(storage) {
         lookup(book) {
             const key = bookKey(book);
             const stored = fromStorage(key);
-            return reviewed.get(key) ?? (stored && Object.keys(stored.tags).length ? stored : seed.get(key) ?? stored);
+            return reviewed.get(key) ?? (stored && Object.keys(stored.tags).length ? stored : seed.get(key) ?? archiveAliases.get(key) ?? stored);
         },
         axesFor(book) {
             const key = bookKey(book);
